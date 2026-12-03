@@ -69,7 +69,148 @@ router.get('/', async (req, res) => {
     },
     scope: gmail.SCOPE,
     authorizeCommand: 'node scripts/gmail-authorize.js',
+    /* PEOPLE WHO NEVER RECEIVE EMAIL, on the same payload the rest of the
+       screen is drawn from, so the block cannot show a different answer from
+       the one the chokepoint is using. */
+    suppression: await suppressionPanel(),
   });
+});
+
+/* THE SUPPRESSION BLOCK'S DATA.
+ *
+ * COVERAGE IS COMPUTED, NOT STORED. The read-only list under the switch is
+ * derived from the same coveredRoleKeys() the send path calls, so a studio
+ * that adds a third Leadership designation sees it appear here without
+ * anybody editing a list. A hand-maintained copy would be a second answer to
+ * "who is covered", and the screen is precisely where a second answer would
+ * be believed.
+ */
+async function suppressionPanel() {
+  const suppression = require('../email-suppression');
+  const roles = require('../roles');
+  const reporting = require('../reporting');
+
+  const config = await suppression.settings(db);
+  const covered = await suppression.coveredRoleKeys(db);
+
+  /* Every designation, with its id, so the multi-select can store ids and the
+     screen can still show names. Inactive ones included: a designation can be
+     retired while people still hold it, and their mail is still covered. */
+  const all = roles.entries({ includeInactive: true })
+    .map((r) => ({
+      id: r.id || null,
+      key: r.key,
+      label: r.label,
+      tier: r.tier,
+      isActive: r.isActive !== false,
+      topOfHierarchy: reporting.isTopOfHierarchy(r.key),
+      covered: covered.has(r.key),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  return {
+    topOfHierarchy: config.topOfHierarchy,
+    roleIds: config.roleIds,
+    updatedAt: config.updatedAt,
+    updatedBy: config.updatedBy,
+    roles: all,
+    /* What the switch covers on its own, named, so the owner sees exactly who
+       the words "top of hierarchy" mean on THIS studio's data. */
+    topRoles: all.filter((r) => r.topOfHierarchy).map((r) => ({ key: r.key, label: r.label })),
+    coveredUsers: await suppression.coveredUserCount(db),
+    suppressedLast30Days: await suppression.suppressedCount(db, { days: 30 }),
+    /* SUPER ADMIN IS NOT TOP OF HIERARCHY, and the screen says so rather than
+       leaving somebody to discover it. See src/email-suppression.js. */
+    note: 'Super Admin is not part of the top of the hierarchy — it is the account that runs the '
+      + 'application, not a seat on the org chart. Add it to the list below if it should be quiet too.',
+  };
+}
+
+/* PUT /api/email-delivery/suppression — the switch and the list.
+ *
+ * The same key as the rest of this screen. Audit-logged with the old and new
+ * values, because who may receive email is the kind of setting whose change
+ * somebody will want to explain later.
+ */
+router.put('/suppression', async (req, res) => {
+  const suppression = require('../email-suppression');
+  const body = req.body || {};
+  const before = await suppression.settings(db);
+
+  let topOfHierarchy = before.topOfHierarchy;
+  if (body.topOfHierarchy !== undefined) topOfHierarchy = Boolean(body.topOfHierarchy);
+
+  let roleIds = before.roleIds;
+  if (body.roleIds !== undefined) {
+    if (!Array.isArray(body.roleIds)) {
+      req.activitySkip();
+      return res.status(400).json({ error: 'Send the designations as a list.', field: 'roleIds' });
+    }
+    const wanted = [...new Set(body.roleIds.map((v) => String(v || '').trim()).filter(Boolean))];
+    /* EVERY ID MUST BE A REAL DESIGNATION. An id that is not one is a mistake
+       worth naming rather than a row worth writing — the foreign key would
+       refuse it anyway, with a database error nobody can read. */
+    if (wanted.length) {
+      const { rows } = await db.query('SELECT id FROM roles WHERE id IN ($1)', [wanted]);
+      const known = new Set(rows.map((r) => r.id));
+      const unknown = wanted.filter((id) => !known.has(id));
+      if (unknown.length) {
+        req.activitySkip();
+        return res.status(400).json({
+          error: `${unknown.length} of those designations no longer exist. Reload the page and try again.`,
+          field: 'roleIds',
+        });
+      }
+    }
+    roleIds = wanted;
+  }
+
+  const sameSwitch = topOfHierarchy === before.topOfHierarchy;
+  const sameList = before.roleIds.length === roleIds.length
+    && before.roleIds.every((id) => roleIds.includes(id));
+  if (sameSwitch && sameList) {
+    req.activitySkip();
+    return res.json({ ok: true, suppression: await suppressionPanel(), summary: 'Nothing changed.' });
+  }
+
+  await db.query(
+    `INSERT INTO email_suppression (id, top_of_hierarchy, updated_by) VALUES (1, $1, $2)
+     ON DUPLICATE KEY UPDATE top_of_hierarchy = VALUES(top_of_hierarchy),
+                             updated_by = VALUES(updated_by)`,
+    [topOfHierarchy ? 1 : 0, req.user.email || req.user.name || null]);
+
+  if (!sameList) {
+    await db.query('DELETE FROM email_suppression_roles');
+    for (const id of roleIds) {
+      await db.query(
+        'INSERT IGNORE INTO email_suppression_roles (role_id, added_by) VALUES ($1, $2)',
+        [id, req.user.email || req.user.name || null]);
+    }
+  }
+
+  /* THE AUDIT ENTRY NAMES DESIGNATIONS, NOT IDS. An id in an activity log is a
+     line nobody can read a year later. */
+  const nameOf = async (ids) => {
+    if (!ids.length) return 'none';
+    const { rows } = await db.query('SELECT label FROM roles WHERE id IN ($1) ORDER BY label', [ids]);
+    return rows.map((r) => r.label).join(', ') || 'none';
+  };
+  req.activity({
+    module: 'settings',
+    action: 'email.suppression',
+    entityType: 'email_suppression',
+    entityId: 'suppression',
+    entityLabel: 'People who never receive email',
+    summary: `${req.user.name} changed who never receives email`,
+    changes: {
+      ...(sameSwitch ? {} : { topOfHierarchyRule: {
+        from: before.topOfHierarchy ? 'on' : 'off', to: topOfHierarchy ? 'on' : 'off' } }),
+      ...(sameList ? {} : { designations: {
+        from: await nameOf(before.roleIds), to: await nameOf(roleIds) } }),
+    },
+  });
+
+  res.json({ ok: true, suppression: await suppressionPanel(), summary: 'Saved.' });
 });
 
 /* POST /api/email-delivery/test — send one message, to the caller's own address.

@@ -1010,6 +1010,27 @@ tr.past-round{opacity:0.62;}
   .rh-f.rh-wide{flex-basis:100%;}
   .rh-act{width:100%;justify-content:flex-end;}
 }
+/* PEOPLE WHO NEVER RECEIVE EMAIL. A chip list for the covered designations, a
+   searchable multi-select below it, and a counts line. */
+.sup-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;}
+.sup-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:12px;
+  font-size:11.5px;background:var(--surface-2);border:1px solid var(--border);color:var(--ink);}
+.sup-chip.rule{background:var(--leadership-t10);border-color:var(--leadership-t30);color:var(--leadership);}
+.sup-chip button{background:none;border:0;color:var(--ink-faint);cursor:pointer;font-size:14px;
+  line-height:1;padding:0;}
+.sup-chip button:hover{color:var(--danger-ink);}
+.sup-pick{max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;
+  background:var(--surface-2);margin-top:6px;}
+.sup-pick label{display:flex;gap:9px;align-items:flex-start;padding:6px 10px;font-size:12.5px;
+  cursor:pointer;border-bottom:1px solid var(--border);}
+.sup-pick label:last-child{border-bottom:0;}
+.sup-pick label:hover{background:var(--row-hover);}
+.sup-pick input{margin-top:2px;flex:0 0 auto;}
+.sup-pick .sup-byrule{color:var(--ink-faint);font-size:11px;}
+.sup-counts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-top:10px;
+  padding:9px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);
+  font-size:12.5px;}
+
 /* The Backup section. Four small things the rest of the stylesheet has no name
    for: the passphrase strength hint, the loud "if you lose it" box, a check box
    whose label wraps to several lines, and the status line's own colouring. */
@@ -25082,6 +25103,137 @@ const ED_STATES = {
   unreachable:           { label:'Cannot reach Google',     tone:'warn' },
 };
 
+/* ===========================================================================
+ * SETTINGS -> EMAIL -> PEOPLE WHO NEVER RECEIVE EMAIL.
+ *
+ * THE MIRROR, as everywhere else: every name, every tick and both counts come
+ * from the payload the server built with the same functions the send path
+ * calls. The page decides nothing. In particular the "covered by the rule"
+ * marking is the server's `covered` flag, not something recomputed here from
+ * the tier — a page that worked out coverage for itself would be a second
+ * answer to the one question this screen exists to answer.
+ *
+ * WHY THE LIST SHOWS DESIGNATIONS AND SENDS IDS. The owner picks "Managing
+ * Director & CEO"; what is stored is that row's id, so renaming it later
+ * cannot quietly put them back on the mailing list. See the migration.
+ */
+let supDraft = null;            // the ids ticked but not yet saved
+
+function suppressionBlock(sup){
+  if(!sup) return '';
+  const byRule = (sup.topRoles || []).map(r=>
+    `<span class="sup-chip rule" title="Covered by the top-of-hierarchy rule">${escapeHTML(r.label)}</span>`).join('');
+  const chosen = new Set(supDraft || sup.roleIds || []);
+  const roles = sup.roles || [];
+
+  return `
+    <div class="ref-sub" style="margin-top:22px;" id="supBlock">
+      <h4 style="margin:0 0 6px;font-size:13px;">People who never receive email</h4>
+      <div class="ref-note">Nobody on this list is sent any email by Forge — not assignments, not
+        reminders, not leave decisions, not system alerts. <strong>Their in-app notifications carry on
+        exactly as before</strong>; it is only the mailbox that stays quiet.</div>
+
+      <label class="bk-check" style="margin:12px 0 0;">
+        <input type="checkbox" id="sup_top" ${sup.topOfHierarchy ? 'checked' : ''}>
+        <span>Do not email top-of-hierarchy roles</span>
+      </label>
+      <div class="ref-note" style="margin:6px 0 0;">
+        ${byRule ? `Covered by this switch right now:<div class="sup-chips">${byRule}</div>`
+          : 'No designation is currently at the top of the hierarchy, so this switch covers nobody.'}
+      </div>
+      <div class="ref-note" style="margin-top:8px;">${escapeHTML(sup.note || '')}</div>
+
+      <div class="bk-field" style="margin-top:14px;">
+        <label for="sup_search">Also never email these roles</label>
+        <input type="search" id="sup_search" placeholder="Search designations…" autocomplete="off">
+        <div class="sup-pick" id="sup_pick">
+          ${roles.map(r=>`
+            <label data-sup-row data-label="${escapeHTML(r.label.toLowerCase())}">
+              <input type="checkbox" data-sup-id="${escapeHTML(r.id || '')}"
+                ${chosen.has(r.id) ? 'checked' : ''} ${r.id ? '' : 'disabled'}>
+              <span>${escapeHTML(r.label)}${r.isActive ? '' : ' <span class="sup-byrule">(retired)</span>'}
+                ${r.topOfHierarchy ? '<span class="sup-byrule">— already covered by the switch above</span>' : ''}</span>
+            </label>`).join('')}
+        </div>
+        <div class="bk-hint" id="sup_count"></div>
+      </div>
+
+      <div class="sup-counts">
+        <span><strong>${sup.coveredUsers}</strong> ${sup.coveredUsers === 1 ? 'person' : 'people'} covered right now</span>
+        <span><strong>${sup.suppressedLast30Days}</strong>
+          ${sup.suppressedLast30Days === 1 ? 'email' : 'emails'} not sent in the last 30 days</span>
+        ${sup.suppressedLast30Days ? `<button class="btn btn-ghost btn-sm" id="sup_log">See them in the email log</button>` : ''}
+      </div>
+
+      <div class="ref-err" id="sup_err"></div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-brand btn-sm" id="sup_save">Save</button>
+        ${sup.updatedBy ? `<span class="ref-note" style="margin-left:10px;">Last changed by
+          ${escapeHTML(sup.updatedBy)}</span>` : ''}
+      </div>
+    </div>`;
+}
+
+function wireSuppression(){
+  const block = document.getElementById('supBlock');
+  if(!block) return;
+  const ticked = ()=> [...block.querySelectorAll('[data-sup-id]')]
+    .filter(b=>b.checked).map(b=>b.dataset.supId);
+
+  const countLine = ()=>{
+    const n = ticked().length;
+    const el = document.getElementById('sup_count');
+    if(el) el.textContent = n ? `${n} designation${n === 1 ? '' : 's'} picked` : 'No designations picked';
+  };
+  countLine();
+
+  block.querySelectorAll('[data-sup-id]').forEach(b=>b.addEventListener('change', ()=>{
+    supDraft = ticked();
+    countLine();
+  }));
+
+  const search = document.getElementById('sup_search');
+  if(search) search.addEventListener('input', ()=>{
+    const q = search.value.trim().toLowerCase();
+    block.querySelectorAll('[data-sup-row]').forEach(row=>{
+      row.style.display = !q || row.dataset.label.includes(q) ? '' : 'none';
+    });
+  });
+
+  const log = document.getElementById('sup_log');
+  if(log) log.addEventListener('click', ()=>{
+    /* The email log is the Activity Log's own screen; this only takes them
+       there. No message content is in a suppressed row to show. */
+    showToast('Suppressed messages are listed in the email log with the reason "role rule" — '
+      + 'they carry no subject or body, by design.');
+  });
+
+  document.getElementById('sup_save').onclick = guarded('change who never receives email', async ()=>{
+    const btn = document.getElementById('sup_save');
+    const err = document.getElementById('sup_err');
+    btn.disabled = true;
+    const was = btn.textContent;
+    btn.textContent = 'Saving…';
+    if(err) err.textContent = '';
+    try{
+      await api('/email-delivery/suppression', { method:'PUT', body:{
+        topOfHierarchy: document.getElementById('sup_top').checked,
+        roleIds: ticked(),
+      }});
+      /* THE DRAFT IS DROPPED so the redraw shows what the server stored, not
+         what was typed — the two differ if a designation was deleted in
+         another tab while this one was open. */
+      supDraft = null;
+      showToast('Saved. It applies to the very next message.');
+      await renderEmailDelivery();
+    }catch(e){
+      if(err) err.textContent = e.message;
+      btn.disabled = false;
+      btn.textContent = was;
+    }
+  });
+}
+
 async function renderEmailDelivery(){
   const el = document.getElementById('emailDeliverySection');
   if(!el) return;
@@ -25156,12 +25308,16 @@ async function renderEmailDelivery(){
         The test goes to your own address and nowhere else. The scope this studio asked Google for is
         <code>${escapeHTML(d.scope)}</code> — send only; it cannot read the mailbox.
       </div>
+
+      ${suppressionBlock(d.suppression)}
     </div>`;
 
   const say = (text, cls='')=>{
     const m = document.getElementById('ed_msg');
     if(m){ m.textContent = text; m.className = `pm-msg ${cls}`; }
   };
+
+  wireSuppression();
 
   document.getElementById('ed_test').onclick = guarded('send a test email', async ()=>{
     const btn = document.getElementById('ed_test');
