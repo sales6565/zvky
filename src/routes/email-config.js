@@ -200,6 +200,31 @@ router.post('/test', async (req, res) => {
     password = stored.value;
   }
 
+  /* THE RULE APPLIES HERE TOO, and this is the bypass that mattered most.
+   *
+   * Unlike the Gmail test button next door, this one takes a RECIPIENT — the
+   * form has a "send to" box — so without this check a Super Admin could aim a
+   * test message straight at the Managing Director, which is the one thing the
+   * owner asked could never happen. It sends through mailer.send() rather than
+   * the outbox, so neither chokepoint sees it; the decision is asked by hand,
+   * from the one module that makes it.
+   *
+   * SAID OUT LOUD, like the other test button: somebody is standing in front
+   * of the screen waiting to learn whether their mail server works, and
+   * "sent" when nothing was sent would send them debugging the wrong thing.
+   * tests/email-suppression.test.js holds the list of files allowed to send
+   * directly, and checks each one actually asks. */
+  const verdict = await require('../email-suppression').decide(db, { email: to });
+  if (verdict.suppressed) {
+    return res.status(409).json({
+      error: `${to} belongs to somebody on the list of people who never receive email, so this test `
+        + 'would go nowhere. Settings → Email → People who never receive email says who is covered. '
+        + 'Send the test to another address.',
+      code: 'recipient_suppressed',
+      field: 'to',
+    });
+  }
+
   const message = emailNotifications.testMessage({ to, byName: req.user.name || req.user.email });
   const result = await mailer.send({ ...config, password }, message);
 
