@@ -491,6 +491,17 @@ test('people who never receive email', { skip: SKIP }, async (t) => {
         await send('promoted');
         await db.query('UPDATE users SET \`role\` = $1 WHERE id = $2', ['game_artist', id]);
         await send('movedBack');
+
+        /* AND THE OTHER DIRECTION OF STALENESS: the SETTINGS change rather
+           than the person. Covering only the first leaves a cache of the
+           covered-role set looking perfectly correct, because moving somebody
+           between two unchanged roles is still decided right. */
+        await db.query(
+          "INSERT IGNORE INTO email_suppression_roles (role_id) SELECT id FROM roles WHERE \`key\` = 'game_artist'");
+        await send('afterTicking');
+        await db.query("DELETE FROM email_suppression_roles WHERE role_id IN "
+          + "(SELECT id FROM roles WHERE \`key\` = 'game_artist')");
+        await send('afterUnticking');
         console.log(JSON.stringify(out));
         await db.end();
       })();`);
@@ -501,6 +512,11 @@ test('people who never receive email', { skip: SKIP }, async (t) => {
       + 'in the same process, with nothing restarted');
     assert.deepStrictEqual(run.movedBack, [EMAIL('artist')],
       'and moving them out must resume it just as promptly');
+    assert.deepStrictEqual(run.afterTicking, [],
+      'ticking a designation must take effect on the next message in the SAME process — '
+      + 'a cached covered-role set survives every test that only moves people between roles');
+    assert.deepStrictEqual(run.afterUnticking, [EMAIL('artist')],
+      'and unticking it must take effect just as promptly');
   });
 
   await t.test('a deactivated person in a covered designation stays covered', async () => {
