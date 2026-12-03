@@ -452,32 +452,55 @@ test('people who never receive email', { skip: SKIP }, async (t) => {
 
   /* ------------------------------------------------------------ live data */
   await t.test('moving somebody in or out takes effect on the very next send', async () => {
-    const send = (who) => inApp(`
+    /* ALL THREE SENDS IN ONE PROCESS, and that is the whole point of this
+     * test rather than an incidental detail.
+     *
+     * The failure this guards against is a cached decision: ask once, keep the
+     * answer, and a director promoted on Tuesday goes on receiving mail until
+     * the next deploy. A cache like that lives in module scope, so it only
+     * EXISTS within one long-running server — which is exactly what production
+     * is and exactly what a test that spawns a fresh child per send is not.
+     *
+     * This suite did spawn one per send at first, and a mutation that cached
+     * coveredRoleKeys() in a module-level variable survived it untouched. The
+     * role changes now happen between sends inside a single process, through
+     * the same connection the send path uses, which is the shape production
+     * has.
+     */
+    const run = inApp(`
       const db = require('./src/db');
       (async () => {
         await require('./src/reference-data').load(db);
+        await require('./src/email-config').load(db);
         const transport = require('./src/email-transport');
-        const reached = [];
+        let reached = [];
         transport.send = async (d, m) => { reached.push(m.to); return { ok: true, id: 'x' }; };
         const outbox = require('./src/email-outbox');
-        await db.query("DELETE FROM email_outbox");
-        await outbox.enqueue(db, { to: ${JSON.stringify(who)}, subject: 's', text: 't' });
-        await outbox.drain(db, { limit: 10 });
-        console.log(JSON.stringify({ reached }));
+        const who = ${JSON.stringify(EMAIL('artist'))};
+        const id = ${JSON.stringify(ids.artist)};
+        const out = {};
+        const send = async (label) => {
+          reached = [];
+          await db.query("DELETE FROM email_outbox");
+          await outbox.enqueue(db, { to: who, subject: 's', text: 't' });
+          await outbox.drain(db, { limit: 10 });
+          out[label] = reached.slice();
+        };
+        await send('before');
+        await db.query('UPDATE users SET \`role\` = $1 WHERE id = $2', [${JSON.stringify(MD)}, id]);
+        await send('promoted');
+        await db.query('UPDATE users SET \`role\` = $1 WHERE id = $2', ['game_artist', id]);
+        await send('movedBack');
+        console.log(JSON.stringify(out));
         await db.end();
       })();`);
 
-    assert.deepStrictEqual(send(EMAIL('artist')).reached, [EMAIL('artist')], 'the artist starts covered by nothing');
-
-    /* PROMOTED. No restart, no cache to clear — the next message is the test. */
-    await conn.query('UPDATE users SET `role` = ? WHERE id = ?', [MD, ids.artist]);
-    assert.deepStrictEqual(send(EMAIL('artist')).reached, [],
-      'promoting somebody into a covered designation must stop their mail at once');
-
-    /* AND BACK. The rule must let go as promptly as it takes hold. */
-    await conn.query('UPDATE users SET `role` = ? WHERE id = ?', ['game_artist', ids.artist]);
-    assert.deepStrictEqual(send(EMAIL('artist')).reached, [EMAIL('artist')],
-      'moving somebody out must resume their mail at once');
+    assert.deepStrictEqual(run.before, [EMAIL('artist')], 'the artist starts covered by nothing');
+    assert.deepStrictEqual(run.promoted, [],
+      'promoting somebody into a covered designation must stop their mail at once, '
+      + 'in the same process, with nothing restarted');
+    assert.deepStrictEqual(run.movedBack, [EMAIL('artist')],
+      'and moving them out must resume it just as promptly');
   });
 
   await t.test('a deactivated person in a covered designation stays covered', async () => {
