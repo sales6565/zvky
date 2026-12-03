@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 316
+# roles: 60   routes: 317
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -289,6 +289,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = yes
+  PUT /api/email-delivery/suppression = yes
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -525,6 +526,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -761,6 +763,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -997,6 +1000,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -1233,6 +1237,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -1469,6 +1474,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -1705,6 +1711,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -1941,6 +1948,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -2177,6 +2185,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -2413,6 +2422,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -2649,6 +2659,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -2885,6 +2896,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -3121,6 +3133,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -3357,6 +3370,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -3593,6 +3607,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -3829,6 +3844,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -4065,6 +4081,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -4301,6 +4318,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -4537,6 +4555,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -4773,6 +4792,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -5009,6 +5029,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -5245,6 +5266,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -5481,6 +5503,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -5717,6 +5740,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -5953,6 +5977,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -6189,6 +6214,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -6425,6 +6451,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -6661,6 +6688,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -6897,6 +6925,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -7133,6 +7162,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -7369,6 +7399,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -7605,6 +7636,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -7841,6 +7873,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -8077,6 +8110,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -8313,6 +8347,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -8549,6 +8584,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -8785,6 +8821,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -9021,6 +9058,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -9257,6 +9295,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -9493,6 +9532,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -9729,6 +9769,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -9965,6 +10006,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -10201,6 +10243,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -10437,6 +10480,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -10673,6 +10717,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -10909,6 +10954,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -11145,6 +11191,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -11381,6 +11428,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -11617,6 +11665,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -11853,6 +11902,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -12089,6 +12139,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -12325,6 +12376,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -12561,6 +12613,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -12797,6 +12850,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -13033,6 +13087,7 @@ write routes:
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = yes
   PUT /api/outsource/freelancers/:id = yes
@@ -13269,6 +13324,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -13505,6 +13561,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -13741,6 +13798,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -13977,6 +14035,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no
@@ -14213,6 +14272,7 @@ write routes:
   PUT /api/branding = no
   PUT /api/branding/schedule = no
   PUT /api/email-config = no
+  PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
   PUT /api/outsource/assignments/:id = no
   PUT /api/outsource/freelancers/:id = no

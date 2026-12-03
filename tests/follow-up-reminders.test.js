@@ -504,7 +504,14 @@ test('the retry policy is the studio\'s existing one, not a second copy', () => 
   assert.strictEqual(emailOutbox.BACKOFF_SECONDS, integrationOutbox.BACKOFF_SECONDS);
   assert.deepStrictEqual(emailOutbox.BACKOFF_SECONDS, [60, 300, 1800, 7200, 21600, 86400]);
   assert.strictEqual(emailOutbox.MAX_ATTEMPTS, 7);
-  assert.match(SRC('email-notifications.js'), /emailOutbox\.enqueue\(db, \{ to: to\.email, \.\.\.message \}\)/);
+  /* THE RECIPIENT'S ID TRAVELS WITH THE ADDRESS, added when the "people who
+     never receive email" rule arrived: the chokepoint resolves a covered
+     person by id as well as by address, and passing only the address would
+     leave it one of the two ways of naming somebody. The pin still says the
+     same thing it always did — the reminder goes on the shared outbox and
+     does not roll its own send — it just allows the id beside the address. */
+  assert.match(SRC('email-notifications.js'),
+    /emailOutbox\.enqueue\(db, \{ to: to\.email, recipientId: to\.id, \.\.\.message \}\)/);
 });
 
 test('MUTATION 8 — an email is sent only when the studio has switched it on', () => {
