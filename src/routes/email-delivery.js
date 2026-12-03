@@ -89,6 +89,33 @@ router.post('/test', async (req, res) => {
   const to = req.user && req.user.email;
   if (!to) return res.status(400).json({ error: 'Your account has no email address to send to.' });
 
+  /* THE ONE PATH THAT DOES NOT GO THROUGH THE OUTBOX STILL GOES THROUGH THE
+   * RULE, and this is exactly the kind of place a rule written per feature
+   * would have leaked.
+   *
+   * This route sends directly rather than queueing, deliberately — see the
+   * note above — so neither of src/email-outbox.js's two chokepoints sees it.
+   * The decision is therefore asked here, by hand, from the same module.
+   * tests/email-suppression.test.js greps for any other direct transport call
+   * so the next one cannot be added quietly.
+   *
+   * IT IS NOT SILENT HERE, UNLIKE EVERYWHERE ELSE. Suppression is invisible to
+   * the person being suppressed, but this is somebody pressing a button and
+   * waiting to find out whether email works. Telling them "sent" when nothing
+   * was sent would be a lie, and leaving them to wonder why no message arrived
+   * would waste an afternoon. So this one says plainly what happened. */
+  const verdict = await require('../email-suppression').decide(db, {
+    userId: req.user.id, email: to });
+  if (verdict.suppressed) {
+    req.activitySkip();
+    return res.status(409).json({
+      error: 'Your own designation is on the list of people who never receive email, so this test '
+        + 'would go nowhere. Settings → Email → People who never receive email says who is covered. '
+        + 'Ask somebody not on that list to run the test.',
+      code: 'recipient_suppressed',
+    });
+  }
+
   const app = (() => { try { return branding.current().appName || 'ZVKY FORGE'; }
     catch { return 'ZVKY FORGE'; } })();
   const when = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });

@@ -48,6 +48,7 @@
 const { v4: uuid } = require('uuid');
 const { applyTableOptions } = require('./db-collation');
 const transport = require('./email-transport');
+const suppression = require('./email-suppression');
 const integrationOutbox = require('./integration-outbox');
 
 /* THE SAME SCHEDULE THE WEBHOOK OUTBOX USES, imported rather than retyped:
@@ -116,10 +117,18 @@ async function ensureTables(db) {
       sent_at         DATETIME     NULL,
       sent_id         VARCHAR(255) NULL,
       last_error      VARCHAR(500) NULL,
+      /* WHY A MESSAGE WAS NOT SENT, when the answer is the role rule rather
+         than a failure. Two columns, not one: the reason is what the screen
+         shows, and the user id is what survives a rename or a change of
+         address. Both NULL on every other status. */
+      suppressed_reason  VARCHAR(64) NULL,
+      suppressed_user_id CHAR(36)    NULL,
       created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_email_outbox_due (\`status\`, next_attempt_at),
-      KEY idx_email_outbox_sent (\`status\`, sent_at)
+      KEY idx_email_outbox_sent (\`status\`, sent_at),
+      /* The Settings line counts suppressed rows over a window. */
+      KEY idx_email_outbox_suppressed (\`status\`, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
 
   /* ONE ROW, holding whether the transport is usable.
@@ -188,9 +197,27 @@ async function markHealthy(db) {
  * promise src/email-notifications.js always made. A missing table is swallowed
  * for the same reason every other read in that file is: a deployment mid-upgrade
  * must not fail an assignment because the email table is not there yet. */
-async function enqueue(db, { kind = KIND.notification, to, subject, text, html, replyTo } = {}) {
+async function enqueue(db, { kind = KIND.notification, to, subject, text, html, replyTo,
+  recipientId = null } = {}) {
   if (!to) return { ok: false, error: 'No recipient.' };
   const id = uuid();
+
+  /* ---- THE FIRST OF THE TWO CHOKEPOINTS ------------------------------------
+   *
+   * Nothing covered by the role rule is ever queued. See
+   * src/email-suppression.js for why the decision lives in one place and why
+   * it is taken again at send time rather than trusted from here.
+   *
+   * SUPPRESSION IS NOT AN ERROR. The caller gets { ok: true } with a flag it
+   * is free to ignore, which every caller does — an assignment must not fail
+   * because the person it notified does not take email, and the in-app notice
+   * has already been raised by the time this runs. */
+  const verdict = await suppression.decide(db, { userId: recipientId, email: to });
+  if (verdict.suppressed) {
+    await recordSuppressed(db, { id, kind, to, verdict });
+    return { ok: true, id, suppressed: true };
+  }
+
   try {
     await db.query(
       `INSERT INTO email_outbox (id, kind, recipient, subject, body_text, body_html, reply_to,
@@ -205,6 +232,34 @@ async function enqueue(db, { kind = KIND.notification, to, subject, text, html, 
     return { ok: false, error: 'The email outbox table does not exist yet.' };
   }
   return { ok: true, id };
+}
+
+/* A SUPPRESSED MESSAGE IS LOGGED, AND ITS CONTENTS ARE NOT.
+ *
+ * The row exists so the owner can see the rule working — how many, to whom,
+ * and why — and so an unexpected silence can be explained. It deliberately
+ * carries NO subject, NO text and NO html: a log of mail somebody was not
+ * allowed to receive, kept in full, is a worse privacy position than sending
+ * it would have been. What is kept is who it was for and the reason.
+ *
+ * The recipient ADDRESS is kept because the column is NOT NULL and because an
+ * address is what makes the entry legible beside the sent ones; the user id
+ * beside it is what makes it unambiguous after a rename.
+ */
+async function recordSuppressed(db, { id, kind, to, verdict }) {
+  try {
+    await db.query(
+      `INSERT INTO email_outbox (id, kind, recipient, \`status\`, suppressed_reason,
+         suppressed_user_id, attempts, next_attempt_at)
+       VALUES ($1,$2,$3,'suppressed',$4,$5,0,NULL)`,
+      [id, kind, String(to).slice(0, 254), String(verdict.reason || '').slice(0, 64),
+        verdict.userId || null]
+    );
+  } catch (err) {
+    /* A log that cannot be written must not resurrect the message. The rule is
+       the point; the record is the convenience. */
+    if (!unavailable(err)) console.warn(`[email] could not record a suppressed message: ${err.message}`);
+  }
 }
 
 /* --- the counters the cap is measured against ------------------------------- */
@@ -309,7 +364,8 @@ function backoffFor(attempts) {
  * waiting on a timer — which is also how the throttle is asserted.
  */
 async function drain(db, { limit = perMinute() } = {}) {
-  const summary = { sent: 0, temporary: 0, permanent: 0, paused: false, skipped: 0, capped: false };
+  const summary = { sent: 0, temporary: 0, permanent: 0, paused: false, skipped: 0, capped: false,
+    suppressed: 0 };
 
   const st = await state(db);
   if (st.missing) return summary;
@@ -343,6 +399,25 @@ async function drain(db, { limit = perMinute() } = {}) {
       ORDER BY seq ASC LIMIT ${Math.max(0, Math.floor(room))}`);
 
   for (const row of rows) {
+    /* ---- THE SECOND CHOKEPOINT ------------------------------------------
+     *
+     * Asked again, against live data, for every message about to go out. This
+     * is the half that catches what enqueue cannot: messages queued before
+     * this feature deployed, messages queued before somebody was moved into a
+     * covered designation, and retries of both. */
+    const verdict = await suppression.decide(db, {
+      userId: row.suppressed_user_id || null, email: row.recipient });
+    if (verdict.suppressed) {
+      await db.query(
+        `UPDATE email_outbox SET \`status\` = 'suppressed', suppressed_reason = $1,
+            suppressed_user_id = $2, subject = NULL, body_text = NULL, body_html = NULL,
+            next_attempt_at = NULL
+          WHERE id = $3`,
+        [String(verdict.reason || '').slice(0, 64), verdict.userId || null, row.id]);
+      summary.suppressed = (summary.suppressed || 0) + 1;
+      continue;
+    }
+
     const result = await transport.send(db, {
       to: row.recipient,
       subject: row.subject,

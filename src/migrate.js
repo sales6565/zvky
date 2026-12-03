@@ -923,6 +923,67 @@ async function ensureBackupTables(db, log) {
  * because the queue serves whichever transport is chosen — including smtp,
  * which gains durable retries by being behind it.
  */
+/* PEOPLE WHO NEVER RECEIVE EMAIL — two tables and a seed.
+ *
+ * ADDITIVE AND IDEMPOTENT, like every step here: a studio that has never
+ * opened the new Settings block runs with the shipped default, and the seed
+ * only ever inserts what is missing.
+ *
+ * THE LIST STORES ROLE IDS, NOT NAMES, and that is the decision worth
+ * recording. A designation can be renamed in Settings — "Managing Director &
+ * CEO" becoming "Group CEO" is an afternoon's work for the owner — and a list
+ * matched by name would silently re-admit that person to the mailing list the
+ * moment somebody tidied the wording. An id survives every rename, and the
+ * foreign key means deleting the designation removes the row rather than
+ * leaving an orphan that silences nothing.
+ */
+async function ensureEmailSuppression(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS email_suppression (
+      id               TINYINT      NOT NULL PRIMARY KEY,
+      /* ON by default, which is what the owner asked for. The switch covers
+         the Leadership tier — see src/reporting.js, which owns that
+         definition — and the table beside it covers anybody else by name. */
+      top_of_hierarchy TINYINT(1)   NOT NULL DEFAULT 1,
+      updated_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      updated_by       VARCHAR(191) NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
+
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS email_suppression_roles (
+      role_id    CHAR(36)     NOT NULL PRIMARY KEY,
+      added_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      added_by   VARCHAR(191) NULL,
+      CONSTRAINT fk_email_suppression_role FOREIGN KEY (role_id)
+        REFERENCES roles (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
+
+  const { result } = await db.query(
+    'INSERT IGNORE INTO email_suppression (id, top_of_hierarchy) VALUES (1, 1)');
+  const fresh = Boolean(result && result.affectedRows);
+  if (fresh) log('Schema: email suppression created (top-of-hierarchy rule ON).');
+
+  /* THE SEED RUNS ONLY ON A FRESH ROW. Re-seeding on every start would undo
+     the owner unticking a designation — a settings screen whose changes come
+     back after a restart is worse than no settings screen. */
+  if (!fresh) return;
+
+  const wanted = require('./email-suppression').SEED_ROLE_KEYS;
+  for (const key of wanted) {
+    /* A MISSING ROLE IS NOT A FAILED MIGRATION. A studio that renamed or
+       removed a designation before upgrading still has a working install; the
+       owner picks whoever they meant in Settings. */
+    const { rows } = await db.query('SELECT id, label FROM roles WHERE `key` = $1', [key]);
+    if (!rows.length) {
+      log(`Schema: email suppression could not seed "${key}" — no such designation. Pick it in Settings.`);
+      continue;
+    }
+    await db.query(
+      'INSERT IGNORE INTO email_suppression_roles (role_id, added_by) VALUES ($1, $2)',
+      [rows[0].id, 'the shipped default']
+    );
+    log(`Schema: email suppression covers ${rows[0].label}.`);
+  }
+}
+
 async function ensureEmailOutboxTables(db, log) {
   await emailOutbox.ensureTables(db);
   /* Rows from a previous life of this table whose kind the code no longer
@@ -6286,6 +6347,9 @@ const STEPS = [
      every start, which is what releases a lock a restart left behind. */
   ['backups', ensureBackupTables],
   ['email outbox', ensureEmailOutboxTables],
+  /* AFTER the roles reference table, because the seed looks designations up by
+     key and the foreign key needs them to exist. */
+  ['email suppression', ensureEmailSuppression],
   ['asset ownership', ensureAssetOwnership],
   /* Before the client hierarchy, and before anything else adds a foreign key.
      A key cannot be created between two columns whose collations disagree, so

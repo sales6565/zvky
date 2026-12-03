@@ -350,7 +350,7 @@ async function flushOne(key) {
     }
     const assignedBy = await personName(db, entry.actorId);
     const message = assignedMessage({ tasks: found, assignedBy });
-    await emailOutbox.enqueue(db, { to: to.email, ...message });
+    await emailOutbox.enqueue(db, { to: to.email, recipientId: to.id, ...message });
   } catch (err) {
     console.warn(`[email] assignment notice to ${entry.recipientId} failed: ${err.message}`);
   }
@@ -412,7 +412,7 @@ async function taskSubmitted(db, { assetId, actorId, at, recipientIds }) {
       const to = await recipient(db, id);
       if (!to) continue;                    // no address, or opted out
       const message = submittedMessage({ task: t, completedBy, at });
-      await emailOutbox.enqueue(db, { to: to.email, ...message });
+      await emailOutbox.enqueue(db, { to: to.email, recipientId: to.id, ...message });
     }
   } catch (err) {
     console.warn(`[email] submission notice for ${assetId} failed: ${err.message}`);
@@ -449,7 +449,7 @@ async function reminder(db, { recipientId, kind, subjectDate, sentence, origin }
     const to = await recipient(db, recipientId);
     if (!to) return { queued: false, reason: 'no_mailable_address' };
     const message = reminderMessage({ kind, subjectDate, sentence, origin });
-    const result = await emailOutbox.enqueue(db, { to: to.email, ...message });
+    const result = await emailOutbox.enqueue(db, { to: to.email, recipientId: to.id, ...message });
     return result && result.ok
       ? { queued: true, reason: null, id: result.id }
       : { queued: false, reason: (result && result.error) || 'not_queued' };
@@ -480,7 +480,7 @@ async function deletionRequested(db, { recipients, actor, path: target, type, re
       const to = await recipient(db, person.id);
       if (!to) continue;
       const message = deletionRequestedMessage({ actor, path: target, type, reason, origin });
-      const result = await emailOutbox.enqueue(db, { to: to.email, ...message });
+      const result = await emailOutbox.enqueue(db, { to: to.email, recipientId: to.id, ...message });
       if (result && result.ok) queued += 1;
     }
     return { queued, reason: null, requestId };
@@ -495,7 +495,7 @@ async function deletionResolved(db, { requesterId, actor, path: target, status, 
     if (!emailConfig.isUsable()) return { queued: false, reason: 'email_off' };
     const to = await recipient(db, requesterId);
     if (!to) return { queued: false, reason: 'no_mailable_address' };
-    const result = await emailOutbox.enqueue(db, { to: to.email, ...deletionResolvedMessage({ actor, path: target, status, note, origin }) });
+    const result = await emailOutbox.enqueue(db, { to: to.email, recipientId: to.id, ...deletionResolvedMessage({ actor, path: target, status, note, origin }) });
     return result && result.ok ? { queued: true, id: result.id } : { queued: false, reason: (result && result.error) || 'not_queued' };
   } catch (err) {
     console.warn(`[email] deletion resolution mail failed: ${err.message}`);
@@ -541,6 +541,7 @@ async function vacationSubmitted(db, { recipients, actor, person, request, actio
       const address = await recipient(db, to.id);
       if (!address) continue;
       const result = await emailOutbox.enqueue(db, {
+        recipientId: address.id,
         to: address.email,
         ...vacationSubmittedMessage({ actor, person, request, action, origin }),
       });
@@ -560,6 +561,7 @@ async function vacationDecided(db, { recipientId, actor, request, approved, note
     const address = await recipient(db, recipientId);
     if (!address) return { queued: false, reason: 'no_mailable_address' };
     const result = await emailOutbox.enqueue(db, {
+      recipientId: address.id,
       to: address.email,
       ...vacationDecidedMessage({ actor, request, approved, note, origin }),
     });
