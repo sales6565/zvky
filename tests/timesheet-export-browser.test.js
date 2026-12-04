@@ -582,6 +582,72 @@ test('the Download timesheets button, in a browser, in every state of the tab',
       } finally { await h.close(); }
     });
 
+    /* THE INCLUDE CHOICE (Prompt 77), driven through the modal's own boxes.
+       
+       THIS FIXTURE IS ALL NON-PROJECT TIME — both lines are filed against the
+       Admin category — which makes it the right one for this test: unticking
+       Non-Projects empties the download, and the count line says so before
+       anybody presses anything. */
+    await t.test('the Include choice narrows the download, and neither is refused', async () => {
+      const h = await open('root');
+      try {
+        await draw(h);
+        await h.page.click('#timesheet-export-btn');
+        await h.page.waitForSelector('#tsExportWrap.show');
+        await toFixtureMonth(h);
+        await h.page.waitForFunction(
+          "/2 timesheet lines from 2 people/.test((document.querySelector('#tse_count')||{}).textContent||'')");
+
+        /* BOTH TICKED WHEN IT OPENS, in the studio's own words. */
+        const boxes = await h.page.$$eval('[data-tse-kind]', (bs) => bs.map((b) => ({
+          kind: b.dataset.tseKind, checked: b.checked,
+          label: b.closest('label').textContent.trim(),
+        })));
+        assert.deepStrictEqual(boxes.map((b) => b.kind), ['projects', 'nonprojects']);
+        assert.deepStrictEqual(boxes.map((b) => b.label), ['Project work', 'Non-Projects']);
+        assert.ok(boxes.every((b) => b.checked), 'both ticked, so the file is the whole timesheet');
+
+        /* AND BOTH ARE SENT, so the common case is exercised by every click
+           somebody makes rather than only by the narrowing ones. */
+        assert.match(await h.page.evaluate('tsExportQuery().query'),
+          /include=projects%2Cnonprojects/);
+
+        /* PROJECT WORK ONLY: this fixture has none, and the modal says so. */
+        await h.page.click('[data-tse-kind="nonprojects"]');
+        await h.page.waitForFunction(
+          "/No submitted timesheets/.test((document.querySelector('#tse_count')||{}).textContent||'')");
+        assert.strictEqual(await h.page.$eval('#tsExportGo', (b) => b.disabled), true,
+          'nothing to download, so nothing to press');
+        assert.match(await h.page.evaluate('tsExportQuery().query'), /include=projects(&|$)/);
+
+        /* NEITHER: a sentence in the count line's place, no request made, and
+           Download still disabled. */
+        await h.page.click('[data-tse-kind="projects"]');
+        await h.page.waitForSelector('#tse_kinds_err');
+        assert.match(await h.page.$eval('#tse_kinds_err', (e) => e.textContent), /at least one/i);
+        assert.strictEqual(await h.page.$eval('#tsExportGo', (b) => b.disabled), true);
+        assert.strictEqual(await h.page.evaluate('tsExportQuery()'), null,
+          'and there is no query to send');
+
+        /* NON-PROJECTS ALONE: both lines are back, and so is the button. */
+        await h.page.click('[data-tse-kind="nonprojects"]');
+        await h.page.waitForFunction(
+          "/2 timesheet lines from 2 people/.test((document.querySelector('#tse_count')||{}).textContent||'')");
+        assert.strictEqual(await h.page.$eval('#tsExportGo', (b) => b.disabled), false);
+        assert.match(await h.page.evaluate('tsExportQuery().query'), /include=nonprojects/);
+
+        /* AND IT REOPENS ON BOTH — a narrowed download is this download's
+           exception and does not outlive the modal. */
+        await h.page.click('#tsExportCancel');
+        await h.page.click('#timesheet-export-btn');
+        await h.page.waitForSelector('#tsExportWrap.show');
+        assert.ok(await h.page.$$eval('[data-tse-kind]', (bs) => bs.every((b) => b.checked)),
+          'both ticked again');
+
+        await h.native();
+      } finally { await h.close(); }
+    });
+
     await t.test('pressing Download produces the server’s own bytes', async () => {
       const h = await open('root');
       try {
