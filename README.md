@@ -404,10 +404,10 @@ or submitted themselves is untouched even inside the range.
 with a 409 that says cancelling the vacation is the way to take it back. An
 admin with the existing reopen authority can reopen the day like any other.
 
-**It is not worked time**, and inherits that rather than claiming it: Leave
-produces no rows in the timesheet export at all, nothing about an asset reads
-the timesheet, and a full-day leave day requires no hours — so the exact-hours
-rule and the previous-day gate have nothing to ask of it.
+**It is not worked time**, and inherits that rather than claiming it: a Leave
+line is in the timesheet download with **both hour cells empty**, nothing about
+an asset reads the timesheet, and a full-day leave day requires no hours — so
+the exact-hours rule and the previous-day gate have nothing to ask of it.
 
 Settings → Leave has **Auto-fill timesheet for approved vacation**, on by
 default. Off stops new lines; lines already written stay, because they record
@@ -502,6 +502,56 @@ its own current value. And `loggable_days` is deliberately **not** wired to
 `workingDays`: that one drives the Idle Report's expected hours, so coupling them
 would mean widening the timesheet silently changed every utilisation figure in
 the studio.
+
+### The timesheet download, and the Non-Projects lines in it
+
+`GET /api/timesheet/export` hands over the studio's own ten-column spreadsheet;
+`GET /api/timesheet/export/count` is the line under the modal's controls. Both
+need `timesheet.export` **and** the studio's switch (Settings → Time Sheet), and
+both intersect with `readableUserIds()` — the same function the Timesheet tab
+uses — so a download can never hold a line its requester cannot open on screen.
+
+**"Submitted" is per day, never per line**: `timesheet_days.status IN
+('submitted','approved')`, joined on `(user_id, work_date)`. A reopened day is a
+draft and drops out until it is filed again.
+
+**The count and the download are one query builder.** `FROM_SQL` and
+`whereSql()` in `src/timesheet-export.js`, with `rowSql()` and `countSql()` built
+from both — so "412 lines from 9 people" and a file with 412 rows cannot come
+apart. Nothing in either requires a project, a client or an asset: all three are
+`LEFT` joined, and the only optional clause reads `e.non_project`.
+
+**A Non-Projects line is named, in the ten columns the template already has.**
+This is what the download got wrong until it was reported: the lines were
+selected all along, and came out as a date, a name and a number of hours, so six
+categories were six identical rows.
+
+| column | a Non-Projects line carries |
+| --- | --- |
+| Project Name | the fixed word `Non-Project`, so the column can be filtered on |
+| Client Name | empty — there is no client, and a name there would read as billable |
+| Asset Name | the category's label, and its sub-option's after an em dash: `Idle — Left Early`, `Training — Training 2D Art` |
+| Department, Bid Hours | empty — both describe an asset |
+| Task Hours | the hours, for every category but Idle and Leave |
+| Idle Hours | the hours, for Idle |
+| remarks | the sub-option and the note, **for Idle only** — which is what the template's own header asks for |
+
+Both labels come from the reference tables with retired rows included, so a
+category or an option renamed in Settings re-labels every line ever filed
+against it, and a key with no row at all falls back to the key rather than to an
+empty cell. **Leave gets a row with both hour cells empty**: a day off belongs in
+the report of the timesheet and in nobody's worked total. Which categories go
+where is two sets, `IDLE_LIKE` and `HOURS_BLANK`, and changing either is a value
+somebody can find rather than a condition in a loop.
+
+**`include=projects,nonprojects`** narrows it. Both are ticked when the modal
+opens and at least one is required; `include` **absent** means both, so a link
+kept from before the choice existed downloads what it always did. The page sends
+it on every request and refuses "neither" in the page, before anything is asked
+of the server.
+
+No totals row, no extra sheet and no eleventh column — the file is compared with
+the committed template cell for cell by `tests/timesheet-export-format.test.js`.
 
 ### What a timesheet line against an asset is worth
 
