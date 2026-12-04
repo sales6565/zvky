@@ -609,6 +609,38 @@ test('the Non-Projects lines, end to end, in a real workbook', { skip: SKIP }, a
     assert.deepStrictEqual(probing.rows, [], 'the intersection is empty, and silent about it');
   });
 
+  await t.test('a retired category still labels the lines filed against it', async () => {
+    /* THE MUTATION RUN CAUGHT THIS GAP. Every seeded category is active, so a
+       categoryLabels() that asked for active rows only read the same list and
+       nothing failed. The failure it would cause is silent and permanent: the
+       Asset Name cell would fall back to the KEY — "on_site" rather than
+       "On Site" — on every line ever filed against a category the studio has
+       since taken out of the dropdown, which is exactly the kind of line a
+       year-end report is full of.
+       
+       Retired through the real Settings route, so this cannot pass against a
+       state the studio cannot reach. */
+    const off = await api(base, '/reference/timesheet-categories/on_site',
+      { method: 'PATCH', token: boss, body: { isActive: false } });
+    assert.strictEqual(off.status, 200, JSON.stringify(off.body));
+    const live = await api(base, '/reference/timesheet-categories', { token: boss });
+    assert.ok(!(live.body.entries || []).some((e) => e.key === 'on_site'),
+      'gone from the dropdown');
+
+    const got = await download(PERIOD);
+    assert.strictEqual(got.status, 200);
+    const row = got.rows.find((r) => r.assetName && r.assetName.startsWith('On Site'));
+    assert.ok(row, 'the retired category’s line is still in the file, by its LABEL — '
+      + `found ${got.rows.map((r) => r.assetName).join(' | ')}`);
+    assert.strictEqual(row.assetName, 'On Site — CSR2 On Site');
+    assert.strictEqual(row.taskHours, 1);
+
+    /* PUT BACK, because the subtests after this one read the same fixture. */
+    const on = await api(base, '/reference/timesheet-categories/on_site',
+      { method: 'PATCH', token: boss, body: { isActive: true } });
+    assert.strictEqual(on.status, 200, JSON.stringify(on.body));
+  });
+
   /* NO SUBTEST FOR THE ACTIVITY LOG, and the reason is a finding rather than a
      gap in this suite: the download is a GET, and src/middleware/activity.js
      records only POST, PUT, PATCH and DELETE
