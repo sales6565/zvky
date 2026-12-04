@@ -28,13 +28,46 @@
 //   'idle'        Idle Hours, with its sub-option and note in the remarks
 //                 column. The one category src/timesheets.js treats specially,
 //                 and the one this report does too.
-//   'leave'       NO ROW. The template has no leave column, and a leave line
-//                 written into Task Hours would inflate everybody's worked
-//                 hours.
+//   'leave'       A ROW WITH NO HOURS IN IT. Both hour cells stay empty — the
+//                 template has no leave column and a leave line written into
+//                 Task Hours would inflate everybody's worked hours — but the
+//                 LINE is in the file, named, against the person who filed it.
+//                 Prompt 62 produced no row at all; see HOURS_BLANK.
 //   anything else Task Hours. Training, On Site, Internal Meeting, Admin and
 //                 Holiday are ordinary categories in this application — see
 //                 the note on IDLE_LIKE below, which is where that decision
 //                 lives if the studio wants it changed.
+//
+// ===========================================================================
+// HOW A NON-PROJECT LINE IS NAMED, and why Prompt 77 exists.
+//
+// Prompt 62 put non-project lines in the file and gave them nothing to be
+// recognised by: no project, no client and no asset, so every one of them came
+// out as a date, a name and a number of hours. Six lines of six different
+// categories were six identical rows. A studio reading that file could not see
+// its non-project time at all, which is why the owner reported the lines as
+// missing — they were there and they were blank.
+//
+// So a non-project line now carries its own identity, in the columns the
+// template already has (no column is added, no sheet, no totals row):
+//
+//   Project Name  the constant NON_PROJECT_LABEL. A fixed word rather than the
+//                 category, because the Project Name column is what somebody
+//                 filters on to separate project work from everything else,
+//                 and a column holding seven different words does not do that.
+//   Client Name   empty. There is no client; a studio's own name in there
+//                 would read as billable work for that client.
+//   Asset Name    the CATEGORY's label, and its sub-option's label after an em
+//                 dash when the line carries one — "Idle — Left Early",
+//                 "Training — Training 2D Art". Both labels come from the
+//                 reference tables, so a category or an option renamed in
+//                 Settings re-labels every line ever filed against it, and a
+//                 RETIRED one still has a label.
+//   Department    empty, and Bid Hours with it: both describe an asset.
+//
+// The sub-option is repeated in the remarks column on an idle line. That is
+// deliberate: the remarks column is what the template asks for a reason in, and
+// Prompt 62's rule for it is unchanged.
 const db = require('./db');
 const { readableUserIds } = require('./timesheet-visibility');
 const { assetDiscipline, disciplineLabel } = require('./asset-discipline');
@@ -73,9 +106,25 @@ const SUBMITTED_STATUSES = ['submitted', 'approved'];
  * here and both the column and the remarks follow. */
 const IDLE_LIKE = new Set(['idle']);
 
-/* Leave produces no rows at all. Its own set for the same reason: so the
-   decision is a value somebody can find rather than a condition in a loop. */
-const NO_ROW = new Set(['leave']);
+/* THE CATEGORIES WHOSE HOURS GO IN NEITHER HOUR COLUMN.
+ *
+ * Only 'leave', and it is the same judgement Prompt 62 made about leave for a
+ * different consequence. Leave is not worked time: putting its hours in Task
+ * Hours would add somebody's fortnight off to the studio's worked total, and
+ * the template has no third column to put them in. Prompt 62 concluded from
+ * that that a leave line should not be in the file; the owner's answer to
+ * Prompt 77 is that it should — a day of leave is part of the timesheet and
+ * belongs in the report of it — so the row is written and the two hour cells
+ * are left empty.
+ *
+ * NOTHING SUMS A COLUMN IN THIS FILE, so an empty cell costs nothing: there is
+ * no totals row (the writer has none, and Prompt 77 does not add one), and a
+ * reader adding up Task Hours by hand gets worked hours, exactly as before. */
+const HOURS_BLANK = new Set(['leave']);
+
+/* The Project Name a non-project line carries. One word, in one place, so the
+   column can be filtered on — see the header. */
+const NON_PROJECT_LABEL = 'Non-Project';
 
 /* ---- validation --------------------------------------------------------- */
 
@@ -97,9 +146,44 @@ const daysBetween = (from, to) => Math.round(
   (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
 ) + 1;
 
+/* ---- which kinds of time ------------------------------------------------- */
+
+/* THE INCLUDE CHOICE, as the query string spells it: include=projects,nonprojects.
+ *
+ * TWO VALUES AND BOTH ARE THE DEFAULT. A download with neither is a download of
+ * nothing, so it is refused with a sentence rather than producing an empty file
+ * somebody has to work out the reason for.
+ *
+ * ABSENT IS NOT EMPTY. `include` missing from the query string means both — so
+ * a bookmarked Prompt 62 URL, and anything else that never heard of this
+ * choice, downloads everything exactly as it did before. `include=` present and
+ * empty is a page that sent nothing ticked, and that is the refusal. */
+const INCLUDE_PROJECTS = 'projects';
+const INCLUDE_NON_PROJECTS = 'nonprojects';
+const INCLUDE_ALL = [INCLUDE_PROJECTS, INCLUDE_NON_PROJECTS];
+
+function parseInclude(raw) {
+  if (raw === undefined || raw === null) return { ok: true, include: [...INCLUDE_ALL] };
+  const asked = String(raw).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const unknown = asked.filter((k) => !INCLUDE_ALL.includes(k));
+  if (unknown.length) {
+    return { ok: false, status: 400, field: 'include',
+      error: `"${unknown[0]}" is not a kind of time. Ask for ${INCLUDE_ALL.join(', ')}, or both.` };
+  }
+  /* ORDERED BY INCLUDE_ALL, NOT BY WHAT WAS TYPED, so include=nonprojects,projects
+     and include=projects,nonprojects are the same request — which matters because
+     this array is what the SQL and the audit record are built from. */
+  const include = INCLUDE_ALL.filter((k) => asked.includes(k));
+  if (!include.length) {
+    return { ok: false, status: 400, field: 'include',
+      error: 'Choose at least one kind of time to include — project work, Non-Projects, or both.' };
+  }
+  return { ok: true, include };
+}
+
 /* What the route may ask for. Returns { ok: false, status, error, field } in the
    shape every other route in this application refuses with. */
-function validate({ from, to, users }) {
+function validate({ from, to, users, include }) {
   const start = validDate(from);
   const end = validDate(to);
   if (!start) {
@@ -120,22 +204,80 @@ function validate({ from, to, users }) {
       error: `That period is ${span} days. A download covers at most ${MAX_SPAN_DAYS} days — `
         + 'ask for a year or less at a time.' };
   }
+  const kinds = parseInclude(include);
+  if (!kinds.ok) return kinds;
   const wanted = String(users || '').split(',').map((s) => s.trim()).filter(Boolean);
-  return { ok: true, from: start, to: end, users: [...new Set(wanted)], span };
+  return { ok: true, from: start, to: end, users: [...new Set(wanted)], span,
+    include: kinds.include };
 }
 
 /* ---- the rows ----------------------------------------------------------- */
 
-/* THE ONE QUERY. Joined to timesheet_days so an unsubmitted day cannot appear,
- * and LEFT joined to everything else because a line need not have a project, a
- * client or an asset.
+/* THE ONE QUERY BUILDER, and it is one because the count and the download must
+ * agree. Prompt 62 had two statements that shared a comment saying they had the
+ * same filters; Prompt 77 asks for them to share the code instead, so that
+ * "412 lines from 9 people" and a file with 412 rows cannot come apart.
  *
- * SORTED IN SQL, not in JavaScript: date, then the artist's name, then client,
- * project and asset, which is the order the brief asks for and the order
- * somebody reads a printed sheet in. Collated by the column's own collation, so
- * "ana" and "Ana" sort together as they do everywhere else in this schema.
+ * NO JOIN AND NO CONDITION REQUIRES A PROJECT, A CLIENT OR AN ASSET. The three
+ * joins are LEFT, the include clause reads e.non_project and nothing else, and
+ * there is no condition on p.id, c.id or a.id anywhere. A non-project line has
+ * none of the three and must still be in the file.
+ *
+ * The inner joins are the two that are not optional: timesheet_days, so an
+ * unsubmitted day cannot appear (one row per person per day, created on demand,
+ * which is why this is a join rather than a filter on a column), and users, so
+ * every row can name who filed it. Both queries carry both, so the count counts
+ * what the file will hold.
+ *
+ * "SUBMITTED" MEANS timesheet_days.status IN ('submitted','approved'), per DAY
+ * and never per line — so a non-project line is submitted on exactly the same
+ * evidence as the project line beside it. Reopening a day sets its status back
+ * to 'draft' AND clears submitted_at, so a reopened day drops out of the report
+ * until it is filed again, which is correct: it is a draft, and its lines are
+ * being changed. 'approved' is in the list because the status column has always
+ * allowed it; nothing in the daily flow sets it today.
  */
-const ROW_SQL = `
+const FROM_SQL = `
+    FROM timesheet_entries e
+    JOIN timesheet_days d ON d.user_id = e.user_id AND d.work_date = e.entry_date
+    JOIN users u ON u.id = e.user_id
+    LEFT JOIN projects p ON p.id = e.project_id
+    LEFT JOIN clients  c ON c.id = COALESCE(e.client_id, p.client_id)
+    LEFT JOIN assets   a ON a.id = e.asset_id`;
+
+/* The WHERE, with the include choice in it. $1..$4 appear once each and in
+   order, which is what src/db.js's placeholder translation needs: it pushes
+   params by the order it meets them, so a repeated or out-of-order $n would
+   bind the wrong value.
+   
+   BOTH KINDS ADD NO CLAUSE AT ALL, rather than
+   `(non_project IS NULL OR non_project IS NOT NULL)` — which is the same rows
+   and one more thing for the optimiser to read. */
+function whereSql(include) {
+  const parts = [
+    'e.entry_date BETWEEN $1 AND $2',
+    'e.user_id IN ($3)',
+    'd.status IN ($4)',
+  ];
+  if (include.length === 1) {
+    parts.push(include[0] === INCLUDE_PROJECTS
+      ? 'e.non_project IS NULL'
+      : 'e.non_project IS NOT NULL');
+  }
+  return parts.join('\n     AND ');
+}
+
+const queryParams = (from, to, ids) => [from, to, ids, SUBMITTED_STATUSES];
+
+/* The rows, in the order the brief asks for and the order somebody reads a
+ * printed sheet in: date, then the artist's name, then client, project and
+ * asset. Collated by the column's own collation, so "ana" and "Ana" sort
+ * together as they do everywhere else in this schema. A non-project line sorts
+ * where its empty client and project put it — first within the person's day,
+ * because NULL sorts before any name in MariaDB's ascending order.
+ */
+function rowSql(include) {
+  return `
   SELECT DATE_FORMAT(e.entry_date, '%Y-%m-%d') AS day,
          u.\`name\`            AS artist,
          c.\`name\`            AS clientName,
@@ -154,17 +296,23 @@ const ROW_SQL = `
             was this line somebody's time in a meeting rather than work on an
             asset — and the label function reads both. */
          e.project_meeting    AS projectMeeting,
-         e.notes              AS notes
-    FROM timesheet_entries e
-    JOIN timesheet_days d ON d.user_id = e.user_id AND d.work_date = e.entry_date
-    JOIN users u ON u.id = e.user_id
-    LEFT JOIN projects p ON p.id = e.project_id
-    LEFT JOIN clients  c ON c.id = COALESCE(e.client_id, p.client_id)
-    LEFT JOIN assets   a ON a.id = e.asset_id
-   WHERE e.entry_date BETWEEN $1 AND $2
-     AND e.user_id IN ($3)
-     AND d.status IN ($4)
+         e.notes              AS notes${FROM_SQL}
+   WHERE ${whereSql(include)}
    ORDER BY e.entry_date ASC, u.\`name\` ASC, c.\`name\` ASC, p.\`name\` ASC, a.\`name\` ASC, e.id ASC`;
+}
+
+/* The count, off the same FROM and the same WHERE.
+   
+   `lines` IS A RESERVED WORD IN MARIADB (it is the LINES clause of LOAD DATA /
+   SELECT INTO), so the alias has to be quoted or the whole statement is a parse
+   error — which is what this endpoint did until it was first pressed: a 500
+   with ER_PARSE_ERROR on every count. Quoted rather than renamed, because the
+   field name is part of the response the page reads. */
+function countSql(include) {
+  return `
+  SELECT COUNT(*) AS \`lines\`, COUNT(DISTINCT e.user_id) AS people${FROM_SQL}
+   WHERE ${whereSql(include)}`;
+}
 
 /* The sub-option labels, resolved in one query rather than one per line. A key
    with no row — an option a Super Admin retired — falls back to the key itself
@@ -179,22 +327,45 @@ async function subLabels(keys) {
   return new Map(rows.map((r) => [r.key, r.label]));
 }
 
-/* One database row as one spreadsheet row. Pure, so the mapping can be tested
-   without a database — which is what tests/timesheet-export.test.js does for
-   every kind of line.
-   
-   `disciplines` IS PASSED IN RATHER THAN LOOKED UP, and that is what keeps this
-   function pure now that the Art / Animation rule reads the asset's category
-   through a mapping. Asking src/reference-data.js for it in here would make
-   every call read module state, and would rebuild the Map once per
-   spreadsheet row. Empty by default, which is a studio that has classified no
-   category: the rule then reads the type alone, exactly as it did before. */
-function mapRow(row, labels = new Map(), disciplines = new Map()) {
-  const category = row.category || null;
-  if (NO_ROW.has(category)) return null;
-  const idle = IDLE_LIKE.has(category);
-  const hours = writer.round2(row.hours);
+/* The non-project CATEGORY labels, in one query rather than one per line, and
+   from the reference tables rather than from a list in here — a studio that
+   renamed "Idle" to "Bench time" gets the new word on every line ever filed
+   against it. INCLUDING RETIRED CATEGORIES, for the same reason the sub-option
+   lookup includes retired options: a report covers lines already filed, and a
+   category taken out of the dropdown last month still has hours against it.
+   A key with no row at all falls back to the key itself — the hours were filed
+   against something, and an empty cell would lose the only record of what. */
+function categoryLabels() {
+  const held = referenceData.list('timesheet_categories', { includeInactive: true });
+  return new Map(held.map((c) => [c.key, c.label]));
+}
 
+/* One database row as one spreadsheet row. Pure, so the mapping can be tested
+   without a database — which is what tests/timesheet-non-projects.test.js does
+   for every kind of line.
+   
+   THE TWO LOOKUPS ARE PASSED IN RATHER THAN LOOKED UP, and that is what keeps
+   this function pure now that it reads two reference lists: the Art / Animation
+   rule's category -> discipline mapping, and the non-project category labels.
+   Asking src/reference-data.js for either in here would make every call read
+   module state, and would rebuild a Map once per spreadsheet row. Both empty by
+   default: no classified categories means the discipline rule reads the asset's
+   type alone, exactly as it did before, and no category labels means a
+   non-project line is named by its key. */
+function mapRow(row, labels = new Map(), disciplines = new Map(), categories = new Map()) {
+  const category = row.category || null;
+  const hours = writer.round2(row.hours);
+  const subLabel = row.subKey ? (labels.get(row.subKey) || row.subKey) : null;
+  const note = row.notes === null || row.notes === undefined ? '' : String(row.notes).trim();
+
+  if (category) return nonProjectRow(row, { category, hours, subLabel, note, categories });
+  return projectRow(row, { hours, disciplines });
+}
+
+/* A LINE OF PROJECT WORK. Unchanged from Prompt 62, down to the empty remarks:
+   idle is a non-project category, so an idle line cannot reach here and a
+   project line has never had a remark. */
+function projectRow(row, { hours, disciplines }) {
   /* THE TL ACTION'S LABEL, FROM THE MODULE THAT OWNS THE SPELLING.
      This file used to carry its own copy of the two strings, which
      tests/tl-review.test.js exists to prevent and duly caught — that scan
@@ -203,20 +374,6 @@ function mapRow(row, labels = new Map(), disciplines = new Map()) {
      a review, so a row the migration could not reach gets a description here
      instead of an empty Asset Name cell. */
   const tl = tlReview.labelFor(row.tlAction, Boolean(Number(row.projectMeeting)));
-  const subLabel = row.subKey ? (labels.get(row.subKey) || row.subKey) : null;
-  const note = row.notes === null || row.notes === undefined ? '' : String(row.notes).trim();
-
-  /* THE REMARKS COLUMN IS FOR IDLE AND NOTHING ELSE, which is what its header
-     says: "If idle,Please mention the remarks." A note on a project line is
-     the person's own working note and belongs in the Timesheet tab, not in a
-     column a manager reads as a reason for slack. */
-  let remarks = null;
-  if (idle) {
-    if (subLabel && note) remarks = `${subLabel}: ${note}`;
-    else if (subLabel) remarks = subLabel;
-    else if (note) remarks = note;
-  }
-
   return {
     date: row.day,
     artist: row.artist || null,
@@ -237,14 +394,60 @@ function mapRow(row, labels = new Map(), disciplines = new Map()) {
        because this file has no totals row: nothing adds the column up, so
        nothing double counts. */
     bidHours: row.assetName ? writer.round2(row.bidHours) : null,
-    taskHours: idle ? null : hours,
-    idleHours: idle ? hours : null,
+    taskHours: hours,
+    idleHours: null,
+    remarks: null,
+  };
+}
+
+/* A LINE FROM THE NON-PROJECTS HALF OF THE FORM — Prompt 77's row.
+ *
+ * NO PROJECT, NO CLIENT AND NO ASSET IS READ HERE, not even where the row
+ * happens to carry one. The server refuses an asset on a non-project line and
+ * has since the daily model landed; a row that has one anyway comes from a
+ * database somebody edited, and naming the category is still the true
+ * description of what the hours were filed against. Department and Bid Hours
+ * describe an asset and stay empty with it.
+ */
+function nonProjectRow(row, { category, hours, subLabel, note, categories }) {
+  const idle = IDLE_LIKE.has(category);
+  const blank = HOURS_BLANK.has(category);
+  const label = categories.get(category) || category;
+
+  /* THE REMARKS COLUMN IS FOR IDLE AND NOTHING ELSE, which is what its header
+     says: "If idle,Please mention the remarks." A note on any other line is the
+     person's own working note and belongs in the Timesheet tab, not in a column
+     a manager reads as a reason for slack. Prompt 62's rule, unchanged. */
+  let remarks = null;
+  if (idle) {
+    if (subLabel && note) remarks = `${subLabel}: ${note}`;
+    else if (subLabel) remarks = subLabel;
+    else if (note) remarks = note;
+  }
+
+  return {
+    date: row.day,
+    artist: row.artist || null,
+    clientName: null,
+    projectName: NON_PROJECT_LABEL,
+    /* THE CATEGORY, AND ITS SUB-OPTION AFTER AN EM DASH. Joined here rather
+       than in two columns because the template has ten columns and Prompt 77
+       adds none: this is the one cell a reader looks at to see what the hours
+       were. */
+    assetName: subLabel ? `${label} — ${subLabel}` : label,
+    department: null,
+    bidHours: null,
+    /* LEAVE GOES IN NEITHER COLUMN — see HOURS_BLANK. Idle goes in Idle Hours.
+       Everything else is Task Hours, which is the IDLE_LIKE decision and not a
+       second one made here. */
+    taskHours: idle || blank ? null : hours,
+    idleHours: idle && !blank ? hours : null,
     remarks,
   };
 }
 
 /* Everything the route needs: the rows, and the people they came from. */
-async function rowsFor(viewer, { from, to, users = [] }) {
+async function rowsFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) {
   const allowed = await readableUserIds(viewer);
   const allowedSet = new Set(allowed.map(String));
   /* THE INTERSECTION, AND IT IS SILENT ABOUT WHAT IT DROPPED. Asking for
@@ -255,45 +458,33 @@ async function rowsFor(viewer, { from, to, users = [] }) {
   const ids = users.length ? users.filter((id) => allowedSet.has(String(id))) : allowed;
   if (!ids.length) return { rows: [], people: 0, asked: users.length, allowed: allowed.length };
 
-  const { rows } = await db.query(ROW_SQL, [from, to, ids, SUBMITTED_STATUSES]);
+  const { rows } = await db.query(rowSql(include), queryParams(from, to, ids));
   const labels = await subLabels(rows.map((r) => r.subKey));
-  /* Built once for the whole export, not once per row. */
+  /* Both built once for the whole export, not once per row. */
   const disciplines = referenceData.categoryDisciplines();
+  const categories = categoryLabels();
   const mapped = [];
   const people = new Set();
   for (const row of rows) {
-    const out = mapRow(row, labels, disciplines);
-    if (!out) continue;
-    mapped.push(out);
+    /* NO ROW IS DROPPED HERE ANY MORE. Prompt 62 skipped a null from mapRow,
+       which was leave; every line that the query returns is now a row in the
+       file, so the count above and this length cannot disagree. */
+    mapped.push(mapRow(row, labels, disciplines, categories));
     people.add(row.artist);
   }
   return { rows: mapped, people: people.size, asked: users.length, allowed: allowed.length };
 }
 
-/* The count line under the modal's controls. The same filters and the same
-   joins as the download, so a period that says "412 lines from 9 people"
-   produces a file with 412 rows. Counted in SQL rather than by building the
-   rows and measuring them: the point of this endpoint is that it is cheap. */
-async function countFor(viewer, { from, to, users = [] }) {
+/* The count line under the modal's controls. The same builder as the download,
+   so a period that says "412 lines from 9 people" produces a file with 412
+   rows. Counted in SQL rather than by building the rows and measuring them: the
+   point of this endpoint is that it is cheap. */
+async function countFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) {
   const allowed = await readableUserIds(viewer);
   const allowedSet = new Set(allowed.map(String));
   const ids = users.length ? users.filter((id) => allowedSet.has(String(id))) : allowed;
   if (!ids.length) return { lines: 0, people: 0 };
-  const { rows } = await db.query(
-    /* `lines` IS A RESERVED WORD IN MARIADB (it is the LINES clause of LOAD
-       DATA / SELECT INTO), so the alias has to be quoted or the whole statement
-       is a parse error — which is what this endpoint did until it was first
-       pressed: a 500 with ER_PARSE_ERROR on every count. Quoted rather than
-       renamed, because the field name is part of the response the page reads. */
-    `SELECT COUNT(*) AS \`lines\`, COUNT(DISTINCT e.user_id) AS people
-       FROM timesheet_entries e
-       JOIN timesheet_days d ON d.user_id = e.user_id AND d.work_date = e.entry_date
-      WHERE e.entry_date BETWEEN $1 AND $2
-        AND e.user_id IN ($3)
-        AND d.status IN ($4)
-        AND (e.non_project IS NULL OR e.non_project NOT IN ($5))`,
-    [from, to, ids, SUBMITTED_STATUSES, [...NO_ROW]]
-  );
+  const { rows } = await db.query(countSql(include), queryParams(from, to, ids));
   return { lines: Number(rows[0].lines) || 0, people: Number(rows[0].people) || 0 };
 }
 
@@ -325,7 +516,9 @@ function fileNameFor(from, to) {
 }
 
 module.exports = {
-  validate, rowsFor, countFor, mapRow, fileNameFor, subLabels,
-  MAX_SPAN_DAYS, MAX_ROWS, SUBMITTED_STATUSES, IDLE_LIKE, NO_ROW,
+  validate, rowsFor, countFor, mapRow, fileNameFor, subLabels, categoryLabels,
+  parseInclude, rowSql, countSql, whereSql,
+  MAX_SPAN_DAYS, MAX_ROWS, SUBMITTED_STATUSES, IDLE_LIKE, HOURS_BLANK,
+  NON_PROJECT_LABEL, INCLUDE_PROJECTS, INCLUDE_NON_PROJECTS, INCLUDE_ALL,
   validDate, daysBetween,
 };

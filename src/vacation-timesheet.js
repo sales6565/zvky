@@ -49,8 +49,11 @@
  *
  * ===========================================================================
  * IT IS NOT WORKED TIME. A Leave line is already excluded from everything that
- * counts work: the timesheet export drops Leave rows outright (NO_ROW in
- * src/timesheet-export.js), nothing about an asset reads the timesheet at all
+ * counts work: the timesheet export writes its row with BOTH hour cells empty
+ * (HOURS_BLANK in src/timesheet-export.js — Prompt 77 put the row in the file,
+ * named, where Prompt 62 left it out altogether, and left its hours out of
+ * both columns for the same reason Prompt 62 left the row out),
+ * nothing about an asset reads the timesheet at all
  * (Time Spent, efficiency, bid-vs-spent, the Artist Report and the P&L all read
  * work_sessions), and a full-day leave day requires no hours, so the
  * exact-hours rule and the previous-day gate have nothing to ask of it. These

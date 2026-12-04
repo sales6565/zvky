@@ -45,10 +45,16 @@ router.use((req, res, next) => {
   });
 });
 
-/* The filters, from the query string, refused with a sentence. */
+/* The filters, from the query string, refused with a sentence.
+ *
+ * `include` IS PASSED THROUGH AS IT ARRIVED, undefined included: the exporter
+ * tells absent (both kinds, which is what a Prompt 62 URL means) from present
+ * and empty (nothing ticked, which is refused), and a default supplied here
+ * would throw that distinction away before it got there. */
 function asked(req, res) {
   const checked = exporter.validate({
     from: req.query.from, to: req.query.to, users: req.query.users,
+    include: req.query.include,
   });
   if (!checked.ok) {
     res.status(checked.status).json({ error: checked.error, field: checked.field });
@@ -111,6 +117,11 @@ router.get('/export', async (req, res) => {
       lines: { from: null, to: rows.length },
       people: { from: null, to: people },
       users: { from: null, to: want.users.length ? `${want.users.length} chosen` : 'everyone visible' },
+      /* WHICH KINDS OF TIME WERE IN IT. Added by Prompt 77 and nothing else in
+         this record changed: a download of project work only and a download of
+         everything are different files, and somebody asking "where did this
+         spreadsheet come from?" needs to know which they are holding. */
+      include: { from: null, to: want.include.join(', ') },
     },
   });
 

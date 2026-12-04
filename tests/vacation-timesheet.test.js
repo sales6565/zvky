@@ -455,14 +455,25 @@ test('an approved vacation on the timesheet, end to end',
       assert.ok(line, 'a filled-in line to check');
       assert.strictEqual(line.cat, 'leave');
 
-      /* THE EXPORT DROPS LEAVE OUTRIGHT, which is the rule Prompt 57 wrote and
-         this inherits by being an ordinary Leave line. Asserted against the
-         module's own set rather than by running an export, so the claim is
-         about the rule and not about one fixture. */
+      /* THE EXPORT GIVES LEAVE A ROW WITH NO HOURS IN IT — Prompt 77's change to
+         Prompt 62's rule, which dropped the row altogether. The line is in the
+         file, named and against the person who filed it, and its hours are in
+         neither hour column, so nothing that reads the Task Hours column reads
+         leave as worked time. Asserted against the module's own set and its own
+         mapping rather than by running an export, so the claim is about the
+         rule and not about one fixture. */
       const exportSrc = require('node:fs').readFileSync(
         require('node:path').join(__dirname, '..', 'src', 'timesheet-export.js'), 'utf8');
-      assert.match(exportSrc, /const NO_ROW = new Set\(\['leave'\]\)/,
-        'Leave produces no export rows');
+      assert.match(exportSrc, /const HOURS_BLANK = new Set\(\['leave'\]\)/,
+        'Leave hours go in neither hour column');
+      const exporter = require('../src/timesheet-export');
+      const leaveRow = exporter.mapRow(
+        { day: day, artist: 'Ana', hours: '8.00', category: 'leave' },
+        new Map(), new Map(), new Map([['leave', 'Leave']]));
+      assert.ok(leaveRow, 'a leave line is a row');
+      assert.strictEqual(leaveRow.taskHours, null, 'no task hours');
+      assert.strictEqual(leaveRow.idleHours, null, 'no idle hours');
+      assert.strictEqual(leaveRow.assetName, 'Leave', 'and it says what it is');
 
       /* AND NOTHING ABOUT AN ASSET READS THE TIMESHEET. hoursLoggedOn() is the
          one query that reads timesheet_entries.asset_id, and a leave line names

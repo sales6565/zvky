@@ -84,8 +84,11 @@ test('no report outside the Time Sheet reads timesheet hours', () => {
        reason — to put the studio's own spreadsheet format on disk — and it says
        in so many words what Idle means to it: IDLE_LIKE names the categories
        that go to the Idle Hours column and carry their sub-option into the
-       remarks column, NO_ROW names the ones that produce no row at all, and the
-       module's header argues both. It is also the one reader that is NOT a
+       remarks column, HOURS_BLANK names the ones whose hours go in neither hour
+       column, and the module's header argues both. It also reads the category
+       LABELS — from src/reference-data.js, not from a list of its own — to name
+       a non-project line in the Asset Name column, which is Prompt 77 and is
+       the reason a renamed category re-labels every line ever filed. It is also the one reader that is NOT a
        report of the studio's own: it is the Time Sheet tab's own download,
        behind the Time Sheet tab's own visibility. */
     'src/timesheet-export.js',

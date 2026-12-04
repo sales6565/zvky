@@ -8507,6 +8507,12 @@ const tsExportState = {
   mode: 'month',
   day: null, month: null, year: null, from: null, to: null,
   users: new Set(),            // empty = everybody I can see
+  /* WHICH KINDS OF TIME (Prompt 77). Both ticked, because the file the studio
+     asked for is the whole timesheet — and because a download that quietly
+     left out a third of somebody's day is the bug this choice came from.
+     Untick one and the other is all that is in the file; untick both and there
+     is nothing to download, which the modal says and the server refuses. */
+  include: { projects: true, nonprojects: true },
   choosing: false,             // "Choose people" picked, perhaps with nothing ticked yet
   search: '',
   count: null,                 // { lines, people }, or null while unknown
@@ -8541,11 +8547,27 @@ function tsExportRange(){
 
 /* The filters, as the two endpoints take them. One function so the count and
    the download cannot drift apart. */
+/* The kinds ticked, in the order the server lists them, so the two endpoints
+   and the server's own ordering cannot come apart. */
+const TSE_KINDS = [['projects', 'Project work'], ['nonprojects', 'Non-Projects']];
+const tsExportKinds = () =>
+  TSE_KINDS.map(([key]) => key).filter(key => tsExportState.include[key]);
+
 function tsExportQuery(){
   const range = tsExportRange();
   if(!range) return null;
+  /* NOTHING TICKED IS NOT A QUERY. Returning null here is what already happens
+     for a half-filled period: the count is not asked for and Download stays
+     disabled. The modal says which of the two it is. */
+  const kinds = tsExportKinds();
+  if(!kinds.length) return null;
   const query = new URLSearchParams({ from: range.from, to: range.to });
   if(tsExportState.users.size) query.set('users', [...tsExportState.users].join(','));
+  /* SENT ON EVERY REQUEST, both kinds included, rather than only when it
+     narrows. The endpoints treat an absent `include` as both — so a Prompt 62
+     bookmark still works — and a page that only sent it sometimes would leave
+     the common case untested by every click somebody makes. */
+  query.set('include', kinds.join(','));
   return { range, query: query.toString() };
 }
 
@@ -8566,6 +8588,9 @@ function openTimesheetExport(){
   st.from = `${today.slice(0, 7)}-01`;
   st.to = today;
   st.users = new Set();
+  // Both kinds, every time it opens: a narrowed download is this download's
+  // exception and should not outlive the modal it was chosen in.
+  st.include = { projects: true, nonprojects: true };
   st.choosing = false;
   st.search = '';
   st.count = null;
@@ -8613,7 +8638,15 @@ function tsExportRender(){
      counted yet, counted and empty, counted. The empty case is a sentence
      rather than "0 lines" because nought lines for a period is usually a
      period nobody has filed yet, not a mistake. */
-  const line = st.error
+  /* NOTHING TICKED, SAID BEFORE ANYTHING IS COUNTED. It takes the count line's
+     place because it is the answer to the same question — what is in the file
+     — and because there is no request to make until it is fixed. */
+  const kindProblem = tsExportKinds().length ? null
+    : 'Tick at least one kind of time \u2014 project work, Non-Projects, or both.';
+
+  const line = kindProblem
+    ? `<div class="ref-err" id="tse_kinds_err">${escapeHTML(kindProblem)}</div>`
+    : st.error
     ? `<div class="ref-err" id="tse_err">${escapeHTML(st.error)}</div>`
     : st.count === null
       ? '<div class="chat-sub" id="tse_count">Counting…</div>'
@@ -8632,6 +8665,12 @@ function tsExportRender(){
         `<button type="button" class="sub-tab${st.mode === key ? ' active' : ''}" data-tse-mode="${key}">${label}</button>`).join('')}
     </div>
     ${period}
+    ${/* INCLUDE, BETWEEN THE PERIOD AND THE PEOPLE, because that is the order
+          the questions come in: which days, what kind of time, whose. */''}
+    <label style="margin-top:12px;">Include</label>
+    ${TSE_KINDS.map(([key, label]) =>
+      `<label class="rh-check"><input type="checkbox" data-tse-kind="${key}"${
+        st.include[key] ? ' checked' : ''}> ${label}</label>`).join('')}
     <label style="margin-top:12px;">Users</label>
     ${others.length === 0
       /* ONLY THEMSELVES, AND SAID SO. A role can hold timesheet.export without
@@ -8685,6 +8724,12 @@ function tsExportRender(){
   };
   onNumber('#tse_month', 'month'); onNumber('#tse_year', 'year');
 
+  body.querySelectorAll('[data-tse-kind]').forEach(box => { box.onchange = () => {
+    st.include = { ...st.include, [box.dataset.tseKind]: box.checked };
+    st.error = null; st.count = null;
+    tsExportRender(); tsExportCount();
+  }; });
+
   const all = body.querySelector('#tse_all');
   if(all) all.onchange = () => {
     st.choosing = false; st.users = new Set(); st.count = null;
@@ -8708,7 +8753,8 @@ function tsExportRender(){
   }
 
   const go = document.getElementById('tsExportGo');
-  if(go) go.disabled = st.busy || !range || !st.count || st.count.lines === 0;
+  if(go) go.disabled = st.busy || !range || Boolean(kindProblem)
+    || !st.count || st.count.lines === 0;
 }
 
 /* The count, from the server, with the same filters the download will use.
