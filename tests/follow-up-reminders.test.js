@@ -1091,7 +1091,13 @@ test('MUTATION 3b — the marker costs two queries for one person and for forty'
      every query the section issues and asserts it does not move with the number
      of people or days. Named here so the two cannot be changed apart. */
   const budget = fs.readFileSync(path.join(__dirname, 'follow-up.test.js'), 'utf8');
-  assert.match(budget, /const QUERIES_SCOPED = 13;/);
+  /* FOURTEEN SINCE PROMPT 78, which added one set read: how far each live
+     range reaches, so a row can say "until 15 Dec" and offer End early. Pinned
+     by VALUE on purpose — that is what "the two cannot be changed apart" means,
+     and it is why raising the budget over there had to be a deliberate act
+     here too rather than a number that quietly drifted. The PROPERTY is the
+     line below it: fixed, whatever the number is. */
+  assert.match(budget, /const QUERIES_SCOPED = 14;/);
   assert.match(budget, /the query count does not grow with people or days/);
 });
 
