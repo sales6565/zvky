@@ -153,14 +153,20 @@ paintFollowUp = () => window.__draw();
 window.__draw = () => {
   const d = FOLLOW_UP;
   const slot = document.getElementById('followUpSlot');
-  slot.innerHTML = (d.notStarted.rows || []).map(r => fuRow(r, d.heldLabel, d)).join('') + fuOnsightModal();
+  slot.innerHTML = (d.notStarted.rows || []).map(r => fuRow(r, d.heldLabel, d)).join('')
+    + fuOnsightModal() + fuLeaveModal();
   slot.querySelectorAll('[data-fu-onsight]').forEach(b => b.onclick = () => openOnsight(b.dataset.fuOnsight));
+  /* PROMPT 78's THREE, wired exactly as wireFollowUp() wires them. */
+  slot.querySelectorAll('[data-fu-end]').forEach(b => b.onclick = () =>
+    endMarkRange(b.dataset.fuEnd, b.dataset.fuRange, b.dataset.fuUntil));
   slot.querySelectorAll('[data-fu-leave]').forEach(b => b.onclick = () => {
     FU_LEAVE_MENU = FU_LEAVE_MENU === b.dataset.fuLeave ? null : b.dataset.fuLeave;
     window.__draw();
   });
   document.querySelectorAll('[data-fu-os-cancel]').forEach(b => b.onclick = () => { FU_ONSIGHT = null; window.__draw(); });
   document.querySelectorAll('[data-fu-os-save]').forEach(b => b.onclick = () => saveOnsight());
+  document.querySelectorAll('[data-fu-lv-cancel]').forEach(b => b.onclick = () => { FU_LEAVE = null; window.__draw(); });
+  document.querySelectorAll('[data-fu-lv-save]').forEach(b => b.onclick = () => saveLeaveMark());
   /* THE SPAN LINE, wired exactly as wireFollowUp() wires it in the page — the
      listener goes on after each paint because the field only exists while the
      modal is open. Omitting it here cost a run: the test read the default
@@ -218,6 +224,13 @@ const DATA = (over = {}) => ({
     firstHalfEnd: '13:00', secondHalfStart: '14:00',
     actionableStatuses: ['not_started', 'in_progress'],
     clients: [{ id: 'c-1', name: 'Acme Pictures' }, { id: 'c-2', name: 'Zed Studio' }],
+    /* PROMPT 78: the Timesheet's own On Site Client list, its heading and the
+       range ceiling, all three delivered with the section exactly as the server
+       delivers them. */
+    onsightOptions: [{ key: 'on_site_csr2_on_site', label: 'CSR2 On Site' },
+      { key: 'on_site_scopely_on_site', label: 'Scopely On Site' }],
+    onsightLabel: 'On Site Client',
+    markMaxRangeDays: 60,
   },
   ...over,
 });
@@ -322,7 +335,10 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
     await p.click('[data-fu-onsight]');
     await p.waitForSelector('#fuOnsightWrap');
 
-    // The client picker is filled from the payload, with "not recorded" first.
+    /* THE STUDIO CLIENT PICKER is still there, still optional, still with "not
+       recorded" first — it is no longer what the timesheet line is filed
+       against (see the On Site Client below) but an admin may still put it on
+       the attendance record. */
     const options = await p.locator('#fu_os_client option').allInnerTexts();
     assert.strictEqual(options.length, 3, JSON.stringify(options));
     assert.match(options[0], /not recorded/);
@@ -333,6 +349,7 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
     assert.strictEqual(await p.getAttribute('#fu_os_until', 'min'), '2026-11-02');
 
     await p.selectOption('#fu_os_client', 'c-1');
+    await p.selectOption('#fu_os_sub', 'on_site_csr2_on_site');
     await p.fill('#fu_os_until', '2026-11-13');
     await p.fill('#fu_os_note', 'At Acme for the shoot');
     /* The calendar span is said as the date moves, and labelled as a span so
@@ -348,11 +365,182 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
     assert.strictEqual(posted.method, 'POST');
     assert.deepStrictEqual(posted.body, {
       userId: 'u-ana', kind: 'onsight', date: '2026-11-02',
-      clientId: 'c-1', until: '2026-11-13', note: 'At Acme for the shoot',
+      clientId: 'c-1', onsightSub: 'on_site_csr2_on_site',
+      until: '2026-11-13', note: 'At Acme for the shoot',
     });
     // The count in the confirmation is the SERVER'S, not a weekday calculation.
     assert.match((await p.evaluate(() => [...FU_MARK_MSG.values()]))[0].text, /8 working days/);
     assert.deepStrictEqual(await p.evaluate(() => window.__native), []);
+  });
+
+  await t.test('the On Site form is the Timesheet\u2019s form, field for field', async () => {
+    /* THE BRIEF'S REQUIREMENT, CHECKED AS A SHAPE. The form must be "identical
+       in structure to the Timesheet's Non-Project > On Site form, in the same
+       order", because what an admin records here becomes a line on somebody's
+       timesheet — and an admin who cannot see which line they are filing is
+       deciding blind. So: the two fixed fields are SHOWN and LOCKED, the client
+       dropdown is the TIMESHEET's list under the studio's own heading, and they
+       are in that order. */
+    const p = await open(1280, { permissions: ['followup.mark_onsight'], data: DATA() });
+    await p.click('[data-fu-onsight]');
+    await p.waitForSelector('#fuOnsightWrap');
+
+    assert.strictEqual(await p.locator('#fu_os_kind').inputValue(), 'Non-project');
+    assert.strictEqual(await p.locator('#fu_os_cat').inputValue(), 'On Site');
+    for (const id of ['#fu_os_kind', '#fu_os_cat']) {
+      assert.strictEqual(await p.isDisabled(id), true, `${id} is locked, not hidden`);
+      assert.strictEqual(await p.isVisible(id), true, `${id} is shown, not hidden`);
+    }
+
+    /* THE ON SITE CLIENT: the Timesheet's options, under the studio's heading,
+       starting on a placeholder so nobody files the top of the list by not
+       noticing — which is the Timesheet's own rule for the same dropdown. */
+    const subs = await p.locator('#fu_os_sub option').allInnerTexts();
+    assert.deepStrictEqual(subs, ['Choose one\u2026', 'CSR2 On Site', 'Scopely On Site']);
+    assert.strictEqual(await p.locator('#fu_os_sub').inputValue(), '');
+    const heading = await p.evaluate(() =>
+      document.querySelector('#fu_os_sub').closest('label').querySelector('span').textContent.trim());
+    assert.strictEqual(heading, 'On Site Client', 'the studio\u2019s own heading, renameable');
+
+    /* THE ORDER, read off the DOM rather than assumed. */
+    const order = await p.evaluate(() => [...document.querySelectorAll('#fuOnsightWrap select, #fuOnsightWrap input')]
+      .map((el) => el.id).filter(Boolean));
+    assert.deepStrictEqual(order.slice(0, 5),
+      ['fu_os_kind', 'fu_os_cat', 'fu_os_sub', 'fu_os_until', 'fu_os_note']);
+
+    /* AND THE CEILING IS SAID, in the studio's own number. */
+    assert.match(await p.locator('#fu_os_span').innerText(), /At most 60 days/);
+    assert.match(await p.locator('#fu_os_span').innerText(), /Full days only/);
+    assert.deepStrictEqual(await p.evaluate(() => window.__native), []);
+  });
+
+  await t.test('On Site without a client is refused in the page, before the request', async () => {
+    const p = await open(1280, { permissions: ['followup.mark_onsight'], data: DATA() });
+    await p.click('[data-fu-onsight]');
+    await p.waitForSelector('#fuOnsightWrap');
+    await p.click('[data-fu-os-save]');
+    await p.waitForSelector('#fu_os_err:not([hidden])');
+    assert.match(await p.locator('#fu_os_err').innerText(), /Pick one from On Site Client/);
+    /* NOTHING WAS SENT. The server refuses it too — that is the rule — and this
+       is so the person is told before the round trip rather than after it,
+       which is what the Timesheet's own form does for the same field. */
+    assert.deepStrictEqual(await p.evaluate(() => window.__posted), []);
+    assert.deepStrictEqual(await p.evaluate(() => window.__native), []);
+  });
+
+  await t.test('Leave takes an until date, and says what a half day means', async () => {
+    const p = await open(1280, { permissions: ['followup.mark_leave'], data: DATA() });
+
+    /* THE MODAL IS OPENED THE WAY markDay() OPENS IT, and markDay itself is not
+       in the lifted block — it sits below the "waiting on them" panel, outside
+       the cut, and dragging it in would pull openAsk and the preview fetch with
+       it for one line of hand-off. So that one line is pinned against the
+       shipped source immediately below, and everything the person actually
+       touches — fuLeaveModal and saveLeaveMark — is the real thing, driven here.
+       
+       THE SECOND HALF, so the sentence about halves is the one under test. */
+    const shipped = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    assert.match(shipped, /if\(kind === 'leave'\)\{\s*\n\s*FU_LEAVE = \{ userId, name, portion, what, lines \};/,
+      'markDay hands a leave press to this modal');
+    await p.evaluate(() => {
+      FU_LEAVE = { userId: 'u-ana', name: 'Ana Artist', portion: 'second_half',
+        what: '2nd half', lines: ['No hours inside that window will count.'] };
+      window.__draw();
+    });
+    await p.waitForSelector('#fuLeaveWrap');
+
+    assert.strictEqual(await p.isDisabled('#fu_lv_type'), true, 'the type is stated, not re-asked');
+    assert.match(await p.locator('#fu_lv_type').inputValue(), /2nd half|second half/i);
+    assert.strictEqual(await p.inputValue('#fu_lv_until'), '2026-11-02', 'defaults to the day in view');
+    assert.strictEqual(await p.getAttribute('#fu_lv_until', 'min'), '2026-11-02',
+      'and cannot be set before it');
+
+    /* THE SENTENCE THE BRIEF ASKS FOR IN SO MANY WORDS: a half-day type with an
+       until date applies that half to EVERY working day in the range. Somebody
+       who read "2nd half" as applying to the first day only would be recording
+       a fortnight of afternoons by accident. */
+    const span = await p.locator('#fu_lv_span').innerText();
+    assert.match(span, /every working day in the range/i);
+    assert.match(span, /not to the first day only/i);
+    assert.match(span, /At most 60 days/);
+
+    await p.fill('#fu_lv_until', '2026-11-13');
+    await p.fill('#fu_lv_note', 'back on the 16th');
+    await p.evaluate(() => { window.__apiAnswers = { '/admin-dashboard/follow-up/day-status': { days: ['a', 'b', 'c'], status: {} } }; });
+    await p.click('[data-fu-lv-save]');
+    await p.waitForFunction('window.__posted.length > 0');
+    const posted = (await p.evaluate(() => window.__posted)).pop();
+    assert.deepStrictEqual(posted.body, {
+      userId: 'u-ana', kind: 'leave', portion: 'second_half', date: '2026-11-02',
+      until: '2026-11-13', note: 'back on the 16th',
+    });
+    assert.match((await p.evaluate(() => [...FU_MARK_MSG.values()]))[0].text, /3 working days/);
+    assert.deepStrictEqual(await p.evaluate(() => window.__native), []);
+  });
+
+  await t.test('a range shows how far it runs, and offers End early', async () => {
+    /* THE CHIP AND THE BUTTON, from the payload the server sends: `until` is the
+       last day the range still covers and `rangeId` is what End early posts. */
+    const data = DATA();
+    data.notStarted.rows[0].dayStatus = {
+      kind: 'leave', portion: 'full', label: 'Leave \u2014 full day', chip: 'Leave: full day',
+      inWindow: false, planned: false, setByName: 'Root', note: null,
+      rangeId: 'range-1', until: '2026-11-13',
+    };
+    const p = await open(1280, { permissions: ['followup.mark_leave'], data });
+
+    assert.match(await p.locator('.fu-mark').first().innerText(), /until/,
+      'the chip says how far it runs');
+    const end = p.locator('[data-fu-end]');
+    assert.strictEqual(await end.count(), 1, 'and End early is offered');
+
+    await p.evaluate(() => { window.__apiAnswers = { '/admin-dashboard/follow-up/day-status/end-range': { ended: ['a', 'b'], unfilled: { removed: ['a'], reopened: ['a'] } } }; });
+    await end.click();
+    /* THE CONFIRMATION GOES THROUGH openAsk, which the fixture records rather
+       than renders — the real one is the page's own in-page dialog and has its
+       own suite. What matters here is that it is ASKED, and what it says: the
+       sentence about the past is the promise this action has to make before
+       anybody presses it. */
+    await p.waitForFunction('window.__asked.length > 0');
+    const asked = (await p.evaluate(() => window.__asked)).pop();
+    assert.match(asked.title, /End .*mark early/i);
+    assert.match(asked.message, /Days already past stay exactly as recorded/i);
+    assert.match(asked.message, /13 Nov|2026-11-13/, 'and names how far it reaches');
+    assert.strictEqual(asked.confirmLabel, 'Yes, end it');
+    /* AND THE RUN POSTS TO THE END-RANGE ROUTE with the range id off the chip. */
+    await p.evaluate(() => window.__asked[window.__asked.length - 1].run());
+    await p.waitForFunction('window.__posted.length > 0');
+    const posted = (await p.evaluate(() => window.__posted)).pop();
+    assert.strictEqual(posted.path, '/admin-dashboard/follow-up/day-status/end-range');
+    assert.deepStrictEqual(posted.body, { userId: 'u-ana', rangeId: 'range-1' });
+    assert.deepStrictEqual(await p.evaluate(() => window.__native), []);
+  });
+
+  await t.test('without the key a range offers no End early', async () => {
+    const data = DATA();
+    data.notStarted.rows[0].dayStatus = {
+      kind: 'onsight', portion: null, label: 'On Site', chip: 'Onsight: Acme',
+      inWindow: false, planned: false, setByName: 'Root', note: null,
+      rangeId: 'range-2', until: '2026-11-13',
+    };
+    const p = await open(1280, { permissions: ['followup.mark_leave'], data });
+    assert.match(await p.locator('.fu-mark').first().innerText(), /until/);
+    assert.strictEqual(await p.locator('[data-fu-end]').count(), 0,
+      'the on-site key is what ends an on-site range, and this viewer has not got it');
+  });
+
+  await t.test('a vacation range offers no End early either', async () => {
+    /* A PLANNED RANGE IS ENDED FROM LEAVE, where the request's own status moves
+       too. Ending it here would clear its days and leave the request reading
+       approved. */
+    const data = DATA();
+    data.notStarted.rows[0].dayStatus = {
+      kind: 'leave', portion: 'full', label: 'Vacation', chip: 'Vacation: full day',
+      inWindow: false, planned: true, setByName: 'Root', note: null,
+      rangeId: 'req-1', until: '2026-11-13',
+    };
+    const p = await open(1280, { permissions: ['followup.mark_leave'], data });
+    assert.strictEqual(await p.locator('[data-fu-end]').count(), 0);
   });
 
   await t.test('Cancel closes the Onsight modal and posts nothing', async () => {
