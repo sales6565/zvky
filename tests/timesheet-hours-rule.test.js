@@ -846,15 +846,58 @@ test('the exact-hours rule, end to end', { skip: cfg ? false : SKIP_REASON }, as
     const mark = (kind, portion, date) => as('root', '/admin-dashboard/follow-up/day-status', {
       method: 'POST', body: { userId: people.bo, date, kind, portion } });
 
-    // A full day's leave: nothing owed, and today's behaviour.
+    /* A FULL DAY'S LEAVE: NOTHING OWED — and since Prompt 78 the system also
+       fills the day in and submits it, which is what changes here.
+       
+       WHAT IS UNCHANGED, AND IS STILL THE POINT OF THIS TEST: the rule says
+       nothing is owed on a full leave day. applies false, required 0. That was
+       true before the fill and is true after it.
+       
+       WHAT IS NEW: the day arrives already filled with a system Leave line and
+       already submitted by the system, so a line cannot be added to it. That is
+       Prompt 78 Part C in so many words ("the day is marked SUBMITTED by the
+       system"), and it is a real change to what a person can do on a day
+       somebody marked them away for — reported as such. An admin with the
+       existing reopen authority can reopen it like any submitted day, which is
+       what the rest of this block then does. */
     const full = await mark('leave', 'full', WED);
     assert.strictEqual(full.status, 200, JSON.stringify(full.body));
-    assert.strictEqual((await add('bo', line(WED, 1))).status, 201);
     let day = await dayOf('bo', WED);
     assert.strictEqual(day.hoursRule.applies, false);
     assert.strictEqual(day.hoursRule.required, 0);
-    assert.strictEqual((await submit('bo', WED)).status, 200, 'one hour on a full leave day submits');
-    await clear('bo', WED);
+    assert.strictEqual(day.status, 'submitted', 'the system submitted it');
+    assert.strictEqual(day.autoSubmitted, true, 'and says it was the system');
+    assert.strictEqual(day.entries.length, 1, 'with one system line on it');
+    assert.strictEqual(Number(day.entries[0].hours), 8);
+    assert.strictEqual(day.entries[0].nonProject, 'leave');
+    const blocked = await add('bo', line(WED, 1));
+    assert.strictEqual(blocked.status, 409, JSON.stringify(blocked.body));
+
+    /* AND UNDOING THE MARK ON A PAST DAY LEAVES THE RECORD EXACTLY AS IT IS.
+       
+       WED is a fixed date two months back, which makes this the past-day case,
+       and the past-day case is the rule: the DAY ROW goes — an exclusion is a
+       claim about availability that a holder of the past-date key may revise —
+       and the TIMESHEET does not, because the person really was away and
+       rewriting a submitted past is the one thing this feature must never do.
+       Undoing TODAY's mark does take the line back; that is asserted where the
+       dates are controlled, in tests/day-fill.test.js. */
+    await as('root', '/admin-dashboard/follow-up/day-status/clear', { method: 'POST',
+      body: { userId: people.bo, date: WED, reason: 'test' } });
+    day = await dayOf('bo', WED);
+    assert.strictEqual(day.entries.length, 1, 'the past keeps its system line');
+    assert.strictEqual(day.status, 'submitted', 'and its system submission');
+
+    /* SO THE FIXTURE CLEARS IT IN SQL, and that is the honest way rather than a
+       sign of a missing route: a system line is by design not deletable by the
+       person (that is Part C's read-only rule, asserted elsewhere), and the
+       undo above is by design unable to reach the past. A test that wants the
+       day empty has to go round both, and saying so here is better than
+       inventing a route for it. */
+    await sql(cfg, 'DELETE FROM timesheet_entries WHERE user_id = ? AND entry_date = ?',
+      [people.bo, WED]);
+    await sql(cfg, "UPDATE timesheet_days SET status = 'draft', submitted_at = NULL, "
+      + 'auto_submitted = NULL WHERE user_id = ? AND work_date = ?', [people.bo, WED]);
 
     // A half day: four hours, exactly.
     await as('root', '/admin-dashboard/follow-up/day-status/clear', { method: 'POST',
@@ -1034,20 +1077,30 @@ test('the exact-hours rule, end to end', { skip: cfg ? false : SKIP_REASON }, as
        day over without going through the cap — and if one is ever added, this
        fails and whoever adds it has to decide what the cap means to it.
        
-       ONE HAS BEEN ADDED, AND HERE IS THE DECISION (Prompt 67 Part C).
-       src/vacation-timesheet.js writes a Leave line for each working day of an
-       approved vacation. THE CAP CANNOT BE BREACHED BY IT, for two reasons that
-       both have to hold:
+       ONE HAS BEEN ADDED, AND HERE IS THE DECISION (Prompt 67 Part C, widened
+       by Prompt 78). src/vacation-timesheet.js writes a system line for each
+       working day COVERED by an approved vacation, an admin-marked Leave range
+       or an admin-marked On Site range. THE CAP CANNOT BE BREACHED BY IT, and
+       Prompt 78 changed WHY rather than whether:
        
-         1. IT ONLY EVER WRITES TO A FULL-DAY LEAVE DAY. A full day of leave
-            requires NO hours — timesheetRequiredOn() says so, which is what
-            makes the rule silent on a day somebody is away — so there is no
-            requirement for the line to exceed. A PART day, where the person
-            worked the other half and the rule does apply, is deliberately not
-            filled at all: see isFullDay() in that module.
-         2. IT WRITES NOTHING TO A DAY THAT ALREADY HAS A LINE ON IT. So it can
+         1. IT WRITES NOTHING TO A DAY THAT ALREADY HAS A LINE ON IT. So it can
             never be the second line that tips a day over; it is the only line
-            or it is nothing.
+            or it is nothing. Unchanged, and still the load-bearing half.
+         2. AND WHAT IT WRITES CANNOT EXCEED THE REQUIREMENT, in each of the
+            three cases:
+              a full day of leave or vacation requires NO hours —
+                timesheetRequiredOn() says so, which is what makes the rule
+                silent on a day somebody is away — so there is no requirement
+                for the line to exceed;
+              a HALF day of leave is filled at half the hours and that line does
+                NOT COUNT towards the requirement (countsTowardRequirement() in
+                src/timesheet-hours-rule.js), so logged stays 0 and the person
+                may still file the half they owe. Prompt 67 skipped a part day
+                outright; Prompt 78 fills it and discounts it, which is the same
+                protection by a different route;
+              an On Site day is filled at exactly the full requirement and that
+                line DOES count, so the day is exact and the cap refuses
+                anything further — which is the cap working, not a breach.
        
        It is also the one writer that does not need the lock the route takes,
        because of (2): there is no "already filed" total for it to race with.
@@ -1065,10 +1118,21 @@ test('the exact-hours rule, end to end', { skip: cfg ? false : SKIP_REASON }, as
        module — because the argument is only as good as the code still doing
        both things. */
     const vac = fs.readFileSync(path.join(ROOT, 'src/vacation-timesheet.js'), 'utf8');
-    assert.match(vac, /if \(theirs\.length\) \{ skipped\.push/,
+    assert.match(vac, /if \(theirs\.length\) \{\s*\n\s*skipped\.push/,
       'it writes nothing to a day that already has a line');
-    assert.match(vac, /if \(!isFullDay\(day\.portion\)\) \{/,
-      'and nothing to a part day, where the rule does apply');
+    /* AND THE TWO CLAUSES THAT REPLACED "nothing to a part day": the half is
+       filled at half the hours, and a system Leave line is discounted by the
+       rule — which is what keeps a half-day leave from reading as complete
+       with no work done. */
+    assert.match(vac, /const hours = whole \? full : halfOf\(full\);/,
+      'a half day is filled at half the hours');
+    assert.match(vac, /if \(whole\) await submitDay/,
+      'and only a full day is submitted by the system');
+    const rule = fs.readFileSync(path.join(ROOT, 'src/timesheet-hours-rule.js'), 'utf8');
+    assert.match(rule, /countsTowardRequirement\(e\) \? toCenti/,
+      'and the day total asks which lines count');
+    assert.match(rule, /return String\(category \|\| ''\) !== LEAVE_CATEGORY;/,
+      'which discounts a system Leave line and keeps a system On Site line');
     const route = ROUTE.slice(ROUTE.indexOf("router.post('/entries'"));
     const inserts = (ROUTE.match(/insertEntry\(/g) || []).length;
     assert.strictEqual(inserts, 2, 'one definition and one call site');

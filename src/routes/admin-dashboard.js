@@ -984,6 +984,25 @@ router.post('/follow-up/day-status/clear',
     }
 
     await dayStatus.clear(db, { userId, date: day, clearedBy: req.user.id, reason: 'undone' });
+
+    /* AND THE SYSTEM TIMESHEET LINE THAT MARK WROTE, FOR THAT ONE DAY.
+     *
+     * Without this an undone mark leaves the person with a submitted day
+     * carrying a leave line they cannot edit or delete and no mark left to
+     * explain where it came from. `to` bounds it to the single day, and the
+     * materialiser's own floor keeps the past out — so undoing a PAST mark
+     * clears the day row (which a holder of the past-date key may revise) and
+     * leaves the timesheet exactly as recorded, which is the same rule
+     * everything else in this feature follows.
+     *
+     * THROUGH THE ONE MATERIALISER, which is also what reopens the submission
+     * it made and leaves alone one the person made themselves. */
+    const undone = existing.requestId
+      ? await dayFill.clearRange(db, {
+        rangeId: existing.requestId, userId, from: day, to: day,
+      }).catch(() => ({ removed: [], reopened: [] }))
+      : { removed: [], reopened: [] };
+
     /* THE FIGURES COME BACK EXACTLY AS THEY WERE, and they come back because
        they are derived again rather than remembered — see recount(). */
     await dayStatus.recount(db, { userId, date: day }).catch(() => {});
@@ -1005,12 +1024,17 @@ router.post('/follow-up/day-status/clear',
       entityId: userId,
       entityLabel: name,
       summary: `Undid ${name}'s ${dayStatus.describe(existing)} for ${day}`,
+      changes: undone.removed.length
+        ? { timesheet: { from: null, to: `removed ${undone.removed.length} system line(s), `
+          + `reopened ${undone.reopened.length} day(s)` } }
+        : null,
     });
 
     const after = await freshLists(req.user, day);
     return res.json({
       ok: true,
       cleared: existing,
+      unfilled: undone,
       leave: after.leave || null,
       notStarted: after.notStarted,
       notFilled: after.notFilled,

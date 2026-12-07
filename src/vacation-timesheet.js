@@ -484,7 +484,8 @@ async function submitDay(db, userId, date) {
  * person filed or submitted themselves is untouched even if it falls inside the
  * range.
  */
-async function clearRange(db, { rangeId, userId, from = null, now = Date.now() } = {}) {
+async function clearRange(db, { rangeId, userId, from = null, to = null,
+  now = Date.now() } = {}) {
   if (!rangeId || !userId) return { removed: [], reopened: [] };
   const today = timesheetGate.istDate(now);
   /* THE LATER OF THE CUT AND TODAY, WHICH IS THE WHOLE OF "THE PAST STAYS".
@@ -494,13 +495,26 @@ async function clearRange(db, { rangeId, userId, from = null, now = Date.now() }
      TIMESHEET is a record of what was done, and the person really was away on
      Monday. Removing a submitted Monday would be rewriting history. */
   const edge = from && from > today ? from : today;
+  /* AN UPPER BOUND, FOR UNDOING ONE DAY RATHER THAN A RANGE.
+     
+     Undoing today's mark on People to follow up must take back today's system
+     line and nobody else's: without it the person is left with a submitted day
+     carrying a leave line they cannot remove and no mark to explain it. Passing
+     to = from makes this the one-day operation; leaving it out makes it the
+     end-early operation. The floor above still applies either way, so a
+     past-day undo removes nothing — edge is today, to is the past day, and the
+     range is empty. The past stays, by arithmetic rather than by a second
+     rule. */
+  if (to && to < edge) return { removed: [], reopened: [] };
+  const upper = to || null;
 
   let rows;
   try {
     ({ rows } = await db.query(
       `SELECT id, entry_date AS entryDate FROM timesheet_entries
-        WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3`,
-      [rangeId, userId, edge]
+        WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3
+          ${upper ? 'AND entry_date <= $4' : ''}`,
+      upper ? [rangeId, userId, edge, upper] : [rangeId, userId, edge]
     ));
   } catch (err) {
     if (unavailable(err)) return { removed: [], reopened: [] };
@@ -511,8 +525,9 @@ async function clearRange(db, { rangeId, userId, from = null, now = Date.now() }
   const dates = [...new Set(rows.map((r) => isoDate(r.entryDate)).filter(Boolean))];
   await db.query(
     `DELETE FROM timesheet_entries
-      WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3`,
-    [rangeId, userId, edge]
+      WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3
+        ${upper ? 'AND entry_date <= $4' : ''}`,
+    upper ? [rangeId, userId, edge, upper] : [rangeId, userId, edge]
   );
 
   /* AND THE SUBMISSION THAT WENT WITH IT. Only where the system made it: a day

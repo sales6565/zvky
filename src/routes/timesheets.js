@@ -69,15 +69,28 @@ const ENTRY_SELECT_FROM = `
  * problem: widest first, and each fallback fills in what it could not ask for.
  */
 const ENTRY_EXTRAS = [
-  { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote,\n         e.non_project_sub AS nonProjectSub,\n         e.tl_action AS tlAction,\n         e.project_meeting AS projectMeeting',
+  /* THE WIDEST ATTEMPT GAINED THE TWO SYSTEM MARKERS (Prompt 78), and they are
+     at the front of the ladder for the reason the ladder exists: the week
+     payload's lines are what the exact-hours rule is handed, and the rule
+     discounts a Leave line the SYSTEM filed. Without them every system line
+     looked like the person's own, so a half-day leave day read as complete with
+     no work done — which is exactly the loophole Part C exists to close, and it
+     reappeared through this list rather than through the rule. */
+  { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote,\n         e.non_project_sub AS nonProjectSub,\n         e.tl_action AS tlAction,\n         e.project_meeting AS projectMeeting,\n         e.leave_request_id AS leaveRequestId, e.system_source AS systemSource',
     missing: {} },
+  { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote,\n         e.non_project_sub AS nonProjectSub,\n         e.tl_action AS tlAction,\n         e.project_meeting AS projectMeeting,\n         e.leave_request_id AS leaveRequestId',
+    missing: { systemSource: null } },
+  { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote,\n         e.non_project_sub AS nonProjectSub,\n         e.tl_action AS tlAction,\n         e.project_meeting AS projectMeeting',
+    missing: { leaveRequestId: null, systemSource: null } },
   { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote,\n         e.non_project_sub AS nonProjectSub,\n         e.tl_action AS tlAction',
-    missing: { projectMeeting: null } },
+    missing: { projectMeeting: null, leaveRequestId: null, systemSource: null } },
   { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote,\n         e.non_project_sub AS nonProjectSub',
-    missing: { tlAction: null, projectMeeting: null } },
+    missing: { tlAction: null, projectMeeting: null, leaveRequestId: null, systemSource: null } },
   { select: ',\n         e.flagged_at AS flaggedAt, e.flag_note AS flagNote',
-    missing: { nonProjectSub: null, tlAction: null, projectMeeting: null } },
-  { select: '', missing: { flaggedAt: null, flagNote: null, nonProjectSub: null, tlAction: null, projectMeeting: null } },
+    missing: { nonProjectSub: null, tlAction: null, projectMeeting: null,
+      leaveRequestId: null, systemSource: null } },
+  { select: '', missing: { flaggedAt: null, flagNote: null, nonProjectSub: null, tlAction: null,
+    projectMeeting: null, leaveRequestId: null, systemSource: null } },
 ];
 
 async function selectEntries(tail, params) {
