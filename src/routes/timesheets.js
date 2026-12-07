@@ -282,6 +282,31 @@ function describeLine(row) {
  * without the rendered clock or the resolved sub-option. Two shapes for one
  * object is two things to keep in step, and the second one was already behind.
  */
+/* WHY A SYSTEM LINE IS NOT THE PERSON'S TO MOVE, IN THE SOURCE'S OWN WORDS.
+ *
+ * ONE SENTENCE PER SOURCE, in one function, because the two routes below both
+ * need it and a line that says "an approved vacation" to somebody whose lead
+ * marked them on site is a sentence that sends them to the wrong screen. The
+ * rule itself is unchanged and is still leave_request_id: that column IS the
+ * read-only check, and Prompt 78 widened what it points at rather than adding a
+ * second marker (see src/migrate.js).
+ */
+const SYSTEM_LINE_REFUSAL = {
+  onsight: 'That line was filled in from an On Site mark. Ask whoever marked it to end it '
+    + '\u2014 days already past stay as recorded.',
+  leave: 'That line was filled in from a Leave mark. Ask whoever marked it to end it early '
+    + '\u2014 days already past stay as recorded.',
+  vacation: 'That line was filled in from an approved vacation. Cancel or end the vacation '
+    + 'to take it back \u2014 days already past stay as recorded.',
+};
+/* A LINE WITH NO SOURCE IS A VACATION LINE, because a vacation was the only
+   source there was when leave_request_id became the marker. The materialiser
+   says the same in sourceOf(); said again here rather than required across,
+   because this file must answer with a sentence even if that module is
+   unavailable. */
+const systemLineRefusal = (row) => SYSTEM_LINE_REFUSAL[(row && row.system_source) || 'vacation']
+  || SYSTEM_LINE_REFUSAL.vacation;
+
 const shapeEntry = (e) => ({
   ...e,
   date: sheets.toISO(e.date),
@@ -1252,9 +1277,7 @@ router.patch('/entries/:id', requirePermission('timesheet.own'), async (req, res
      timesheet, this particular line is simply not theirs to move. An admin with
      the existing reopen authority can reopen the day like any other. */
   if (found[0].leave_request_id) {
-    return res.status(409).json({ field: 'leaveRequestId',
-      error: 'That line was filled in from an approved vacation. Cancel or end the vacation '
-        + 'to take it back \u2014 days already past stay as recorded.' });
+    return res.status(409).json({ field: 'leaveRequestId', error: systemLineRefusal(found[0]) });
   }
 
   const wasOn = sheets.toISO(found[0].entry_date);
@@ -1488,9 +1511,7 @@ router.delete('/entries/:id', requirePermission('timesheet.own'), async (req, re
   /* THE SAME RULE ON THE WAY OUT AS ON THE WAY IN: a line an approved vacation
      wrote is not the person's to delete. See the note on the PATCH route. */
   if (found[0].leave_request_id) {
-    return res.status(409).json({ field: 'leaveRequestId',
-      error: 'That line was filled in from an approved vacation. Cancel or end the vacation '
-        + 'to take it back \u2014 days already past stay as recorded.' });
+    return res.status(409).json({ field: 'leaveRequestId', error: systemLineRefusal(found[0]) });
   }
   const on = sheets.toISO(found[0].entry_date);
   const day = await dayRow(req.user.id, on);

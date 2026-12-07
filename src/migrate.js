@@ -6434,6 +6434,65 @@ async function ensureProjectViewForEditors(db, log) {
 }
 
 
+/* HOW MANY COVERED DAYS ARE WAITING TO BE MATERIALISED AT DEPLOY TIME.
+ *
+ * REPORTS AND WRITES NOTHING, and that is the decision rather than a half-built
+ * step. Prompt 78's brief asks for the count of vacation days materialised at
+ * deploy; it also asks — in the mutation list, in so many words — that there be
+ * no second materialiser. A migration that inserted timesheet lines would be
+ * exactly that second writer, with its own copy of the skip rules and its own
+ * chance to disagree with the real one. So the first sweepAll() tick does the
+ * work, which is the one writer, and this says how much there is to do so that
+ * whoever ran the deploy can check the tick did it.
+ *
+ * TODAY ONWARD ONLY, which is the brief's rule for days that already exist. The
+ * sweep's own floor is "at or before today" and its skip rules protect anything
+ * a person filed, so a past day of an old vacation that was never filled stays
+ * unfilled unless somebody asks for it. Counted the same way here.
+ *
+ * MARKS MADE BEFORE PROMPT 78 ARE NOT COUNTED AND WILL NOT BE FILLED. They
+ * carry no range id — the column that links a day to the press that made it is
+ * new — and the sweep requires one. That is correct rather than a gap: nothing
+ * promised to fill those days in, and writing a submitted leave line onto
+ * somebody's marked day from three months ago would be a surprise, not a fix.
+ * Reported in the log so the number is not a mystery.
+ */
+async function reportDayFillBacklog(db, log) {
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  const count = async (sql, params) => {
+    const { rows } = await db.query(sql, params).catch(() => ({ rows: [{ n: null }] }));
+    return rows[0] && rows[0].n === null ? null : Number(rows[0].n);
+  };
+
+  /* Approved vacations still running, whose days from today on have no system
+     line yet. Counted per DAY ROW, because that is what the sweep fills. */
+  const pending = await count(
+    `SELECT COUNT(*) AS n
+       FROM user_day_status s
+      WHERE s.cleared_at IS NULL AND s.source = 'planned' AND s.request_id IS NOT NULL
+        AND s.\`date\` >= $1
+        AND NOT EXISTS (
+          SELECT 1 FROM timesheet_entries e
+           WHERE e.user_id = s.user_id AND e.entry_date = s.\`date\`
+             AND e.leave_request_id = s.request_id)`,
+    [today]
+  );
+  const orphanMarks = await count(
+    `SELECT COUNT(*) AS n FROM user_day_status
+      WHERE cleared_at IS NULL AND source = 'manual' AND request_id IS NULL
+        AND kind IN ('leave', 'onsight') AND \`date\` >= $1`,
+    [today]
+  );
+
+  if (pending === null) return;
+  log(`Timesheet auto-fill: ${pending} vacation day(s) from ${today} on are waiting for the `
+    + 'first sweep; it fills them on its next tick.');
+  if (orphanMarks) {
+    log(`Timesheet auto-fill: ${orphanMarks} marked day(s) from before this release carry no `
+      + 'range id and are deliberately left as they are.');
+  }
+}
+
 const STEPS = [
   ['stale role constraints', dropStaleRoleConstraints],
   ['users.role column width', widenRoleColumn],
@@ -6464,6 +6523,7 @@ const STEPS = [
   /* AFTER the roles reference table, because the seed looks designations up by
      key and the foreign key needs them to exist. */
   ['email suppression', ensureEmailSuppression],
+  ['timesheet auto-fill backlog', reportDayFillBacklog],
   ['asset ownership', ensureAssetOwnership],
   /* Before the client hierarchy, and before anything else adds a foreign key.
      A key cannot be created between two columns whose collations disagree, so
