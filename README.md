@@ -369,10 +369,101 @@ for the projects each person actually leads. The projects somebody leads come
 down with the week as a list of ids, so the form needs no round trip while it is
 being filled in; the save asks the server again regardless.
 
+### Leave until, On Site until, and the timesheet filled from a mark
+
+**People to follow up** records three things about a day: Idle, Leave (1st half,
+2nd half or full day) and On Site. Leave and On Site now take an **until** date,
+and every day they cover is filled in on that person's timesheet.
+
+**One press, many days.** The range is today through the chosen date inclusive,
+never earlier than today, at most `mark_max_range_days` (default 60, 1&ndash;366,
+Settings &rarr; Leave). It is stored as **ordinary per-day `user_day_status`
+rows** sharing one range id &mdash; not as a new kind of record &mdash; so every
+reader that already understands day status (the timers, the requirement, the
+follow-up lists, the half-day windows) keeps working untouched. Weekly offs and
+holidays get no row and are named as skipped. **Idle is still a single day**, by
+its own rule.
+
+**A half-day type applies that half to every working day in the range**, not to
+the first day only, and the modal says so in bold.
+
+**An overlap refuses the whole press and names the days.** Never a silent
+overwrite: a fortnight of On Site pressed over somebody's approved vacation would
+replace four vacation days and only their timesheet would say so. A *single-day*
+press is deliberately exempt &mdash; correcting today's mark is what the
+replace-then-insert has been for since the feature shipped &mdash; and re-pressing
+the same range is a no-op that keeps the same range id, so the lines it already
+filed stay reachable.
+
+**The On Site Client is the Timesheet's own field.** Not the studio's client
+list: the Timesheet's Non-Project &rarr; On Site form offers sub-options of the
+`on_site` category (`timesheet_sub_options`, headed by
+`timesheet_categories.sub_label`) and a line stores the key in
+`non_project_sub`. The admin form uses the same dropdown, the same source and
+the same validation, because what it records becomes that line. It is
+**required**, as the Timesheet requires it. The studio client stays beside it,
+optional, for the attendance record only.
+
+**End early** clears today and the days after it, through the same two steps a
+vacation ended early already takes. It **cannot reach the past by any
+permission**: those days are not a plan any more, they are a record. The
+permission is the kind's own &mdash; `followup.mark_leave` or
+`followup.mark_onsight` &mdash; so **no new permission key was added**.
+
+#### What lands on the timesheet
+
+One system line per covered working day, written by **one** mechanism
+(`src/vacation-timesheet.js`) for all three sources. Never before the day
+arrives; the sweep brings each day in on its own morning, and a press backfills
+today and any past day of its range at once.
+
+| the day | the line | the day's status |
+| --- | --- | --- |
+| Leave, full day | Leave, the full-day hours, noted *Leave* | **Submitted (Auto (Leave))** |
+| Leave, 1st or 2nd half | Leave, **half** the hours, the half named on the line | **not** submitted &mdash; the person owes the other half |
+| On Site | On Site, the chosen On Site Client, the full-day hours, the admin's note | **Submitted (Auto (On Site))** |
+| Vacation, full day | Leave, the full-day hours, noted *Vacation (approved)* | **Submitted (Auto (Vacation))** |
+| Vacation, part day | none &mdash; skipped and named | unchanged |
+
+**A system Leave line never helps anybody reach the exact-hours requirement.**
+For a full day that changes nothing (nothing is owed, so the rule is silent); for
+a half day it is the difference between a rule and a loophole &mdash; the
+requirement is half the setting, the system has just filed exactly half, and the
+day would otherwise read *exact* and be submittable with no work done. **A system
+On Site line does count**, because they were at work, which is why that day is
+exact and the system can submit it. A Leave line somebody **typed themselves**
+still counts: this rule has never second-guessed what a person files about their
+own day.
+
+**Four skip rules, each logged with its reason:** the day already has a line the
+person filed, the day was submitted by the person, the day is a weekly off, the
+day is a holiday. A skipped day is never overwritten.
+
+**System lines are read-only to the person** &mdash; a 409 naming the source it
+came from, so somebody marked on site is not sent to the vacation screen &mdash;
+and an admin with the existing reopen authority can reopen the day like any
+other. Ending early, undoing today's mark, cancelling a vacation or rejecting one
+after approval removes the system lines and reopens the system submissions for
+**today and future days only**; lines the person typed are never touched.
+
+**Two switches, shown together** in Settings &rarr; Leave: *Auto-fill timesheet
+for approved vacation* and *Auto-fill timesheet for admin-marked Leave and On
+Site*, both on by default. A studio may want its booked vacations filled in and
+not want a lead's mark writing submitted days. **Off stops new lines and nothing
+else** &mdash; what is already written stays, and stays submitted, because it
+records days the person really was away or on site.
+
+**Marks made before this release are left alone.** They carry no range id, so the
+sweep passes over them: nothing promised to fill them, and writing a submitted
+leave line onto somebody's marked day from three months ago would be a surprise
+rather than a fix. The migration reports how many there are, and how many
+vacation days are waiting for the first sweep.
+
 ### An approved vacation fills the timesheet in
 
-For each **full working day** an approved vacation covers, the system writes one
-**Leave** line on that person's timesheet — the studio's full-day hours, noted
+Through the same one mechanism as an admin-marked range, above. For each **full
+working day** an approved vacation covers, the system writes one **Leave** line
+on that person's timesheet — the studio's full-day hours, noted
 *Vacation (approved)*, no client and no project — and marks the day submitted,
 shown as **Submitted (Auto (Vacation))**. Somebody back from a fortnight away
 does not face fourteen empty days, a previous-day gate that will not let them
