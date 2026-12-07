@@ -820,6 +820,11 @@ function pageHarness({ permissions = ['report.follow_up', 'report.remind', 'user
     'document', 'escapeHTML', 'can', 'caps', 'api', 'openUserDetail', 'showToast', 'askConfirm', 'openAsk',
     `${section}
      return { renderFollowUp, wireFollowUp, paintFollowUp, markDay, undoDay,
+              /* PROMPT 78: a leave press now opens a modal rather than the
+                 shared confirmation, because it has an until date to collect
+                 as well as a note. The modal and its save are the page's own,
+                 so they are handed out here and driven by the tests below. */
+              saveLeaveMark, leave: () => FU_LEAVE,
               set: (d) => { FOLLOW_UP = d; }, get: () => FOLLOW_UP,
               setAsk: (a) => { FOLLOW_UP_ASK = a; FOLLOW_UP_SHOWN = a; },
               menu: () => FU_LEAVE_MENU, openMenu: (id) => { FU_LEAVE_MENU = id; },
@@ -984,17 +989,33 @@ test('marking asks in the page, with a note, and never with a native dialog', as
   h.paintFollowUp();
   await h.markDay('u-1', 'leave', 'full');
 
-  const ask = h.calls.asks[0];
-  assert.ok(ask, 'the page asked');
-  assert.match(ask.title, /Mark Ana — Full Day\?/);
-  assert.match(ask.message, /No hours inside that window will count/);
-  assert.match(ask.message, /1 h 30 m already recorded in this period will not be counted/);
-  assert.match(ask.message, /Nothing is deleted/);
-  assert.ok(ask.input, 'with an optional note');
+  /* IT ASKS IN A MODAL OF ITS OWN SINCE PROMPT 78, and not through the shared
+     confirmation, because a leave press now has an until date to collect as
+     well as a note. WHAT THIS TEST IS ABOUT HAS NOT CHANGED: the warnings are
+     shown before anything is recorded, there is a place for a note, and nothing
+     native is used. Only where they are shown has.
+     
+     THE PREVIEW IS STILL FETCHED FIRST and its sentence still travels with the
+     question — now onto the modal, beside the date, rather than into a
+     confirmation that came before the form. */
+  const pending = h.leave();
+  assert.ok(pending, 'the page opened its own modal');
+  assert.strictEqual(pending.portion, 'full');
+  assert.match(pending.what, /Full Day/i);
+  const said = pending.lines.join('\n');
+  assert.match(said, /No hours inside that window will count/);
+  assert.match(said, /1 h 30 m already recorded in this period will not be counted/);
+  assert.match(said, /Nothing is deleted/);
+  /* AND IT IS ON SCREEN, with the two fields and no native dialog in sight. */
+  assert.match(h.captured.html, /id="fuLeaveWrap"/);
+  assert.match(h.captured.html, /id="fu_lv_until"/, 'the until date');
+  assert.match(h.captured.html, /id="fu_lv_note"/, 'and a place for a note');
+  assert.deepStrictEqual(h.calls.asks, [], 'nothing was asked through the shared dialog');
 
+  await h.saveLeaveMark();
   const post = h.calls.api.find((c) => c.opts && c.opts.method === 'POST');
   assert.deepStrictEqual(post.opts.body,
-    { userId: 'u-1', kind: 'leave', portion: 'full', date: WED, note: 'a note' });
+    { userId: 'u-1', kind: 'leave', portion: 'full', date: WED, until: null, note: null });
 
   /* THE SERVER'S ANSWER IS WHAT IS DRAWN, not an optimistic guess the next
      refresh would contradict. */
@@ -1077,6 +1098,11 @@ test('a full day for today offers the handover, and it can be skipped', async ()
   });
   h.paintFollowUp();
   await h.markDay('u-1', 'leave', 'full');
+  /* THE OFFER COMES FROM THE SAVE, which since Prompt 78 is the modal's rather
+     than the shared confirmation's run. The server still decides whether to
+     make one — a full day, for today, with something still on their desk — and
+     this is still a draw of what it sent. */
+  await h.saveLeaveMark();
 
   assert.match(h.captured.html, /Ana is on leave for the whole day/);
   assert.match(h.captured.html, /CH-1 · Hero/);

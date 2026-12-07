@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 317
+# roles: 60   routes: 318
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -159,6 +159,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = yes
   POST /api/admin-dashboard/follow-up/day-status/clear = yes
+  POST /api/admin-dashboard/follow-up/day-status/end-range = yes
   POST /api/admin-dashboard/follow-up/remind = yes
   POST /api/admin-dashboard/follow-up/remind-all = yes
   POST /api/admin/integration/addresses = yes
@@ -396,6 +397,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -633,6 +635,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -870,6 +873,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -1107,6 +1111,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -1344,6 +1349,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -1581,6 +1587,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -1818,6 +1825,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -2055,6 +2063,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -2292,6 +2301,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -2529,6 +2539,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -2766,6 +2777,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -3003,6 +3015,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -3240,6 +3253,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -3477,6 +3491,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -3714,6 +3729,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -3951,6 +3967,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -4188,6 +4205,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -4425,6 +4443,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -4662,6 +4681,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -4899,6 +4919,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -5136,6 +5157,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -5373,6 +5395,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -5610,6 +5633,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -5847,6 +5871,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -6084,6 +6109,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -6321,6 +6347,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -6558,6 +6585,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -6795,6 +6823,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -7032,6 +7061,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -7269,6 +7299,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -7506,6 +7537,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -7743,6 +7775,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -7980,6 +8013,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -8217,6 +8251,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -8454,6 +8489,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -8691,6 +8727,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -8928,6 +8965,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -9165,6 +9203,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -9402,6 +9441,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -9639,6 +9679,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -9876,6 +9917,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -10113,6 +10155,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -10350,6 +10393,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -10587,6 +10631,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -10824,6 +10869,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -11061,6 +11107,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -11298,6 +11345,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -11535,6 +11583,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -11772,6 +11821,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -12009,6 +12059,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -12246,6 +12297,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -12483,6 +12535,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -12720,6 +12773,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -12957,6 +13011,7 @@ write routes:
   PATCH /api/users/:id = yes
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -13194,6 +13249,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -13431,6 +13487,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -13668,6 +13725,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -13905,6 +13963,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no
@@ -14142,6 +14201,7 @@ write routes:
   PATCH /api/users/:id = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
+  POST /api/admin-dashboard/follow-up/day-status/end-range = no
   POST /api/admin-dashboard/follow-up/remind = no
   POST /api/admin-dashboard/follow-up/remind-all = no
   POST /api/admin/integration/addresses = no

@@ -378,11 +378,25 @@ test('chat activity', { skip: cfg ? false : SKIP_REASON }, async (t) => {
     assert.strictEqual(now.status, 200, JSON.stringify(now.body));
     assert.ok(now.body.messages.length > 0, 'and they can read it');
 
-    // And their read is recorded under their own name, like anybody else's.
-    const mine = await sql(cfg,
-      'SELECT actor_email FROM activity_log WHERE action = ? ORDER BY seq DESC LIMIT 1',
-      ['chat.activity_viewed']);
-    assert.strictEqual(mine[0].actor_email, 'hop@zvky.test');
+    /* And their read is recorded under their own name, like anybody else's.
+     *
+     * COUNTED FOR THEM, NOT READ OFF THE LATEST ROW. The first version of this
+     * took the most recent chat.activity_viewed row and expected it to be
+     * hop's, which is unsound: src/middleware/activity.js writes the log line
+     * from res.on('finish') and deliberately does not await it, so two reads in
+     * flight at once can land in either order. Under the full suite it duly
+     * came back as root's — an intermittent false failure about nothing. Hop's
+     * own rows are what the claim is about, so hop's own rows are what is
+     * counted. Polled for the same reason: the write is not awaited. */
+    let mine = [];
+    for (let i = 0; i < 20 && !mine.length; i += 1) {
+      mine = await sql(cfg,
+        'SELECT actor_email FROM activity_log WHERE action = ? AND actor_email = ?',
+        ['chat.activity_viewed', 'hop@zvky.test']);
+      if (!mine.length) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.strictEqual(mine.length >= 1, true, 'hop\u2019s read is on the record as hop\u2019s');
+    assert.deepStrictEqual([...new Set(mine.map((r) => r.actor_email))], ['hop@zvky.test']);
 
     // Take it back, and the door shuts again — leaving the rest as it was.
     await as('root', '/permissions/roles/head_of_production', {

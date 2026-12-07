@@ -379,14 +379,21 @@ test('MUTATION 8 — freelancers are excluded by the schema, not by a filter', a
  *     about today whatever date is being read
  *                                      (the same, for the Remind button)
  *
- * THIRTEEN, for a narrower viewer; twelve for a studio-wide one, which needs no
- * scope narrowing. THE NUMBER IS NOT THE PROPERTY — it is fixed, which is —
+ * AND ONE MORE SINCE A MARK CAN BE A RANGE (Prompt 78):
+ *
+ *  14 how far each live range reaches, so a row can read "until 15 Dec" and
+ *     offer End early                  (src/follow-up.js, grouped by range id)
+ *
+ * FOURTEEN, for a narrower viewer; thirteen for a studio-wide one, which needs
+ * no scope narrowing. THE NUMBER IS NOT THE PROPERTY — it is fixed, which is —
  * and the streak is the case worth naming: it costs NO query at all, because
  * src/last-activity.js walks the started-days set query 4 already fetched
  * rather than asking again per person. Forty people over a month still cost
- * thirteen, and so does a studio where everybody is on leave: 12 and 13 are set
- * reads over the whole list, never a lookup per row. */
-const QUERIES_SCOPED = 13;
+ * fourteen, and so does a studio where everybody is on leave: 12, 13 and 14 are
+ * set reads over the whole list, never a lookup per row — which is what the
+ * second half of this test proves, and the reason a rise from thirteen to
+ * fourteen is a budget change rather than a regression. */
+const QUERIES_SCOPED = 14;
 
 test('MUTATION 13 — the query count does not grow with people or days', async () => {
   const one = await build({ query: { date: WED } });
