@@ -7701,8 +7701,16 @@ function histLine(l){
 function histTimesheet(card){
   const t = card.timesheet || {};
   const lines = t.lines || [];
+  /* "Submitted (Auto)" WHEN THE SYSTEM DID IT (Prompt 78 Part C item 9).
+     
+     A day somebody comes back to already submitted, that they never touched,
+     reads as a mistake — or worse, as somebody else having filed their
+     timesheet — unless the screen says plainly that it was filled in from a
+     leave mark, an on-site mark or an approved vacation. The flag is the
+     server's (timesheet_days.auto_submitted); the page never infers it from the
+     lines. */
   const state = t.locked
-    ? `Submitted${t.submittedAt ? ` ${fmtDate(t.submittedAt)}` : ''}`
+    ? `Submitted${t.autoSubmitted ? ' (Auto)' : ''}${t.submittedAt ? ` ${fmtDate(t.submittedAt)}` : ''}`
     : (card.entryWindow && !card.entryWindow.open ? 'Closed for entry'
       : (lines.length ? 'Not submitted' : 'Nothing filed'));
   /* THE TOTAL AGAINST THE REQUIREMENT, in the rule's own numbers. Drawn only

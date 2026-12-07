@@ -247,7 +247,12 @@ async function timesheetByDay(db, userId, from, to) {
   try {
     const { rows } = await db.query(
       `SELECT DATE_FORMAT(work_date, '%Y-%m-%d') AS day, status,
-              submitted_at AS submittedAt
+              submitted_at AS submittedAt,
+              /* WHO SUBMITTED IT (Prompt 78 Part C item 9). My History has to
+                 be able to say "Submitted (Auto)": a day the person comes back
+                 to already submitted, that they never touched, reads as a
+                 mistake unless the screen says the system did it. */
+              auto_submitted AS autoSubmitted
          FROM timesheet_days WHERE user_id = $1 AND work_date >= $2 AND work_date <= $3`,
       [userId, from, to]
     );
@@ -477,6 +482,11 @@ async function build(db, { viewer, userId, from = null, to = null, days = null,
         status: sheetDay ? sheetDay.status : (lines.length ? 'draft' : 'none'),
         submittedAt: sheetDay && sheetDay.submittedAt
           ? new Date(sheetDay.submittedAt).toISOString() : null,
+        /* AND WHETHER IT WAS THE SYSTEM, so the card can read "Submitted
+           (Auto)" rather than leaving somebody to wonder who filed their
+           fortnight away. Same field name the week payload uses, so the two
+           screens read one shape. */
+        autoSubmitted: Boolean(sheetDay && Number(sheetDay.autoSubmitted)),
         locked: sheetDay ? sheets.isLocked(sheetDay.status) : false,
         /* THE SAME NUMBERS THE TIMESHEET TAB DRAWS, from the same module. */
         required: verdict.required,
