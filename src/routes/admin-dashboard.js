@@ -9,6 +9,14 @@ const timesheetGate = require('../timesheet-gate');
 const dayStatus = require('../day-status');
 const leaveSettings = require('../leave-settings');
 const permissions = require('../permissions');
+/* FOR THE ONE ENTRY THE MIDDLEWARE CANNOT WRITE: a refused overlap. See the
+   note at the refusal itself for why that exception is the right one. */
+const activity = require('../activity');
+/* THE ONE MATERIALISER — the Prompt 67 module, extended by Prompt 78 to cover
+   an admin-marked Leave or On Site range as well as an approved vacation. There
+   is no second one, which is why this route asks it rather than writing a
+   timesheet line of its own. */
+const dayFill = require('../vacation-timesheet');
 const { roleDef } = require('../roles');
 const { holds } = require('../permissions');
 const db = require('../db');
@@ -417,7 +425,14 @@ router.post('/follow-up/remind',
  * hundred rows, not a policy anybody needs to tune. Sixty days is the same
  * ceiling Vacation mode's default range uses, so the two features refuse the
  * same scale of mistake. */
-const MAX_ONSIGHT_SPAN = 59;
+/* HOW LONG A MARKED RANGE MAY BE, as a count of days INCLUDING the first.
+ *
+ * A SETTING SINCE PROMPT 78 (leave_settings.mark_max_range_days, default 60),
+ * where it was a constant 59 "further days" for On Site alone. Read through the
+ * function so a Super Admin moving it takes effect without a restart, and
+ * expressed inclusively because that is how the studio counts days and how the
+ * refusal sentence reads. */
+const markSpanLimit = () => leaveSettings.markMaxRangeDays();
 
 const DAY_STATUS_PERMISSION = {
   leave: 'followup.mark_leave',
@@ -497,7 +512,7 @@ router.get('/follow-up/day-status/preview',
 router.post('/follow-up/day-status',
   requirePermission('report.follow_up'),
   async (req, res) => {
-    const { userId, date, kind, portion, note, clientId, until } = req.body || {};
+    const { userId, date, kind, portion, note, clientId, until, onsightSub: subRaw } = req.body || {};
     if (!userId || typeof userId !== 'string') return res.status(400).json({ error: 'Which person?' });
     if (!DAY_STATUS_PERMISSION[kind]) {
       return res.status(400).json({ error: 'That is not something this section records.' });
@@ -531,6 +546,9 @@ router.post('/follow-up/day-status',
        today and is gated separately. */
     const onsightClient = typeof clientId === 'string' && clientId ? clientId : null;
     const untilDate = typeof until === 'string' && until ? until : null;
+    /* THE TIMESHEET'S On Site Client, as its sub-option key. Not clientId
+       beside it: see the column note in src/migrate.js. */
+    const onsightSub = typeof subRaw === 'string' && subRaw.trim() ? subRaw.trim() : null;
 
     if (day < today && !permissions.holds(req.user, 'followup.mark_past_dates')) {
       return res.status(403).json({
@@ -605,10 +623,47 @@ router.post('/follow-up/day-status',
         });
       }
     } else if (kind === dayStatus.KINDS.onsight) {
-      /* THE CLIENT IS OPTIONAL AND IS CHECKED WHEN GIVEN. "At a client's site"
-         is worth recording whether or not somebody stops to pick which client;
-         an id that is not a client is a different matter and is refused rather
-         than stored. */
+      /* THE ON SITE CLIENT, FROM THE TIMESHEET'S OWN LIST AND REQUIRED.
+       *
+       * PROMPT 78 CHANGED THIS, and the change is worth stating because it is
+       * the one piece of existing behaviour this prompt does alter. The mark
+       * used to take an OPTIONAL client from the studio's `clients` table, on
+       * the reasoning that "at a client's site" is worth recording whether or
+       * not somebody stops to pick which client. It now takes the On Site
+       * Client the TIMESHEET asks for, because the mark fills the timesheet in:
+       * that form's dropdown is a sub-option of the on_site category and a line
+       * stores it in non_project_sub, so a line materialised from a mark that
+       * named a `clients` row could not be filed the way a hand-typed On Site
+       * line is. The brief asks for the same dropdown, the same source and the
+       * same validation, and "required" is what the Timesheet already does —
+       * requiresSubOption() refuses a line without one.
+       *
+       * ASKED OF src/timesheets.js, THE SAME FUNCTIONS THE LINE ROUTE ASKS.
+       * Nothing here keeps its own list, so an option a Super Admin adds this
+       * morning is offered here this morning, and a retired one is refused in
+       * both places at once.
+       *
+       * clientId IS STILL ACCEPTED AND STILL STORED, for an admin who wants the
+       * studio's client on the record too and for the rows that already carry
+       * one. It is the sub-option that the timesheet line is filed against. */
+      const sheets = require('../timesheets');
+      const options = sheets.subOptionsFor(dayStatus.TIMESHEET_CATEGORY.onsight);
+      if (options.length) {
+        if (!onsightSub) {
+          return res.status(400).json({
+            error: 'Which On Site Client? Pick one from the list.',
+            field: 'onsightSub',
+            code: 'onsight_client_required',
+          });
+        }
+        if (!options.some((o) => o.key === onsightSub)) {
+          return res.status(400).json({
+            error: 'That is not one of the On Site Clients. Pick one from the list.',
+            field: 'onsightSub',
+            code: 'onsight_client_unknown',
+          });
+        }
+      }
       if (onsightClient && !/^[0-9a-fA-F-]{36}$/.test(onsightClient)) {
         return res.status(400).json({ error: 'That is not a client.' });
       }
@@ -620,11 +675,18 @@ router.post('/follow-up/day-status',
       return res.status(400).json({ error: 'Which part of the day — first half, second half or full day?' });
     }
 
-    /* ---- THE RANGE, WHICH ONLY ONSIGHT HAS ----
+    /* ---- THE RANGE ---------------------------------------------------------
      *
-     * A fortnight at a client's office is one engagement and should be one
-     * press. Leave keeps Prompt 48's behaviour exactly — one day, one portion —
-     * and idle is today-only by its own rule, so neither reads `until`.
+     * ONE PRESS, MANY DAYS, FOR LEAVE AND ON SITE ALIKE. On Site has had this
+     * since Prompt 56 — a fortnight at a client's office is one engagement and
+     * should be one press — and Prompt 78 gives Leave the same thing, because a
+     * week off is one absence for exactly the same reason. Idle stays a single
+     * day by its own rule above and never reads `until`.
+     *
+     * A HALF-DAY TYPE WITH AN UNTIL DATE APPLIES THAT HALF TO EVERY WORKING DAY
+     * IN THE RANGE. That is the brief's rule and the modal says it in words;
+     * nothing here has to special-case it, because every day goes through
+     * mark() with the same portion.
      *
      * NON-WORKING DAYS ARE SKIPPED RATHER THAN REFUSED. A Monday-to-Friday
      * range that happens to contain a public holiday is a perfectly ordinary
@@ -635,18 +697,22 @@ router.post('/follow-up/day-status',
      *
      * THE END MAY BE IN THE FUTURE even though the start may not. The start is
      * a statement about a day that has happened or is happening; the end is a
-     * plan, and a plan about next week is the normal case for an on-site
-     * engagement. */
+     * plan, and a plan about next week is the normal case for both an on-site
+     * engagement and a booked absence.
+     */
+    const ranged = kind !== dayStatus.KINDS.idle;
     const days = [day];
-    if (kind === dayStatus.KINDS.onsight && untilDate && untilDate !== day) {
+    const skippedDays = [];
+    if (ranged && untilDate && untilDate !== day) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(untilDate)) return res.status(400).json({ error: 'Until when?' });
       if (untilDate < day) {
         return res.status(400).json({ error: 'The last day is before the first.', code: 'bad_range' });
       }
       const span = Math.round((Date.parse(`${untilDate}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000);
-      if (span > MAX_ONSIGHT_SPAN) {
+      const limit = markSpanLimit();
+      if (span + 1 > limit) {
         return res.status(400).json({
-          error: `That is ${span + 1} days. Record at most ${MAX_ONSIGHT_SPAN + 1} at a time.`,
+          error: `That is ${span + 1} days. Record at most ${limit} at a time.`,
           code: 'too_long',
         });
       }
@@ -657,8 +723,96 @@ router.post('/follow-up/day-status',
           loggableDays: policy.loggableDays,
           isHoliday: (x) => Boolean(require('../holidays').on(x)),
         })) days.push(d);
+        else skippedDays.push(d);
       }
     }
+
+    /* ---- THE OVERLAP RULE --------------------------------------------------
+     *
+     * IF ANY DAY IN THE RANGE ALREADY CARRIES A CONFLICTING MARK, THE WHOLE
+     * PRESS IS REFUSED AND THE DAYS ARE NAMED. Never a silent overwrite: a
+     * fortnight of On Site pressed over somebody's approved vacation would
+     * replace four vacation days with on-site days and nothing would say so,
+     * and the person whose leave it was would find out from their timesheet.
+     *
+     * ASKED OF statusesFor(), which is the shared reader the follow-up section
+     * already uses, in ONE query for the whole range rather than one per day.
+     *
+     * A SINGLE-DAY PRESS IS NOT SUBJECT TO IT, and that is deliberate rather
+     * than an oversight: correcting today's mark from Idle to Leave, or from
+     * one leave portion to another, is what mark()'s replace-then-insert exists
+     * for and has been the behaviour since Prompt 48. The rule guards the thing
+     * that is new — a press that writes days somebody did not look at.
+     *
+     * RE-PRESSING THE SAME RANGE IS NOT AN OVERLAP EITHER. A row that already
+     * says exactly what this press would say is the no-op mark() already
+     * answers; counting it as a conflict would make the second press of an
+     * unchanged range a refusal.
+     */
+    if (days.length > 1) {
+      const marks = await dayStatus.statusesFor(db, [userId], days[0], days[days.length - 1])
+        .catch(() => new Map());
+      const clashes = [];
+      for (const d of days) {
+        const row = marks.get(`${userId}|${d}`);
+        if (!row) continue;
+        const same = row.kind === kind
+          && (row.portion || null) === (kind === dayStatus.KINDS.leave ? portion : null);
+        if (same && !row.planned) continue;
+        clashes.push({ date: d, what: dayStatus.describe(row) });
+      }
+      if (clashes.length) {
+        /* AUDIT-LOGGED, AND THE BRIEF ASKS FOR IT IN SO MANY WORDS — WHICH
+           MEANS NOT THROUGH req.activity().
+           
+           src/middleware/activity.js records a successful state change and
+           drops anything that answered 4xx: "nothing happened, and logging
+           every failed validation would make the page mostly noise about
+           typos". That rule is right and this is the exception to it: a press
+           that would have put a fortnight of On Site over four days of somebody's
+           approved leave is exactly the attempt an admin reading this log wants
+           to see, precisely BECAUSE it was refused. It is not a typo, it is two
+           people disagreeing about one person's fortnight.
+           
+           SO IT IS RECORDED DIRECTLY, the way src/routes/chat-activity.js
+           records a lead opening somebody's chat file: activity.record() with
+           the request's own actor. Not awaited — the refusal below must not
+           wait on a log line — and its errors are swallowed, which record()
+           already does for itself. */
+        activity.record(db, {
+          actor: req.user,
+          module: 'users',
+          action: `day_status.${kind}.refused`,
+          entityType: 'user',
+          entityId: userId,
+          entityLabel: person.name,
+          summary: `Refused: ${kind} for ${person.name} from ${day}`
+            + `${untilDate && untilDate !== day ? ` to ${untilDate}` : ''} — `
+            + `${clashes.length} day(s) already marked`,
+          changes: { conflicts: { from: null, to: clashes.map((c) => `${c.date}: ${c.what}`).join('; ') } },
+          method: req.method,
+          path: '/api/admin-dashboard/follow-up/day-status',
+        }).catch(() => {});
+        return res.status(409).json({
+          error: `${person.name} already has something recorded on `
+            + `${clashes.map((c) => c.date).join(', ')}. Clear those days first, or choose a `
+            + 'shorter range.',
+          code: 'overlap',
+          conflicts: clashes,
+        });
+      }
+    }
+
+    /* THE RANGE ID. One per press, on every row the press writes, so that
+       "End early" is a single statement over one key rather than a date
+       walk — the same shape the vacation's request id already gives a planned
+       range. A single-day press gets one too: a range of one is still a range,
+       and the chip and the end-early action then work without a special case.
+       
+       STORED IN request_id, with source left at 'manual'. See the note in
+       shape() in src/day-status.js for why that is the right column and why
+       the source is not changed. */
+    const rangeId = require('node:crypto').randomUUID();
 
     /* EVERY DAY GOES THROUGH mark(), one at a time. A range is not a second
        way of writing a row — it is this loop — so the unique key, the replace,
@@ -671,6 +825,8 @@ router.post('/follow-up/day-status',
         userId, date: d, kind, portion: kind === dayStatus.KINDS.leave ? portion : null,
         note: note || null, setBy: req.user.id,
         clientId: kind === dayStatus.KINDS.onsight ? (onsightClient || null) : null,
+        onsightSub: kind === dayStatus.KINDS.onsight ? (onsightSub || null) : null,
+        requestId: rangeId,
       });
       if (d === day) marked = one;
       if (one.ok && !one.unchanged) madeOn.push(d);
@@ -706,16 +862,31 @@ router.post('/follow-up/day-status',
           + `by ${req.user.name}.`,
       }).catch(() => {});
 
+      /* THE AUDIT ENTRY NAMES THE RANGE, not only the day it started on. A
+         fortnight recorded in one press is one act, and an entry reading "for
+         2026-12-07" about fourteen days would be the log telling somebody
+         less than the press did. The range id is in it so the end-early entry
+         below can be matched to the creation it undoes. */
+      const spanText = madeOn.length > 1
+        ? `${madeOn[0]} to ${madeOn[madeOn.length - 1]} (${madeOn.length} working day(s))`
+        : day;
       req.activity({
         module: 'users',
         action: `day_status.${kind}`,
         entityType: 'user',
         entityId: userId,
         entityLabel: person.name,
-        summary: `Marked ${person.name} — ${dayStatus.describe(marked.row)} — for ${day}`,
-        changes: marked.replaced
-          ? `${dayStatus.describe(marked.replaced)} → ${dayStatus.describe(marked.row)}`
-          : null,
+        summary: `Marked ${person.name} — ${dayStatus.describe(marked.row)} — for ${spanText}`,
+        changes: {
+          ...(marked.replaced
+            ? { was: { from: dayStatus.describe(marked.replaced), to: dayStatus.describe(marked.row) } }
+            : {}),
+          range: { from: null, to: spanText },
+          rangeId: { from: null, to: rangeId },
+          ...(skippedDays.length
+            ? { skipped: { from: null, to: `${skippedDays.length} non-working day(s): ${skippedDays.join(', ')}` } }
+            : {}),
+        },
       });
     }
 
@@ -744,6 +915,12 @@ router.post('/follow-up/day-status',
          "4 working days" rather than leaving somebody to count a fortnight
          minus its weekends themselves. */
       days: madeOn,
+      /* AND WHICH DAYS IT PASSED OVER, named rather than counted: "skipped
+         Saturday and Christmas Day" is the sentence that stops somebody
+         wondering whether the press half worked. */
+      skipped: skippedDays,
+      rangeId,
+      until: days.length > 1 ? days[days.length - 1] : null,
       reassign: offerReassign
         ? { name: person.name, assets: await dayStatus.actionableAssets(db, userId) }
         : null,
@@ -815,6 +992,148 @@ router.post('/follow-up/day-status/clear',
     return res.json({
       ok: true,
       cleared: existing,
+      leave: after.leave || null,
+      notStarted: after.notStarted,
+      notFilled: after.notFilled,
+      overlap: after.overlap,
+      expected: after.expected,
+    });
+  });
+
+/* POST /api/admin-dashboard/follow-up/day-status/end-range
+ *   { userId, rangeId }
+ *
+ * END A MARKED RANGE EARLY: today and the days after it, and not one day
+ * before.
+ *
+ * ===========================================================================
+ * WHY IT IS NOT THE UNDO ROUTE ABOVE. Undo is about one day: it puts back what
+ * was there, and a holder of followup.mark_past_dates may undo a past one. This
+ * is about a PLAN that is no longer true — somebody is back from leave on
+ * Wednesday, the engagement finished early — and the past days of that plan
+ * are not a plan any more, they are a record. So this route cannot reach them
+ * at all, by any permission, and the brief says so in those words.
+ *
+ * THE SAME RULE THE VACATION ALREADY FOLLOWS, through the same function. A
+ * vacation ended early clears its day rows from the cut and then asks
+ * src/vacation-timesheet.js to take back the timesheet lines from TODAY
+ * onwards; this does the identical two things with a range id in place of a
+ * request id, because they are the identical operation on rows that differ only
+ * in which column links them.
+ *
+ * THE PERMISSION IS THE KIND'S OWN — followup.mark_leave to end a leave range,
+ * followup.mark_onsight to end an on-site one — which is the brief's rule
+ * ("permission as for marking") and means no new key was added for this.
+ */
+router.post('/follow-up/day-status/end-range',
+  requirePermission('report.follow_up'),
+  async (req, res) => {
+    const { userId, rangeId } = req.body || {};
+    if (!userId || typeof userId !== 'string') return res.status(400).json({ error: 'Which person?' });
+    if (!rangeId || typeof rangeId !== 'string') return res.status(400).json({ error: 'Which range?' });
+
+    const today = timesheetGate.istDate(Date.now());
+
+    /* THE RANGE'S OWN DAYS, from today onwards, and only the ones still live.
+     *
+     * KEYED ON THE RANGE ID AND THE PERSON TOGETHER. The id is a uuid and
+     * guessing one is not a realistic attack, but a route that took an id alone
+     * would let a holder of the key end a range belonging to somebody outside
+     * their reach, and `reachable` below is checked against the userId. So both
+     * are in the WHERE and the answer is empty if they do not agree.
+     *
+     * source = 'manual' KEEPS A VACATION OUT. A planned range is ended through
+     * Leave → the vacation's own screen, which also moves the request's status;
+     * ending it from here would clear its days and leave the request reading
+     * approved. */
+    const { rows: liveDays } = await db.query(
+      `SELECT DATE_FORMAT(\`date\`, '%Y-%m-%d') AS \`date\`, kind, \`portion\`
+         FROM user_day_status
+        WHERE request_id = $1 AND user_id = $2 AND cleared_at IS NULL
+          AND source = $3 AND \`date\` >= $4
+        ORDER BY \`date\``,
+      [rangeId, userId, dayStatus.SOURCES.manual, today]
+    ).catch(() => ({ rows: [] }));
+
+    if (!liveDays.length) {
+      return res.status(404).json({
+        error: 'There is nothing left of that range to end — today and the days after it are '
+          + 'already clear.',
+        code: 'nothing_to_end',
+      });
+    }
+
+    const kind = liveDays[0].kind;
+    const key = DAY_STATUS_PERMISSION[kind];
+    if (!key || !permissions.holds(req.user, key)) {
+      return res.status(403).json({ error: 'You do not have permission to do that.', code: 'forbidden' });
+    }
+
+    const reach = await reachable(req);
+    if (!reach.ok) return res.status(reach.status).json({ error: reach.error });
+    if (reach.ids && !reach.ids.has(userId)) {
+      return res.status(403).json({ error: 'That person is not in the projects you can see.' });
+    }
+
+    const { rows: people } = await db.query('SELECT `name` FROM users WHERE id = $1', [userId]);
+    const name = (people[0] && people[0].name) || 'that person';
+
+    /* THE DAY ROWS GO, one at a time through the shared clear(), so the history
+       row, the cleared_by and the reason are written exactly as a single undo
+       writes them. */
+    const ended = [];
+    for (const row of liveDays) {
+      await dayStatus.clear(db, {
+        userId, date: row.date, clearedBy: req.user.id, reason: 'range ended early',
+      });
+      ended.push(row.date);
+    }
+
+    /* AND THE TIMESHEET LINES THIS RANGE WROTE, FROM TODAY ONWARDS, through the
+       one materialiser — which is also what reopens the submissions it made and
+       leaves alone the ones the person made themselves. */
+    const unfilled = await dayFill.clearRange(db, {
+      rangeId, userId, from: today,
+    }).catch(() => ({ removed: [], reopened: [] }));
+
+    /* THE FIGURES COME BACK because they are derived again rather than
+       remembered — see recount(). Only today's, which is the only one whose
+       counted seconds this route can have changed. */
+    await dayStatus.recount(db, { userId, date: today }).catch(() => {});
+
+    await require('../notifications').raise(db, {
+      recipientId: userId,
+      actorId: req.user.id,
+      kind: require('../notifications').KINDS.day_status,
+      detail: `Your ${kind === dayStatus.KINDS.onsight ? 'on-site' : 'leave'} mark was ended `
+        + `early by ${req.user.name}. It now ends before ${ended[0]}.`,
+    }).catch(() => {});
+
+    req.activity({
+      module: 'users',
+      action: `day_status.end_range.${kind}`,
+      entityType: 'user',
+      entityId: userId,
+      entityLabel: name,
+      summary: `Ended ${name}'s ${kind} range early — cleared ${ended.length} day(s) `
+        + `from ${ended[0]}`,
+      changes: {
+        rangeId: { from: null, to: rangeId },
+        cleared: { from: null, to: ended.join(', ') },
+        /* NAMED, so the entry says in itself that the past was left alone. */
+        kept: { from: null, to: `everything before ${today}` },
+        ...(unfilled.removed.length
+          ? { timesheet: { from: null, to: `removed ${unfilled.removed.length} system line(s), `
+            + `reopened ${unfilled.reopened.length} day(s)` } }
+          : {}),
+      },
+    });
+
+    const after = await freshLists(req.user, today);
+    return res.json({
+      ok: true,
+      ended,
+      unfilled,
       leave: after.leave || null,
       notStarted: after.notStarted,
       notFilled: after.notFilled,

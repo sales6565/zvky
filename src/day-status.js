@@ -89,6 +89,24 @@ const PORTIONS = { full: 'full', first_half: 'first_half', second_half: 'second_
    are the same row to every reader, so nothing downstream needs to know. */
 const SOURCES = { manual: 'manual', planned: 'planned' };
 
+/* WHICH TIMESHEET CATEGORY A MARK IS FILED UNDER WHEN IT IS MATERIALISED.
+ *
+ * ONE MAPPING, HERE, because three places need it and a second copy would be a
+ * second answer: the admin form validates the On Site Client against the
+ * sub-options of `on_site`, the materialiser files the line against the same
+ * key, and the download resolves its label from it. They are the studio's own
+ * timesheet_categories keys, not this feature's — see the note above KINDS
+ * about why an onsight MARK and the timesheet's "On Site" CATEGORY are
+ * different ideas. They are different ideas that have to agree on a word, and
+ * this is the word.
+ *
+ * IDLE HAS NO ENTRY. An idle mark is a lead saying there was nothing to do; the
+ * timesheet's Idle category is a line the person writes about their own day,
+ * with a reason the person chooses. Materialising one from the other would be
+ * putting words in their mouth, and the brief asks for leave and on-site only.
+ */
+const TIMESHEET_CATEGORY = { leave: 'leave', onsight: 'on_site' };
+
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
 const IST_OFFSET_MS = workingTime.IST_OFFSET_MINUTES * MS_PER_MINUTE;
@@ -975,6 +993,7 @@ const PORTION_LABELS = {
 };
 
 module.exports = {
+  TIMESHEET_CATEGORY,
   KINDS, PORTIONS, SOURCES, ACTIONABLE_STATUSES, PORTION_LABELS,
   MS_PER_DAY, startOfDay,
   statusesFor, userDayStatus, markedOn,
