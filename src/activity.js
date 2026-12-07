@@ -50,6 +50,24 @@ const MODULE_OF = [
   [/^\/api\/users/, 'users'],
   [/^\/api\/team/, 'users'],
   [/^\/api\/timesheets/, 'timesheet'],
+  /* THE TIMESHEET DOWNLOAD, which is mounted at the SINGULAR /api/timesheet
+     and so matched none of these. It landed on 'timesheet' anyway, through the
+     fallback below, which is luck rather than a decision — and the download
+     belongs with the tab it downloads. */
+  [/^\/api\/timesheet\b/, 'timesheet'],
+  /* THE REPORT DOWNLOADS. Nothing under either path changes anything, so these
+     two entries exist for downloads alone (the Artist Report, the Efficiency
+     report, the Idle Report) — which only reach this table now that a download
+     is recorded. BOTH MAP TO 'reports' on purpose: the Idle Report has two
+     doors, /api/idle/report.pdf and /api/reports/efficiency.pdf?view=idle, and
+     one filter should find every download of it whichever door was used. */
+  [/^\/api\/reports/, 'reports'],
+  [/^\/api\/idle/, 'reports'],
+  /* DOWNLOADING THE ACTIVITY LOG ITSELF, under Settings beside the other
+     Settings actions — which is where the screen lives and what its
+     permission is called (settings.activity_log), and the same choice the
+     /api/reference entry below makes. */
+  [/^\/api\/activity/, 'settings'],
   [/^\/api\/permissions/, 'permissions'],
   [/^\/api\/ip-allowlist/, 'settings'],
   // Blocking and unblocking an address belongs with the other Settings actions
@@ -84,11 +102,38 @@ const MODULES = [...new Set(MODULE_OF.map(([, name]) => name))].sort();
  * rather than inventing a friendly name for something this module knows
  * nothing about. Somebody reading "POST /api/assets/<id>/deliver" learns more
  * than they would from "Performed an action". */
-const VERB = { POST: 'Created', PATCH: 'Updated', PUT: 'Updated', DELETE: 'Deleted' };
+const VERB = { POST: 'Created', PATCH: 'Updated', PUT: 'Updated', DELETE: 'Deleted',
+  /* A GET reaches this table only when it handed over a FILE — see the rule in
+     src/middleware/activity.js — so there is exactly one honest verb for it.
+     Without this entry it read "Changed: reports/artist.xlsx", which says the
+     opposite of what happened. */
+  GET: 'Downloaded' };
 function describe(method, path) {
   const verb = VERB[String(method).toUpperCase()] || 'Changed';
   const tail = String(path || '').replace(/^\/api\//, '').replace(/\/$/, '');
   return `${verb}: ${tail}`;
+}
+
+/* IS THIS RESPONSE A FILE HANDED OVER?
+ *
+ * `Content-Disposition: attachment` is how a route says so, and the same
+ * header the browser acts on — a download that reaches somebody's Downloads
+ * folder cannot avoid setting it. The whole of the rule that puts a GET in
+ * this table; src/middleware/activity.js argues it at length.
+ *
+ * `inline` is NOT a download: the chat attachment routes serve an image inline
+ * so it can be shown in the conversation, and a preview is a page view.
+ *
+ * An ARRAY, because setHeader() accepts one and Node hands back what it was
+ * given. The first value is the one that counts.
+ *
+ * Here rather than in the middleware so the string rule can be tested without
+ * a response, a server or a database — see tests/activity-downloads.test.js.
+ */
+const ATTACHMENT = /^\s*attachment\b/i;
+function isAttachment(header) {
+  const value = Array.isArray(header) ? header[0] : header;
+  return ATTACHMENT.test(String(value === null || value === undefined ? '' : value));
 }
 
 /* An id in the path, when there is one — the thing being acted on. */
@@ -197,5 +242,5 @@ function buildQuery(filter = {}) {
 
 module.exports = {
   MODULES, moduleOf, describe, entityIdOf, diff, normalise, record, buildQuery, PAGE_MAX,
-  labelForRole,
+  labelForRole, isAttachment,
 };

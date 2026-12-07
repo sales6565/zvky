@@ -13,18 +13,78 @@
 //
 // Three deliberate exclusions, none of them a state change worth a line:
 //
-//   GET and HEAD        reads. Point 1 of the brief, and the reason the log
-//                       stays legible — page views would bury the actions.
+//   reads               a GET or a HEAD that hands back a screen's own data.
+//                       Point 1 of the brief, and the reason the log stays
+//                       legible — page views would bury the actions. See the
+//                       one exception below, which is a GET that hands over a
+//                       FILE.
 //   4xx and 5xx         nothing happened. A refused request is not an action,
 //                       and logging every failed validation would make the
 //                       page mostly noise about typos.
-//   the log's own reads /api/activity is a GET, so it is already excluded, but
-//                       naming it here says it is on purpose: a log that
-//                       records being read fills itself up.
+//   the log's own reads reading /api/activity is a GET of a screen's own data,
+//                       so it is excluded by the rule above; naming it here
+//                       says it is on purpose, because a log that records
+//                       being read fills itself up. Downloading the log as a
+//                       file is a different act and IS recorded — one line per
+//                       export, which is not the same thing at all.
+//
+// ===========================================================================
+// THE ONE KIND OF READ THAT IS AN ACTION: A DOWNLOAD.
+//
+// Somebody taking the whole studio's hours away as a spreadsheet has done
+// something, and "who downloaded this, and for which period?" is exactly the
+// question an audit trail exists to answer. Every export route in this
+// application knew that: src/routes/timesheet-export.js builds a full
+// req.activity() record under a comment reading "AUDIT-LOGGED ON THE WAY OUT",
+// and src/routes/reports.js and src/routes/idle.js gave up and wrote
+// `console.log(`${req.user.email} downloaded ...`)` to stdout instead. None of
+// the three produced a row, because all three are GETs and this middleware
+// dropped every GET. The timesheet download has never been on the record, on
+// any deployment, since the day it shipped.
+//
+// WHY THE RULE IS THE RESPONSE AND NOT A FLAG ON THE ROUTE. The obvious fix is
+// an opt-in — req.activityForce(), or an allowlist of paths beside IGNORE —
+// and it is the wrong shape for exactly the reason this middleware exists at
+// all (see the top of this file): coverage that depends on each route
+// remembering to ask is complete on the day it ships and quietly wrong from
+// the first export added afterwards, and nothing fails when that happens.
+//
+// So the question asked here is a property of the RESPONSE: did this request
+// hand over a file? `Content-Disposition: attachment` is how a route says so,
+// and it is the same header the browser acts on — a download that reaches
+// somebody's Downloads folder cannot avoid setting it. It is readable here
+// because `finish` fires after the headers are on the socket but while the
+// response object still holds them, and it is readable however the route set
+// it: setHeader(), res.set({...}) and writeHead(status, {...}) all land in the
+// same place. tests/activity-downloads.test.js pins all three, because that
+// last one is a Node implementation detail this rule leans on.
+//
+// WHAT THIS MEANS FOR A NEW EXPORT. Nothing: it is recorded the moment it
+// sets the header, with a generic entry naming the path. A route that wants
+// the period and the row count in the record enriches with req.activity() as
+// src/routes/timesheet-export.js does; one that wants to stay out of the log
+// says req.activitySkip(), as the two blank CSV templates would if they were
+// not already in IGNORE below.
+//
+// AND PROMPT 74 SHOWS WHAT THE ALTERNATIVE COST. The backup download is
+// `POST /api/backups/:id/download` — a POST for a read, chosen so that the
+// one download in this application nobody could afford to lose would be
+// logged. That workaround is no longer the only way to be audited; it is left
+// alone because changing a route's method is a page change for no gain.
 const activity = require('../activity');
 const db = require('../db');
 
 const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function handedOverAFile(req, res) {
+  /* GET ONLY. A HEAD of a download sends the headers and no bytes, so nothing
+     left the building — and a browser issues one to read a Content-Length. */
+  if (req.method !== 'GET') return false;
+  /* THE STRING RULE IS activity.isAttachment(), beside moduleOf() and
+     describe(), so it can be tested without a response object. What is decided
+     here is only where to read the header from. */
+  return activity.isAttachment(res.getHeader('Content-Disposition'));
+}
 
 /* Requests that change something but are not worth a person's attention.
  *
@@ -55,6 +115,22 @@ const IGNORE = [
   /^\/api\/chat\/[^/]+\/read\b/,
   /^\/api\/chat\/[^/]+\/leave/,
   /^\/api\/chat\/direct/,
+  /* AND THE FILES IN A CONVERSATION, now that a download is recorded. Opening
+     an attachment somebody sent you is reading your own messages, and a line
+     per attachment would record who is talking to whom — which is the whole of
+     what the four patterns above exist to keep out of this table. Both doors:
+     the conversation's own, and the Chat Activity screen's. */
+  /^\/api\/chat\/attachments\//,
+  /^\/api\/chat-activity\/attachments\//,
+  /* THE BLANK IMPORT TEMPLATES. They are downloads and they carry no data at
+     all — a header row and nothing under it — so a line saying somebody
+     fetched one is a line about their browser. */
+  /^\/api\/assets\/import-template\.csv/,
+  /^\/api\/users\/import-template\.csv/,
+  /* THE MOBILE BUILDS. The Android and iOS packages, which are this
+     application rather than anybody's data. Installing the app is not an act
+     on the studio's records. */
+  /^\/api\/mobile\//,
 ];
 
 function activityLogger(req, res, next) {
@@ -67,7 +143,12 @@ function activityLogger(req, res, next) {
 
   res.on('finish', () => {
     try {
-      if (!CHANGES.has(req.method)) return;
+      /* A state change, or a file handed over. Nothing else. */
+      const download = handedOverAFile(req, res);
+      if (!CHANGES.has(req.method) && !download) return;
+      /* A REFUSED DOWNLOAD RECORDS NOTHING, same as a refused change: a 400
+         from the row cap and a 403 from the studio switch both leave with no
+         file and no line. */
       if (res.statusCode >= 400) return;
       const path = req.originalUrl.split('?')[0];
       if (IGNORE.some((re) => re.test(path))) return;
@@ -93,7 +174,10 @@ function activityLogger(req, res, next) {
       activity.record(db, {
         actor: actor || {},
         module: e.module || activity.moduleOf(path),
-        action: e.action || `${activity.moduleOf(path)}.${req.method.toLowerCase()}`,
+        /* `<module>.download` rather than `<module>.get` for a file, because
+           the action column is read by people and "reports.get" says nothing
+           about what happened. A route that enriches names its own. */
+        action: e.action || `${activity.moduleOf(path)}.${download ? 'download' : req.method.toLowerCase()}`,
         entityType: e.entityType || null,
         entityId: e.entityId || activity.entityIdOf(path),
         entityLabel: e.entityLabel || null,

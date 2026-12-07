@@ -553,6 +553,10 @@ of the server.
 No totals row, no extra sheet and no eleventh column — the file is compared with
 the committed template cell for cell by `tests/timesheet-export-format.test.js`.
 
+**Every download is on the record**, with who, which period, how many lines and
+how many people — see *The Activity Log: a download is an action*. A refused
+download writes nothing.
+
 ### What a timesheet line against an asset is worth
 
 **This person, that asset, that day's working hours — and nothing else.** A line
@@ -3843,10 +3847,14 @@ would be the later of the two, which is the one a reader would trust least.
 | **Last seen** | The most recent row this person wrote in the Activity Log — every successful state-changing request, **plus their sign-in** (`auth.login` is recorded there) | `activity_log` |
 
 **What "last seen" is not, and the screen says so too.** This application
-records **no per-request heartbeat**. `activity_log` deliberately excludes GET
-and HEAD — "reads… the reason the log stays legible" — so somebody who signs in
-at nine and spends the day reading boards reads as nine o'clock, not five. There
-is no last-authenticated-request stamp in this schema and none was invented.
+records **no per-request heartbeat**. `activity_log` deliberately excludes reads
+— "the reason the log stays legible" — so somebody who signs in at nine and
+spends the day reading boards reads as nine o'clock, not five. (A GET that hands
+over a *file* is the one exception, and it is an action rather than a read; see
+*The Activity Log: a download is an action*. Somebody who signs in at nine and
+exports a report at
+four reads as four, which is correct — they did something.) There is no
+last-authenticated-request stamp in this schema and none was invented.
 
 **A throttled `users.last_seen` was considered and declined.** The sign-in is
 already recorded, so the marker is never emptier than "signed in today"; the gap
@@ -7461,6 +7469,49 @@ default so changing it would be a deliberate act.
 Worth knowing when deciding: that rationale was written when Pending Actions held only the
 project review workflow. It now also carries game feedback waiting on a lead, so the
 audience for the tab has widened even though the default has not.
+
+## The Activity Log: a download is an action
+
+The Activity Log records every successful **state change** — POST, PUT, PATCH,
+DELETE — and that coverage is a property of the middleware mount rather than of
+any route remembering to ask. Reads are excluded, because page views would bury
+the actions.
+
+**With one exception: a GET that hands over a file.** Somebody taking the whole
+studio's hours away as a spreadsheet has done something, and *who downloaded
+this, for which period?* is the question an audit trail exists to answer.
+
+**The rule is the response, not a flag on the route.** A GET is recorded when
+its response carries `Content-Disposition: attachment` — the same header the
+browser acts on, so a download that reaches somebody's Downloads folder cannot
+avoid setting it. The alternative, an opt-in such as `req.activityForce()` or an
+allowlist of paths, is smaller and rots: coverage that depends on each route
+remembering is complete on the day it ships and quietly wrong from the first
+export added afterwards, and nothing fails when that happens. A new export is
+recorded the moment it sets the header.
+
+`inline` is **not** a download — a chat attachment shown in the conversation is
+a page view.
+
+| | |
+| --- | --- |
+| **Recorded** | the timesheet download, the per-timesheet exports, the Artist Report, the Efficiency report, the Idle Report (both its doors), and the Activity Log's own export |
+| **Not recorded** | the two blank import templates (a header row and nothing under it), the mobile app packages (this application, not anybody's data), and chat attachments (opening one is reading your own messages) — all four in the middleware's `IGNORE` list, which does not depend on either route remembering anything |
+
+A route that wants the period and the row count in the record enriches with
+`req.activity()`, as the timesheet download does; one that does not gets an
+honest generic entry, `Downloaded: reports/artist.xlsx` under a
+`<module>.download` action. **A refused download writes nothing** — a 400 from
+the row cap and a 403 from a studio switch both leave with no file and no line.
+
+**This was a real hole, not a hypothetical.** Every export in the application is
+a GET, so none of them was ever recorded. The timesheet download built a full
+`req.activity()` record under a comment reading *"AUDIT-LOGGED ON THE WAY OUT,
+and only on the way out"* and wrote no row on any download, ever; the Artist
+Report and the Idle Report gave up and wrote `${req.user.email} downloaded …`
+to stdout instead. The backup download is a **POST** for exactly this reason —
+it was the one download nobody could afford to lose, and changing its method was
+the only way to be audited at the time.
 
 ## Backups
 

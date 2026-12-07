@@ -641,17 +641,17 @@ test('the Non-Projects lines, end to end, in a real workbook', { skip: SKIP }, a
     assert.strictEqual(on.status, 200, JSON.stringify(on.body));
   });
 
-  /* NO SUBTEST FOR THE ACTIVITY LOG, and the reason is a finding rather than a
-     gap in this suite: the download is a GET, and src/middleware/activity.js
-     records only POST, PUT, PATCH and DELETE
-     (`if (!CHANGES.has(req.method)) return;`). So the req.activity() call in
-     src/routes/timesheet-export.js — the one its header calls
-     "AUDIT-LOGGED ON THE WAY OUT" — has never written a row, on any download,
-     since Prompt 62. Prompt 77 adds the kinds of time to that enrichment so it
-     is right when the record starts being written, and changes nothing about
-     the logging itself, which the brief fences off. Reported with the rest.
-     A test asserting the absence would pin the bug as correct, so there is
-     none. */
+  /* THE ACTIVITY LOG HAS ITS OWN SUITE, tests/activity-downloads.test.js, and
+     it is worth saying why it is not here. This suite was written against a
+     download that wrote no audit row at all: src/middleware/activity.js
+     recorded only POST, PUT, PATCH and DELETE, so the req.activity() call in
+     src/routes/timesheet-export.js — under a comment reading "AUDIT-LOGGED ON
+     THE WAY OUT" — had never written one, on any download, since Prompt 62.
+     That was reported rather than fixed here, because the fix is in middleware
+     every route shares. It has since been fixed, and the record it writes
+     — including the `include` kinds this prompt added to that enrichment — is
+     asserted over there, beside the rule that decides which GETs are actions
+     at all. */
 
   await t.test('a real sample workbook, written out and parsed back', async () => {
     const got = await download(PERIOD);
