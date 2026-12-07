@@ -124,17 +124,26 @@ function describe(method, path) {
  * `inline` is NOT a download: the chat attachment routes serve an image inline
  * so it can be shown in the conversation, and a preview is a page view.
  *
- * An ARRAY, because setHeader() accepts one and Node hands back what it was
- * given. The first value is the one that counts.
+ * ONE LINE, AND NO SPECIAL CASE FOR AN ARRAY, which setHeader() accepts and
+ * Node hands back as it was given. `String(['attachment; filename="a"'])` is
+ * that one value, so the coercion already answers an array correctly, and a
+ * mutation run proved the explicit `Array.isArray(h) ? h[0] : h` that used to
+ * be here could not be distinguished from its absence by any input: String()
+ * of an array begins with String() of its first element, which is the only
+ * element the rule looks at. An unobservable branch is a line no test can
+ * defend, so it is gone and the array case stays in the suite as the thing
+ * that documents the behaviour.
+ *
+ * `?? ''` IS DEFENCE AGAINST A LOOSER REGEX, not against today's. No header at
+ * all coerces to "undefined" or "null", neither of which this anchored pattern
+ * matches — but a pattern that ever stopped being anchored would read "null"
+ * as a download, which is precisely what the substring mutation of it shows.
  *
  * Here rather than in the middleware so the string rule can be tested without
  * a response, a server or a database — see tests/activity-downloads.test.js.
  */
 const ATTACHMENT = /^\s*attachment\b/i;
-function isAttachment(header) {
-  const value = Array.isArray(header) ? header[0] : header;
-  return ATTACHMENT.test(String(value === null || value === undefined ? '' : value));
-}
+const isAttachment = (header) => ATTACHMENT.test(String(header ?? ''));
 
 /* An id in the path, when there is one — the thing being acted on. */
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;

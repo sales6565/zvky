@@ -81,8 +81,9 @@ function handedOverAFile(req, res) {
      left the building — and a browser issues one to read a Content-Length. */
   if (req.method !== 'GET') return false;
   /* THE STRING RULE IS activity.isAttachment(), beside moduleOf() and
-     describe(), so it can be tested without a response object. What is decided
-     here is only where to read the header from. */
+     describe(), so it can be tested without a response object — and it reads
+     an array of header values as well as a single one. What is decided here is
+     only where to read the header from. */
   return activity.isAttachment(res.getHeader('Content-Disposition'));
 }
 

@@ -200,13 +200,27 @@ test('downloads on the record, screen fetches not', { skip: SKIP }, async (t) =>
   });
 
   await t.test('a refused download records nothing', async () => {
-    /* A BROKEN DATE (400) and a period too long (400) both leave with no file.
+    /* WHY THIS PASSES, STATED, because a mutation run showed it was not for
+       the reason the first draft of this comment claimed. A refusal answers
+       with JSON and sets no Content-Disposition at all, so it is excluded by
+       the DOWNLOAD rule — it never looked like a file handed over — and the
+       `statusCode >= 400` guard beside it is not what stops it. That guard is
+       what keeps a failed POST out, and tests/activity-log.test.js has pinned
+       it since the log was built ("a refused request is not an action").
+       
+       Both statements are worth keeping: this one says a refused download is
+       not a download, which is the rule this change added.
+       
        Asserted by counting, and by making a download that DOES get recorded
        afterwards — so "no new line" cannot be "no line yet". */
     const before = (await entries('&module=timesheet')).length;
     assert.strictEqual((await download('/timesheet/export?from=nonsense&to=2026-03-31')).status, 400);
     assert.strictEqual((await download('/timesheet/export?from=2020-01-01&to=2026-12-31')).status, 400);
-    assert.strictEqual((await download(`/timesheet/export?from=${DAY}&to=${DAY}&include=`)).status, 400);
+    const empty = await download(`/timesheet/export?from=${DAY}&to=${DAY}&include=`);
+    assert.strictEqual(empty.status, 400);
+    /* AND NONE OF THE THREE LOOKED LIKE A FILE. */
+    assert.strictEqual(empty.disposition, '',
+      'a refusal sets no Content-Disposition, which is why the download rule passes it over');
 
     const marker = await download(`/timesheet/export?from=${DAY}&to=${DAY}`);
     assert.strictEqual(marker.status, 200);
@@ -275,6 +289,66 @@ test('downloads on the record, screen fetches not', { skip: SKIP }, async (t) =>
 
     assert.strictEqual(others(await entries()), before,
       'six screen fetches, including the count endpoint beside the download, added no lines');
+  });
+
+  await t.test('a chat attachment is not an action, and is not recorded twice', async () => {
+    /* THE MUTATION RUN CAUGHT THIS GAP: nothing here downloaded a chat file, so
+       removing both chat patterns from the middleware's IGNORE list broke
+       nothing. The hole is narrow and real — see below — and the second half of
+       this test is the half that matters.
+       
+       A CHAT FILE IS SERVED `inline` UNLESS IT IS SCRIPTABLE. An SVG gets
+       `attachment` plus a sandbox CSP, so a file carrying a script never
+       becomes a page on this origin (see src/chat-files.js). So an SVG is the
+       one chat attachment that looks like a download, and it is the one this
+       test sends. */
+    const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', 'utf8');
+    const direct = await api(base, '/chat/direct', { method: 'POST', token: boss,
+      body: { userId: ana } });
+    assert.strictEqual(direct.status, 200, JSON.stringify(direct.body));
+    const form = new FormData();
+    form.set('body', 'the logo');
+    form.set('files', new Blob([SVG], { type: 'image/svg+xml' }), 'logo.svg');
+    const sent = await fetch(`${base}/chat/${direct.body.conversationId}/messages`, {
+      method: 'POST', headers: { Authorization: `Bearer ${boss}` }, body: form });
+    const message = await sent.json().catch(() => ({}));
+    assert.strictEqual(sent.status, 201, JSON.stringify(message));
+    const attachmentId = ((message.message || {}).attachments || [])[0].id;
+    assert.ok(attachmentId, 'the SVG went up');
+
+    const others = (list) => list.filter((e) => e.action !== 'reports.download').length;
+
+    /* THE CONVERSATION'S OWN DOOR records nothing: opening a file somebody sent
+       you is reading your own messages, and a line per attachment would record
+       who is talking to whom — which is what the four chat patterns beside
+       these two exist to keep out of this table. */
+    const before = others(await entries());
+    const mine = await download(`/chat/attachments/${attachmentId}`);
+    assert.strictEqual(mine.status, 200);
+    assert.match(mine.disposition, /^attachment;/,
+      'the SVG really is served as a download, so the exclusion is doing the work');
+    assert.strictEqual((await download('/reports/artist.xlsx')).status, 200);
+    await waitFor(byAction('reports.download'), 'the trailing download');
+    assert.strictEqual(others(await entries()), before,
+      'the conversation\u2019s own door added no line');
+
+    /* THE OVERSIGHT DOOR records EXACTLY ONE, and that is the assertion the
+       exclusion exists for. src/routes/chat-activity.js calls activity.record()
+       itself — "Opened a chat file from Chat Activity" — because a lead reading
+       somebody else's chat files is oversight and is meant to be on the record.
+       Without the IGNORE pattern the middleware would add a SECOND line for the
+       same click, and the log would read as two people having opened it. */
+    const oversight = await download(`/chat-activity/attachments/${attachmentId}`);
+    assert.strictEqual(oversight.status, 200);
+    assert.match(oversight.disposition, /^attachment;/);
+    await waitFor(byAction('chat.activity_file_opened'), 'the oversight record');
+    const opened = (await entries()).filter(byAction('chat.activity_file_opened'));
+    assert.strictEqual(opened.length, 1, 'one click, one line');
+    assert.strictEqual(opened[0].summary, 'Opened a chat file from Chat Activity \u2014 logo.svg');
+    /* AND NO SECOND LINE OF ANY OTHER SHAPE for the same request. */
+    assert.strictEqual((await entries()).filter((e) =>
+      (e.path || '').startsWith('/api/chat-activity/attachments')).length, 1,
+    'and not one from the route and one from the middleware');
   });
 
   await t.test('the blank import templates are downloads and are not actions', async () => {
