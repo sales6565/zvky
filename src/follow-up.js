@@ -890,6 +890,54 @@ async function build(db, user, options = {}) {
       .catch(() => ({ rows: [] }))).rows.map((c) => ({ id: c.id, name: c.name }))
     : [];
 
+  /* THE TIMESHEET'S OWN On Site Client LIST, for the same picker and under the
+     same key.
+     
+     THIS IS WHAT THE FORM NOW ASKS FOR, and the clients above are no longer it.
+     The Timesheet's Non-Project > On Site form offers sub-options of the
+     on_site category (timesheet_sub_options.parent_key = 'on_site', headed by
+     timesheet_categories.sub_label), a line stores the key in
+     non_project_sub, and Prompt 78 asks the admin form to use the same dropdown
+     and the same source — because the mark fills the timesheet in, and a line
+     filed against a `clients` row could not be filed the way a hand-typed On
+     Site line is.
+     
+     ASKED OF src/timesheets.js, the module that owns the list, so an option a
+     Super Admin adds this morning is offered here this morning and a retired
+     one is offered in neither place. The HEADING comes with it, so the modal
+     can label the field whatever the studio renamed it to rather than carrying
+     its own copy of the words. */
+  const sheets = require('./timesheets');
+  const onsightCategory = dayStatus.TIMESHEET_CATEGORY.onsight;
+  const onsightOptions = permissions.holds(user, 'followup.mark_onsight')
+    ? sheets.subOptionsFor(onsightCategory).map((o) => ({ key: o.key, label: o.label }))
+    : [];
+  /* THE HEADING, from the function that already owns it and its fallback. */
+  const onsightLabel = sheets.subLabelFor(onsightCategory);
+
+  /* HOW FAR EACH LIVE RANGE REACHES, so a row can say "until 15 Dec" and offer
+     End early.
+     
+     ONE QUERY FOR THE WHOLE SCREEN, grouped by range — the budget this section
+     keeps for everything (see MUTATION 13). A mark with no range id is a single
+     day and needs no entry; a range of one has one and reads as a single day
+     anyway, because the last day IS the day.
+     
+     LIVE ROWS ONLY, so a range already ended early reports the last day it
+     still covers rather than the day it was first booked to. */
+  const rangeEnds = new Map();
+  if (ids.length) {
+    const { rows: ends } = await db.query(
+      `SELECT request_id AS rangeId, DATE_FORMAT(MAX(\`date\`), '%Y-%m-%d') AS lastDay,
+              COUNT(*) AS days
+         FROM user_day_status
+        WHERE cleared_at IS NULL AND request_id IS NOT NULL AND user_id IN ($1)
+        GROUP BY request_id`,
+      [ids]
+    ).catch(() => ({ rows: [] }));
+    for (const row of ends) rangeEnds.set(row.rangeId, { lastDay: row.lastDay, days: Number(row.days) });
+  }
+
   const earliest = await earliestDay(db);
 
   /* THE LAST-ACTIVITY MARKER, for every person in view, in two more queries —
@@ -989,6 +1037,19 @@ async function build(db, user, options = {}) {
             setByName: row.setByName,
             setAt: row.setAt,
             note: row.note,
+            /* THE RANGE, FOR THE CHIP AND FOR End early. `rangeId` is what the
+               end-range route takes; `until` is the last day still covered, and
+               is null when the range is this one day — so the chip says "until
+               15 Dec" only when there is something to end. A PLANNED range (a
+               vacation) carries its id too but is ended from the Leave screen,
+               which is where its request also changes status, so the page does
+               not offer End early for one. */
+            rangeId: row.requestId || null,
+            until: (() => {
+              const end = row.requestId ? rangeEnds.get(row.requestId) : null;
+              if (!end || !end.lastDay || end.lastDay <= asked.to) return null;
+              return end.lastDay;
+            })(),
           };
         })(),
       });
@@ -1182,6 +1243,14 @@ async function build(db, user, options = {}) {
            needs to record, and a client's name is not scoped elsewhere on this
            screen either. */
         clients: onsightClients,
+        /* THE REQUIRED FIELD AND ITS HEADING. Delivered with the section for the
+           same reason the clients are: the modal has to be usable the instant
+           it appears. */
+        onsightOptions,
+        onsightLabel,
+        /* THE CEILING, so both modals can say "at most 60 days" in the studio's
+           own number rather than carrying a copy of the default. */
+        markMaxRangeDays: leaveSettings.markMaxRangeDays(),
       };
     })(),
     notStarted: capped(notStartedRows),

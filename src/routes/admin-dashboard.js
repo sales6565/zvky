@@ -749,6 +749,8 @@ router.post('/follow-up/day-status',
      * answers; counting it as a conflict would make the second press of an
      * unchanged range a refusal.
      */
+    /* AND THE RANGE ID THE PRESS WILL USE, decided from the same read. */
+    let reusable = null;
     if (days.length > 1) {
       const marks = await dayStatus.statusesFor(db, [userId], days[0], days[days.length - 1])
         .catch(() => new Map());
@@ -758,7 +760,23 @@ router.post('/follow-up/day-status',
         if (!row) continue;
         const same = row.kind === kind
           && (row.portion || null) === (kind === dayStatus.KINDS.leave ? portion : null);
-        if (same && !row.planned) continue;
+        if (same && !row.planned) {
+          /* AN IDENTICAL DAY THIS PRESS WOULD HAVE WRITTEN ANYWAY, so it is not
+             a clash — and if it already belongs to a range, THIS PRESS JOINS
+             THAT RANGE rather than minting a second id beside it.
+             
+             WHY THAT MATTERS, from the probe that found it: mark() treats an
+             identical row as a no-op and leaves it alone, so a new id would
+             have been written onto the OTHER days only. The day already marked
+             would have kept the old id — and so would the system timesheet line
+             already filed for it, which End early looks up BY range id. One
+             orphaned, submitted leave line that nobody could reach: not the
+             person (a system line is read-only to them), not the admin (End
+             early would not see it). Reusing the id keeps every row of the
+             press, and every line those rows produced, on one key. */
+          if (row.requestId && !reusable) reusable = row.requestId;
+          continue;
+        }
         clashes.push({ date: d, what: dayStatus.describe(row) });
       }
       if (clashes.length) {
@@ -812,7 +830,7 @@ router.post('/follow-up/day-status',
        STORED IN request_id, with source left at 'manual'. See the note in
        shape() in src/day-status.js for why that is the right column and why
        the source is not changed. */
-    const rangeId = require('node:crypto').randomUUID();
+    const rangeId = reusable || require('node:crypto').randomUUID();
 
     /* EVERY DAY GOES THROUGH mark(), one at a time. A range is not a second
        way of writing a row — it is this loop — so the unique key, the replace,

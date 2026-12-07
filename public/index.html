@@ -18027,6 +18027,7 @@ function renderFollowUp(){
     ${fuLeaveStrip(d)}
     ${fuReassignOffer()}
     ${fuOnsightModal()}
+    ${fuLeaveModal()}
     <div class="fu-overlap">
       <strong>${Number(d.overlap)||0}</strong> on both lists ·
       ${Number(d.expected)||0} ${Number(d.expected)===1?'person':'people'} in view
@@ -18436,9 +18437,29 @@ function fuMarkChip(r){
   const title = [m.label,
     m.setByName ? `Marked by ${m.setByName}` : null,
     m.note || null,
-    m.planned ? 'Planned in advance' : null].filter(Boolean).join('\n');
+    m.planned ? 'Planned in advance' : null,
+    m.until ? `Runs to ${m.until}` : null].filter(Boolean).join('\n');
+  /* HOW FAR IT RUNS, ON THE CHIP. Only when there is more of it than the day in
+     view — `until` is null for a single day, so an ordinary mark reads exactly
+     as it always did. */
+  const until = m.until ? ` until ${fuDate(m.until)}` : '';
+  /* AND End early, WHICH NEEDS THREE THINGS TO BE TRUE: there is a range left
+     to end, it is one of the two kinds that have ranges, and this viewer holds
+     the key for that kind — the brief's "permission as for marking", which is
+     the same key the button that made it needed.
+     
+     NOT FOR A VACATION. A planned range is ended from Leave, where the request
+     changes status too; ending it here would clear its days and leave the
+     request reading approved. */
+  const key = m.kind === 'onsight' ? 'followup.mark_onsight' : 'followup.mark_leave';
+  const mayEnd = m.until && m.rangeId && !m.planned
+    && (m.kind === 'leave' || m.kind === 'onsight') && can(key);
   return `<span class="fu-mark${m.inWindow ? ' is-now' : ''}" title="${escapeHTML(title)}"
-    >${escapeHTML(m.chip)}</span>`;
+    >${escapeHTML(m.chip)}${escapeHTML(until)}</span>${mayEnd
+    ? `<button type="button" class="fu-day-btn" data-fu-end="${escapeHTML(r.id)}"
+        data-fu-range="${escapeHTML(m.rangeId)}" data-fu-until="${escapeHTML(m.until)}"
+        title="Clear today and the days after it. The past stays.">End early</button>`
+    : ''}`;
 }
 
 /* THE TWO BUTTONS, AND THE MENU BEHIND ONE OF THEM.
@@ -18545,6 +18566,130 @@ function fuDayButtons(r, d){
  */
 let FU_ONSIGHT = null;     // { userId, name }
 
+/* ---------- Leave, with a "Leave until" date (Prompt 78) ----------
+ *
+ * ITS OWN MODAL AND NOT openAsk(), for the reason the On Site one is its own:
+ * openAsk asks a question and takes ONE free-text note, and this has to collect
+ * a date as well. Threading a second field through the shared confirmation
+ * would have changed a component four other screens use, to the benefit of one.
+ *
+ * THE PORTION IS ALREADY CHOSEN when this opens — it comes from the three-button
+ * menu, which is where it has always come from — so this states it rather than
+ * asking again. Stating it matters, because the next sentence is about it: a
+ * HALF-day type with an until date applies that half to EVERY working day in
+ * the range, and somebody who read "1st half" as applying to the first day only
+ * would be recording a fortnight of mornings by accident.
+ *
+ * THE PREVIEW IS THE SAME ONE openAsk's path fetched — how much recorded time
+ * the window will stop counting — and it is fetched before this opens, so the
+ * warning is on screen with the question rather than after it.
+ */
+let FU_LEAVE = null;       // { userId, name, portion, what, lines: [] }
+
+function fuLeaveModal(){
+  if(!FU_LEAVE) return '';
+  const d = FOLLOW_UP || {};
+  const leave = d.leave || {};
+  const day = fuShownDate() || leave.date || leave.today || '';
+  const busy = FU_MARKING.has(FU_LEAVE.userId);
+  const half = FU_LEAVE.portion === 'first_half' || FU_LEAVE.portion === 'second_half';
+  return `<div class="modal-wrap show" id="fuLeaveWrap" role="dialog" aria-modal="true"
+      aria-labelledby="fuLeaveTitle">
+    <div class="modal" style="max-width:430px;">
+      <h3 id="fuLeaveTitle">Leave — ${escapeHTML(FU_LEAVE.name)}</h3>
+      <label class="field">
+        <span>Type</span>
+        <select id="fu_lv_type" disabled><option>${escapeHTML(FU_LEAVE.what)}</option></select>
+      </label>
+      <label class="field">
+        <span>Leave until <em class="field-opt">one row per working day</em></span>
+        <input type="date" id="fu_lv_until" value="${escapeHTML(day)}" min="${escapeHTML(day)}">
+      </label>
+      <p class="modal-note" id="fu_lv_span">Weekends and holidays are skipped.
+        ${leave.markMaxRangeDays ? `At most ${leave.markMaxRangeDays} days at a time.` : ''}
+        ${half ? `<strong>This applies the ${escapeHTML(FU_LEAVE.what.toLowerCase())}
+          to every working day in the range</strong>, not to the first day only.` : ''}</p>
+      ${(FU_LEAVE.lines || []).map(t => `<p class="modal-note">${escapeHTML(t)}</p>`).join('')}
+      <label class="field">
+        <span>Note <em class="field-opt">optional</em></span>
+        <input type="text" id="fu_lv_note" maxlength="500" placeholder="Why, if it is worth saying">
+      </label>
+      <div id="fu_lv_err" class="form-error" hidden></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" data-fu-lv-cancel="1">Cancel</button>
+        <button type="button" class="btn-primary" data-fu-lv-save="1" ${busy ? 'disabled' : ''}
+          >${busy ? 'Recording…' : 'Yes, record it'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function saveLeaveMark(){
+  if(!FU_LEAVE) return;
+  const d = FOLLOW_UP || {};
+  const leave = d.leave || {};
+  const { userId, portion } = FU_LEAVE;
+  const day = fuShownDate() || leave.date;
+  const err = document.getElementById('fu_lv_err');
+  const show = (text) => { if(err){ err.textContent = text; err.hidden = !text; } };
+  const untilRaw = (document.getElementById('fu_lv_until')||{}).value || '';
+  const note = ((document.getElementById('fu_lv_note')||{}).value || '').trim() || null;
+  show('');
+  if(untilRaw && untilRaw < day){ show('The last day is before the first.'); return; }
+
+  FU_MARKING.add(userId);
+  FU_MARK_MSG.delete(userId);
+  paintFollowUp();
+  try{
+    const out = await api('/admin-dashboard/follow-up/day-status', { method:'POST', body:{
+      userId, kind:'leave', portion, date: day,
+      until: untilRaw && untilRaw !== day ? untilRaw : null,
+      note,
+    } });
+    FU_LEAVE = null;
+    applyDayStatusResult(out);
+    const n = (out.days || []).length;
+    FU_MARK_MSG.set(userId, { kind:'ok',
+      text: out.unchanged ? 'Already recorded' : (n > 1 ? `Recorded — ${n} working days` : 'Recorded') });
+    /* THE OPTIONAL OFFER, exactly as the single-day path raised it. */
+    FU_REASSIGN = (out.reassign && out.reassign.assets.length)
+      ? { ...out.reassign, options:{}, busy:null, err:null, done:{} } : null;
+  }catch(e){
+    show(e.message || 'That could not be recorded.');
+  } finally {
+    FU_MARKING.delete(userId);
+    paintFollowUp();
+  }
+}
+
+/* END A RANGE EARLY. Today and the days after it, never the past — the server
+   is the rule and says so in its own words; this says it before the press. */
+async function endMarkRange(userId, rangeId, until){
+  const name = fuMarkedName(userId) || 'that person';
+  const ok = await openAsk({
+    title: `End ${name}’s mark early?`,
+    message: `Everything from today to ${fuDate(until)} is cleared, and the timesheet lines the `
+      + 'system filed for those days are taken back with it.\n\nDays already past stay exactly as '
+      + 'recorded — they are a record of what happened, not a plan, and nothing here can change '
+      + 'them.',
+    confirmLabel: 'Yes, end it',
+    run: async () => {
+      FU_MARKING.add(userId);
+      paintFollowUp();
+      try{
+        const out = await api('/admin-dashboard/follow-up/day-status/end-range', { method:'POST',
+          body:{ userId, rangeId } });
+        applyDayStatusResult(out);
+        FU_MARK_MSG.set(userId, { kind:'ok', text: `Ended — ${(out.ended||[]).length} day(s) cleared` });
+      } finally {
+        FU_MARKING.delete(userId);
+        paintFollowUp();
+      }
+    },
+  }).catch(()=>false);
+  if(ok === false) paintFollowUp();
+}
+
 function fuOnsightModal(){
   if(!FU_ONSIGHT) return '';
   const d = FOLLOW_UP || {};
@@ -18555,31 +18700,74 @@ function fuOnsightModal(){
   return `<div class="modal-wrap show" id="fuOnsightWrap" role="dialog" aria-modal="true"
       aria-labelledby="fuOnsightTitle">
     <div class="modal" style="max-width:430px;">
-      <h3 id="fuOnsightTitle">Onsight — ${escapeHTML(FU_ONSIGHT.name)}</h3>
+      <h3 id="fuOnsightTitle">On Site — ${escapeHTML(FU_ONSIGHT.name)}</h3>
       <p class="modal-note">Working at a client’s site. Their hours still count, their timesheet
         is still due and their timers still run — they simply stop being chased to start work
         in the studio.</p>
+
+      ${/* THE SAME FIELDS, IN THE SAME ORDER, AS THE TIMESHEET'S OWN FORM.
+            Prompt 78 asks for a form "identical in structure to the Timesheet's
+            Non-Project > On Site form", and the reason is not symmetry for its
+            own sake: this mark FILLS THAT FORM IN. What an admin records here
+            becomes a line on somebody's timesheet, and an admin who cannot see
+            which line they are about to file is deciding blind.
+            
+            THE FIRST TWO ARE SHOWN AND LOCKED. They are not a choice — this
+            button records on-site time and nothing else — but hiding them would
+            hide the thing that makes the rest of the form make sense. disabled
+            rather than readonly, because a disabled <select> is the one that
+            cannot be changed by keyboard either. */''}
       <label class="field">
-        <span>Client <em class="field-opt">optional</em></span>
+        <span>What kind of time</span>
+        <select id="fu_os_kind" disabled><option>Non-project</option></select>
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select id="fu_os_cat" disabled><option>On Site</option></select>
+      </label>
+      <label class="field">
+        <span>${escapeHTML(leave.onsightLabel || 'On Site Client')}</span>
+        ${/* THE TIMESHEET'S OWN DROPDOWN AND ITS OWN SOURCE — sub-options of the
+              on_site category, not the studio's client list, which is what a
+              timesheet line is actually filed against. Required, exactly as the
+              Timesheet requires it, and starting on a placeholder rather than
+              on the first option so nobody files the top of the list by not
+              noticing. The heading is the studio's, renameable in Settings. */''}
+        <select id="fu_os_sub">
+          <option value="">Choose one…</option>
+          ${(leave.onsightOptions || []).map(o =>
+            `<option value="${escapeHTML(o.key)}">${escapeHTML(o.label)}</option>`).join('')}
+        </select>
+      </label>
+      ${(leave.onsightOptions || []).length ? '' : `<p class="modal-note">No On Site Clients are
+        set up yet. A Super Admin adds them in Settings → Time Sheet Sub-Options, under On
+        Site.</p>`}
+      <label class="field">
+        <span>On Site until <em class="field-opt">one row per working day</em></span>
+        <input type="date" id="fu_os_until" value="${escapeHTML(day)}" min="${escapeHTML(day)}">
+      </label>
+      <p class="modal-note" id="fu_os_span">Weekends and holidays are skipped. Full days only.
+        ${leave.markMaxRangeDays ? `At most ${leave.markMaxRangeDays} days at a time.` : ''}</p>
+      <label class="field">
+        <span>Note <em class="field-opt">optional — it goes on the timesheet line</em></span>
+        <input type="text" id="fu_os_note" maxlength="500" placeholder="e.g. On site for the shoot">
+      </label>
+      ${/* THE STUDIO'S CLIENT, KEPT AND STILL OPTIONAL. It is not what the
+            timesheet line is filed against — the sub-option above is — but an
+            admin who wants the client on the attendance record can still put it
+            there, which is what this field has always been for. */''}
+      <label class="field">
+        <span>Studio client <em class="field-opt">optional — for the record only</em></span>
         <select id="fu_os_client">
           <option value="">— not recorded —</option>
           ${clients.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join('')}
         </select>
       </label>
-      <label class="field">
-        <span>Until <em class="field-opt">optional — one row per working day</em></span>
-        <input type="date" id="fu_os_until" value="${escapeHTML(day)}" min="${escapeHTML(day)}">
-      </label>
-      <p class="modal-note" id="fu_os_span">Weekends and holidays are skipped.</p>
-      <label class="field">
-        <span>Note <em class="field-opt">optional</em></span>
-        <input type="text" id="fu_os_note" maxlength="500" placeholder="e.g. On site for the shoot">
-      </label>
       <div id="fu_os_err" class="form-error" hidden></div>
       <div class="modal-actions">
         <button type="button" class="btn-ghost" data-fu-os-cancel="1">Cancel</button>
         <button type="button" class="btn-primary" data-fu-os-save="1" ${busy ? 'disabled' : ''}
-          >${busy ? 'Recording…' : 'Record Onsight'}</button>
+          >${busy ? 'Recording…' : 'Record On Site'}</button>
       </div>
     </div>
   </div>`;
@@ -18970,6 +19158,14 @@ function wireFollowUp(){
     paintFollowUp();
   }));
   document.querySelectorAll('[data-fu-os-save]').forEach(b=>b.addEventListener('click', ()=>{ saveOnsight(); }));
+  document.querySelectorAll('[data-fu-lv-cancel]').forEach(b=>b.addEventListener('click', ()=>{
+    FU_LEAVE = null;
+    paintFollowUp();
+  }));
+  document.querySelectorAll('[data-fu-lv-save]').forEach(b=>b.addEventListener('click', ()=>{ saveLeaveMark(); }));
+  document.querySelectorAll('#followUpSlot [data-fu-end]').forEach(b=>b.addEventListener('click', ()=>{
+    endMarkRange(b.dataset.fuEnd, b.dataset.fuRange, b.dataset.fuUntil);
+  }));
   /* THE SPAN, SAID AS THE DATE MOVES. The number of working days is the
      server's to decide when the press happens; this line is a count of the
      calendar span, labelled as such, so nobody reads it as the row count. */
@@ -19060,6 +19256,21 @@ async function markDay(userId, kind, portion){
   }
   if(preview && preview.warning) lines.push(preview.warning);
 
+  /* LEAVE GOES TO ITS OWN MODAL, because it has a date to collect as well as a
+     note — see fuLeaveModal(). The sentences gathered above travel with it, so
+     the warning about hours that will stop counting is on screen beside the
+     until date rather than in a confirmation that came first.
+     
+     IDLE KEEPS openAsk, and keeps it for a reason rather than by omission: idle
+     is a single day by its own rule (the server refuses any other date), so
+     there is no range to ask about and a second modal would be a second thing
+     to maintain for one note field. */
+  if(kind === 'leave'){
+    FU_LEAVE = { userId, name, portion, what, lines };
+    paintFollowUp();
+    return;
+  }
+
   const ok = await openAsk({
     title: `Mark ${name} — ${what}?`,
     message: lines.join('\n\n'),
@@ -19119,17 +19330,27 @@ async function saveOnsight(){
   const err = document.getElementById('fu_os_err');
   const show = (text) => { if(err){ err.textContent = text; err.hidden = !text; } };
   const clientId = (document.getElementById('fu_os_client')||{}).value || null;
+  const onsightSub = (document.getElementById('fu_os_sub')||{}).value || null;
   const untilRaw = (document.getElementById('fu_os_until')||{}).value || '';
   const note = ((document.getElementById('fu_os_note')||{}).value || '').trim() || null;
   show('');
 
+  /* ASKED HERE AND REFUSED AGAIN ON THE SERVER. The server is the rule — it
+     validates the key against the live option list — and this is so the person
+     is told before the round trip rather than after it, which is exactly what
+     the Timesheet's own tlSubOptionProblem() does for the same field. */
+  const options = ((FOLLOW_UP||{}).leave||{}).onsightOptions || [];
+  if(options.length && !onsightSub){
+    show(`Pick one from ${(((FOLLOW_UP||{}).leave||{}).onsightLabel) || 'On Site Client'}.`);
+    return;
+  }
   if(untilRaw && untilRaw < day){ show('The last day is before the first.'); return; }
 
   FU_MARKING.add(userId);
   paintFollowUp();
   try{
     const out = await api('/admin-dashboard/follow-up/day-status', { method:'POST', body:{
-      userId, kind:'onsight', date: day, clientId,
+      userId, kind:'onsight', date: day, clientId, onsightSub,
       until: untilRaw && untilRaw !== day ? untilRaw : null,
       note,
     } });
@@ -23261,6 +23482,8 @@ async function renderLeaveSettings(){
     vacationEmailEnabled: s.vacationEmailEnabled,
     vacationStopTimers: s.vacationStopTimers,
     vacationAutoTimesheet: s.vacationAutoTimesheet,
+    autoTimesheetMarks: s.autoTimesheetMarks,
+    markMaxRangeDays: s.markMaxRangeDays,
     ...(leaveState.typed || {}),
   };
   el.innerHTML = `
@@ -23365,6 +23588,20 @@ async function renderLeaveSettings(){
                away. -->
           <label class="rh-check" title="One Leave line per working day, for the studio's full day, as each day arrives. Turning this off stops new lines; lines already filled in stay."><input type="checkbox" id="lv_vac_sheet"${shown.vacationAutoTimesheet?' checked':''}>
             Auto-fill timesheet for approved vacation</label>
+          <!-- AND THE SAME FOR THE TWO MARKS AN ADMIN MAKES BY HAND (Prompt
+               78). BOTH SHOWN TOGETHER, which is what the brief asks for and
+               what stops somebody turning one off and wondering why the other
+               still writes: they are two switches over one mechanism, and
+               seeing them side by side is the only way that reads as a choice
+               rather than as a bug. Off stops new lines; lines already filled
+               in stay, for the same reason as above. -->
+          <label class="rh-check" title="One system line per working day of an admin-marked Leave or On Site range, as each day arrives. Turning this off stops new lines; lines already filled in stay."><input type="checkbox" id="lv_mark_sheet"${shown.autoTimesheetMarks?' checked':''}>
+            Auto-fill timesheet for admin-marked Leave and On Site</label>
+          <label class="field" style="margin-top:8px;max-width:260px;">
+            <span>Maximum days for Leave until / On Site until</span>
+            <input type="number" id="lv_mark_range" min="1" max="366" step="1"
+              value="${escapeHTML(String(shown.markMaxRangeDays === undefined || shown.markMaxRangeDays === null ? 60 : shown.markMaxRangeDays))}">
+          </label>
         </div>
         <div style="align-self:end;">
           <label class="rh-check"><input type="checkbox" id="lv_vac_mail"${shown.vacationEmailEnabled?' checked':''}>
@@ -23412,13 +23649,16 @@ async function renderLeaveSettings(){
       vacationEmailEnabled: box('lv_vac_mail'),
       vacationStopTimers: box('lv_vac_stop'),
       vacationAutoTimesheet: box('lv_vac_sheet'),
+      autoTimesheetMarks: box('lv_mark_sheet'),
+      markMaxRangeDays: num('lv_mark_range', 60),
     };
   };
 
   const keep = ()=>{ leaveState.typed = readForm(); };
   first.addEventListener('input', keep);
   second.addEventListener('input', keep);
-  for(const id of ['lv_enabled','lv_vac','lv_vac_approve','lv_vac_mail','lv_vac_stop','lv_vac_notice','lv_vac_range']){
+  for(const id of ['lv_enabled','lv_vac','lv_vac_approve','lv_vac_mail','lv_vac_stop','lv_vac_notice',
+    'lv_vac_range','lv_vac_sheet','lv_mark_sheet','lv_mark_range']){
     const el = document.getElementById(id);
     if(el) el.addEventListener('change', keep);
   }

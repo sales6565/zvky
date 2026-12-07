@@ -643,11 +643,15 @@ async function mark(db, { userId, date, kind, portion = null, note = null, setBy
        the materialised timesheet line is filed against, so a correction
        swallowed here would leave the line naming the wrong client for ever. */
     && (kind !== KINDS.onsight || ((existing.clientId || null) === (clientId || null)
-      && (existing.onsightSub || null) === (onsightSub || null)))
-    /* AND A ROW THAT GAINED OR CHANGED ITS RANGE IS A CHANGE. Re-marking the
-       same leave as part of a range must not be swallowed, or the new range's
-       days would not all carry its id and "End early" would miss them. */
-    && (existing.requestId || null) === (requestId || null)) {
+      && (existing.onsightSub || null) === (onsightSub || null)))) {
+    /* THE RANGE ID IS DELIBERATELY NOT PART OF THIS TEST, and the probe that
+       made me take it out is worth recording. Every press mints a fresh range
+       id, so including it made an identical re-press look like a CHANGE: the
+       row was replaced with the new id while the system timesheet line it had
+       already produced stayed pointed at the old one — orphaned, invisible to
+       End early, and undeletable by the person. The caller reuses a compatible
+       id instead (see the route), so an identical press is a true no-op and the
+       line stays linked. */
     return { ok: true, unchanged: true, row: existing };
   }
 
