@@ -234,8 +234,14 @@ test('an upgraded database gains every column, twice, and then works', { skip: S
     body: { name: 'Ana', email: 'ana@lu2.test', password: PASSWORD, role: 'game_artist' } })).body.user;
   await api(server.base, `/users/${person.id}`, { method: 'PATCH', token, body: { projectId: project.id } });
 
+  /* THE ON SITE CLIENT IS REQUIRED SINCE PROMPT 78 — a timesheet sub-option, not
+     the studio client beside it, because the mark now fills the timesheet in and
+     a line is filed against that key. Named here with the seeded value this
+     upgraded database gets from the reference seed, which is the point of this
+     suite: an install that predates the column still has the option list. */
   const marked = await api(server.base, '/admin-dashboard/follow-up/day-status', { method: 'POST', token,
-    body: { userId: person.id, kind: 'onsight', clientId: client.id } });
+    body: { userId: person.id, kind: 'onsight', clientId: client.id,
+      onsightSub: 'on_site_csr2_on_site' } });
   assert.ok([200, 409].includes(marked.status), `onsight on an upgraded database: ${JSON.stringify(marked.body)}`);
   if (marked.status === 409) {
     assert.strictEqual(marked.body.code, 'non_working_day', JSON.stringify(marked.body));

@@ -422,7 +422,25 @@ test('Onsight and Vacation mode, end to end', { skip: cfg ? false : SKIP_REASON 
     },
   };
 
-  const mark = (body, who = 'root') => as(who, '/admin-dashboard/follow-up/day-status', { method: 'POST', body });
+  /* THE ON SITE CLIENT IS REQUIRED SINCE PROMPT 78, and it is supplied here by
+     default so that every press in this suite reads as it did — the subject of
+     these tests is the MARK, not the form's validation, which has its own suite.
+     
+     IT IS A TIMESHEET SUB-OPTION AND NOT A CLIENT, which is the whole of why
+     the field is new: the Timesheet's own Non-Project > On Site form offers
+     timesheet_sub_options under parent_key 'on_site', a line stores the key in
+     non_project_sub, and the mark now fills the timesheet in. `clientId` beside
+     it is the studio's client and is still accepted and still stored.
+     
+     A test that wants to press WITHOUT one passes onsightSub: null explicitly,
+     which is how the refusal is asserted below. */
+  const ON_SITE_CLIENT = 'on_site_csr2_on_site';
+  const mark = (body, who = 'root') => as(who, '/admin-dashboard/follow-up/day-status', {
+    method: 'POST',
+    body: (body && body.kind === 'onsight' && !('onsightSub' in body))
+      ? { ...body, onsightSub: ON_SITE_CLIENT }
+      : body,
+  });
   const undo = (body, who = 'root') => as(who, '/admin-dashboard/follow-up/day-status/clear', { method: 'POST', body });
   const settings = (body) => as('root', '/admin/settings/leave', { method: 'PUT', body });
   const lists = async (date) => (await as('root', `/admin-dashboard/follow-up?date=${date}&mode=day`)).body;

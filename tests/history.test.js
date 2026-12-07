@@ -218,9 +218,23 @@ test('My History, end to end', { skip: cfg ? false : SKIP_REASON }, async (t) =>
     return res;
   };
   const cardFor = (body, date) => (body.days || []).find((d) => d.date === date);
+  /* THE ON SITE CLIENT IS REQUIRED SINCE PROMPT 78 — a timesheet sub-option,
+     because the mark now fills the timesheet in and a line is filed against
+     that key. Supplied by default so every press in this suite reads as it did;
+     the validation has its own suite. `extra` still wins, so a test may pass
+     onsightSub: null to assert the refusal. */
+  const ON_SITE_CLIENT = 'on_site_csr2_on_site';
   const mark = (who, date, kind, portion = null, extra = {}) =>
     as('root', '/admin-dashboard/follow-up/day-status',
-      { method: 'POST', body: { userId: people[who], date, kind, portion, ...extra } });
+      { method: 'POST',
+        body: {
+          userId: people[who],
+          date,
+          kind,
+          portion,
+          ...(kind === 'onsight' ? { onsightSub: ON_SITE_CLIENT } : {}),
+          ...extra,
+        } });
   const unmark = (who, date) => as('root', '/admin-dashboard/follow-up/day-status/clear',
     { method: 'POST', body: { userId: people[who], date, reason: 'history test' } });
   const grant = async (role, keys) => {
