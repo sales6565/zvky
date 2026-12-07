@@ -261,6 +261,11 @@ async function timesheetByDay(db, userId, from, to) {
               e.non_project AS nonProject, e.non_project_sub AS nonProjectSub,
               e.notes, e.tl_action AS tlAction, e.project_meeting AS projectMeeting,
               e.asset_id AS assetId,
+              /* THE SYSTEM MARKER, so the exact-hours verdict this screen shows
+                 agrees with the one the Timesheet tab shows: the rule discounts
+                 a Leave line the system filed, and a line selected without this
+                 would look like the person's own. */
+              e.leave_request_id AS leaveRequestId, e.system_source AS systemSource,
               a.\`code\` AS assetCode, a.\`name\` AS assetName,
               p.\`name\` AS projectName, c.\`name\` AS clientName
          FROM timesheet_entries e

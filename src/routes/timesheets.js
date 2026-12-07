@@ -171,10 +171,22 @@ async function hoursRuleFor(user, date, { conn = null, entries = null } = {}) {
     });
   }
 
+  /* THE CATEGORY AND THE SYSTEM MARKER COME WITH THE HOURS, because the rule
+     discounts a Leave line the system filed — see countsTowardRequirement() in
+     src/timesheet-hours-rule.js. A SELECT of `hours` alone made every line look
+     like a person's own, which is what this used to be and is the one way this
+     change could have gone wrong silently. */
   const lines = entries || (await query.query(
-    'SELECT hours FROM timesheet_entries WHERE user_id = $1 AND entry_date = $2',
+    `SELECT hours, non_project, system_source, leave_request_id
+       FROM timesheet_entries WHERE user_id = $1 AND entry_date = $2`,
     [user.id, date]
-  ).catch(() => ({ rows: [] }))).rows;
+  ).catch(() => query.query(
+    /* A DEPLOYMENT WITHOUT system_source still answers, with the column that
+       has always been there; the rule reads either marker. */
+    `SELECT hours, non_project, leave_request_id
+       FROM timesheet_entries WHERE user_id = $1 AND entry_date = $2`,
+    [user.id, date]
+  ).catch(() => ({ rows: [] })))).rows;
 
   const mark = await dayStatus.userDayStatus(query, user.id, date).catch(() => null);
   const required = await dayStatus.isTimesheetRequired(query, user.id, date, { settings })

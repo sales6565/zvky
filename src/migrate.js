@@ -5107,6 +5107,27 @@ async function ensureVacationTimesheetColumns(db, log) {
     }
   }
 
+  /* ONE SYSTEM LINE PER PERSON PER DAY PER RANGE, as a fact about the schema.
+   *
+   * The materialiser reads "is our line already here" and then inserts, and two
+   * sweeps running at once — two processes, or the minute tick overlapping a
+   * press — both read "nothing there" and both write. That gap cannot be closed
+   * by reading more carefully; this key closes it, and the duplicate error is
+   * caught and treated as the other process having done the work.
+   *
+   * IT CAN EXIST ON A TABLE WHOSE WHOLE POINT IS SEVERAL LINES A DAY because
+   * MariaDB's unique keys ignore NULLs, and leave_request_id is NULL on every
+   * line a person ever typed. Only system lines are constrained.
+   *
+   * TOLERATED FAILURE, like every ALTER here: a database that already has it
+   * says so, and one holding duplicates from before the key cannot take it —
+   * which is worth knowing but is not worth refusing to start over. */
+  try {
+    await db.query('ALTER TABLE timesheet_entries '
+      + 'ADD UNIQUE KEY uq_tse_system_line (user_id, entry_date, leave_request_id)');
+    log('Schema: added uq_tse_system_line — one system timesheet line per day per range.');
+  } catch (err) { /* already there, or duplicates predate it */ }
+
   const { rows: dayCol } = await db.query(
     `SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'timesheet_days'

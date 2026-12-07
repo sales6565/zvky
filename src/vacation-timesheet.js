@@ -1,11 +1,30 @@
-/* AN APPROVED VACATION FILLS THE TIMESHEET IN, AS LEAVE.
+/* A COVERED DAY FILLS THE TIMESHEET IN. THE ONLY CODE THAT WRITES A SYSTEM LINE.
+ *
+ * ===========================================================================
+ * THREE SOURCES, ONE MECHANISM, AND THE FILE IS STILL CALLED
+ * vacation-timesheet.js.
+ *
+ * Prompt 67 built this for one source: an approved vacation. Prompt 78 added two
+ * more — an admin-marked Leave range and an admin-marked On Site range, both
+ * from People to follow up — and asked in so many words for ONE materialiser
+ * rather than a second one beside this. So the three arrive here as the same
+ * shape, a COVERED DAY, and everything below this line treats them alike except
+ * where the brief says they differ (the table in RULES).
+ *
+ * THE NAME IS NARROWER THAN THE CONTENTS, deliberately. Renaming the file would
+ * touch src/work-log.js, src/vacation.js, src/routes/leave.js, the admin
+ * dashboard route and four test suites to say nothing new; the brief says
+ * "extend the Prompt 67 one", and a module that is required under one name and
+ * read under another is worse than a name that has outgrown itself. If it is
+ * ever renamed, src/day-timesheet-fill.js is the name it wants.
  *
  * ===========================================================================
  * WHAT THE OWNER ASKED FOR, and the whole of it: "if a user's Vacation is
- * approved, automatically fill their timesheet as a leave". Somebody who is
- * away for a fortnight should not come back to fourteen empty days, a
- * previous-day gate that will not let them start work, and a fortnight of
- * submissions to make for time they were not here for.
+ * approved, automatically fill their timesheet as a leave", and then the same
+ * for the days an admin marks by hand. Somebody who is away for a fortnight
+ * should not come back to fourteen empty days, a previous-day gate that will
+ * not let them start work, and a fortnight of submissions to make for time they
+ * were not here for.
  *
  * ===========================================================================
  * WHAT IS CREATED, AND WHEN.
@@ -67,18 +86,63 @@ const timesheetGate = require('./timesheet-gate');
 const leaveSettings = require('./leave-settings');
 const timesheetSettings = require('./timesheet-settings');
 
-/* The note every system line carries, and the words the brief chose. One
-   constant so the writer, the reader and the tests cannot disagree. */
-const NOTE = 'Vacation (approved)';
+/* WHICH SOURCE COVERED A DAY. Stored on the line in
+   timesheet_entries.system_source, so a reader can tell a system Leave line
+   (which must never help somebody reach the exact-hours requirement) from a
+   system On Site line (which must, because they were at work). */
+const SOURCES = { vacation: 'vacation', leave: 'leave', onsight: 'onsight' };
 
-/* What the Timesheet and History show in place of a person's name against a
-   day the system submitted. */
-const SUBMITTED_BY = 'Auto (Vacation)';
+/* THE WHOLE OF WHAT DIFFERS BETWEEN THE THREE, as one table.
+ *
+ * Everything else in this module is shared. Putting the differences in a value
+ * rather than in branches is what makes "one mechanism" checkable: a reader can
+ * see that the only things a source decides are its note, its label, its
+ * category and what it does with a half day.
+ *
+ *   note        the words on the line.
+ *   submittedBy what the Timesheet and History show in place of a person's name
+ *               against a day the system submitted.
+ *   category    the studio's OWN timesheet category, never one of this
+ *               feature's: a vacation IS leave, and a second word for it would
+ *               split every figure that groups by category. Taken from
+ *               src/day-status.js's TIMESHEET_CATEGORY so the admin form (which
+ *               validates the On Site Client against that category's
+ *               sub-options), this writer and the download all use one word.
+ *   halfDays    'skip' or 'fill', and this is the one place the three genuinely
+ *               disagree — see the note on HALF DAYS below.
+ */
+const RULES = {
+  [SOURCES.vacation]: {
+    note: 'Vacation (approved)',
+    submittedBy: 'Auto (Vacation)',
+    category: dayStatus.TIMESHEET_CATEGORY.leave,
+    halfDays: 'skip',
+  },
+  [SOURCES.leave]: {
+    note: 'Leave',
+    submittedBy: 'Auto (Leave)',
+    category: dayStatus.TIMESHEET_CATEGORY.leave,
+    halfDays: 'fill',
+  },
+  [SOURCES.onsight]: {
+    note: 'On Site',
+    submittedBy: 'Auto (On Site)',
+    category: dayStatus.TIMESHEET_CATEGORY.onsight,
+    halfDays: 'fill',
+  },
+};
 
-/* The category a vacation day is filed under. The studio's own Leave category,
-   not one of this feature's — a vacation IS leave, and a second word for it
-   would split every figure that groups by category. */
-const CATEGORY = 'leave';
+/* A LINE WRITTEN BEFORE system_source EXISTED IS A VACATION LINE, because a
+   vacation was the only source there was when leave_request_id became the
+   marker. Stated once, here, so no reader guesses. */
+const sourceOf = (row) => (row && row.systemSource) || SOURCES.vacation;
+const ruleFor = (source) => RULES[source] || RULES[SOURCES.vacation];
+
+/* Prompt 67's names, kept as exports because four suites and three modules read
+   them. They are the vacation's own row in the table above. */
+const NOTE = RULES[SOURCES.vacation].note;
+const SUBMITTED_BY = RULES[SOURCES.vacation].submittedBy;
+const CATEGORY = RULES[SOURCES.vacation].category;
 
 /* THE FULL-DAY HOURS, from the studio's setting, with the brief's fallback.
  *
@@ -92,21 +156,42 @@ function fullDayHours(settings = null) {
   return Number.isFinite(n) && n > 0 ? n : 8;
 }
 
-/* A HALF DAY IS LEFT TO THE PERSON, and this is the sharpest decision in the
- * module.
+/* ===========================================================================
+ * HALF DAYS, WHICH IS THE ONE THING THE THREE SOURCES DO DIFFERENTLY.
  *
- * A vacation can start after lunch, so daysOf() hands back a portion per day.
- * The first design filed half the hours for a half day — arithmetically right,
- * and wrong in practice: this feature SUBMITS the day it fills, a submitted day
+ * PROMPT 67'S REASONING, WHICH WAS RIGHT AND IS WORTH KEEPING. A vacation can
+ * start after lunch, so daysOf() hands back a portion per day. The first design
+ * filed half the hours for a half day — arithmetically right, and wrong in
+ * practice, because that feature SUBMITS the day it fills, a submitted day
  * takes no more lines, and the person who worked the morning would have been
  * locked out of filing the only hours on that day that were theirs. Four hours
- * of leave, submitted, and a morning's work with nowhere to go.
+ * of leave, submitted, and a morning's work with nowhere to go. So a vacation's
+ * part day is skipped and named as skipped.
  *
- * So a part day is skipped and named as skipped. The person files their own
- * half and submits the day themselves, which is what they would have done
- * before this feature existed — and the brief's own wording is "hours = the
- * full-day required hours setting", which is a rule about full days. */
+ * PROMPT 78 DISSOLVED THAT TRAP FOR THE MARKS, AND SO TAKES THE OTHER ROAD. The
+ * brief asks that a half-day LEAVE MARK be filled at half the hours and the day
+ * NOT be submitted. With no submission there is nothing to lock anybody out of:
+ * the person files the half they worked beside the half the system filed, and
+ * submits the day themselves. The objection was never to the half line, it was
+ * to the submission that came with it.
+ *
+ * SO WHY NOT UNIFY, and fill a vacation's half day too? Because the brief says
+ * the vacation behaves "exactly as Prompt 67 Part C", and changing what a
+ * fortnight of booked leave writes is not this prompt's business. The rule is a
+ * VALUE in RULES above rather than a branch here, so a studio that wants them
+ * unified later changes one word. Reported as a decision rather than left to be
+ * discovered.
+ *
+ * isFullDay IS EXPORTED AND IS STILL EXACTLY WHAT IT WAS: three suites read it. */
 const isFullDay = (portion) => portion === dayStatus.PORTIONS.full;
+
+/* HALF THE DAY'S HOURS, as a number the hours column can hold. DECIMAL(5,2)
+   holds hundredths, and src/timesheet-settings.js already refuses a required
+   figure whose half is not a whole centihour — see the note in
+   src/timesheet-hours-rule.js — so this division is exact for every value the
+   setting can have. Rounded to two places all the same, because a hand-edited
+   row could hold 8.33 and a third of that is not storable. */
+const halfOf = (hours) => Math.round((Number(hours) / 2) * 100) / 100;
 
 const unavailable = (err) => /doesn't exist|no such table|Unknown column/i.test(
   (err && (err.sqlMessage || err.message)) || ''
@@ -133,10 +218,27 @@ function isoDate(value) {
   return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null;
 }
 
-const isOn = () => {
+/* IS THE FILL SWITCHED ON FOR THIS SOURCE?
+ *
+ * TWO SWITCHES, because the studio was given two: Prompt 67's
+ * vacation_auto_timesheet for a booked vacation, and Prompt 78's
+ * auto_timesheet_marks for the two marks an admin makes by hand. A studio may
+ * well want its approved vacations filled in and not want a lead's on-site mark
+ * writing submitted days, so they are separate rather than one.
+ *
+ * OFF STOPS CREATION AND NOTHING ELSE. Lines already written stay, and stay
+ * submitted: they record days the person really was away or on site, and
+ * withdrawing them because a switch moved would be rewriting that record. So
+ * this is asked by the writers and never by clearRange() below.
+ *
+ * isOn() KEEPS ITS NAME AND ITS MEANING — the vacation switch — because
+ * src/vacation.js and two suites read it. */
+const isOnFor = (source) => {
   const s = leaveSettings.current() || {};
-  return s.vacationAutoTimesheet !== false;
+  if (source === SOURCES.vacation) return s.vacationAutoTimesheet !== false;
+  return s.autoTimesheetMarks !== false;
 };
+const isOn = () => isOnFor(SOURCES.vacation);
 
 /* ---- reading what is already there -------------------------------------- */
 
@@ -148,11 +250,23 @@ const isOn = () => {
 async function linesIn(db, userId, dates) {
   if (!dates.length) return new Map();
   const { rows } = await db.query(
-    `SELECT id, entry_date AS entryDate, leave_request_id AS requestId
+    `SELECT id, entry_date AS entryDate, leave_request_id AS requestId,
+            system_source AS systemSource
        FROM timesheet_entries
       WHERE user_id = $1 AND entry_date IN ($2)`,
     [userId, dates]
-  );
+  ).catch(async (err) => {
+    /* A DEPLOYMENT PART-WAY THROUGH ITS MIGRATION still answers, without the
+       column Prompt 78 added. Every line then reads as a vacation line, which
+       is what sourceOf() says a line with no source is. */
+    if (!/Unknown column/i.test((err && (err.sqlMessage || err.message)) || '')) throw err;
+    return db.query(
+      `SELECT id, entry_date AS entryDate, leave_request_id AS requestId
+         FROM timesheet_entries
+        WHERE user_id = $1 AND entry_date IN ($2)`,
+      [userId, dates]
+    );
+  });
   const by = new Map();
   for (const row of rows) {
     const date = isoDate(row.entryDate);
@@ -185,73 +299,160 @@ function dueDays(request, now = Date.now(), options = {}) {
   return vacation.daysOf(request, options).filter((d) => d.date <= today);
 }
 
-/* Fill in one approved vacation, as far as today.
+/* ===========================================================================
+ * THE ONE FUNCTION THAT WRITES A SYSTEM TIMESHEET LINE.
  *
- * IDEMPOTENT, and that is what makes the sweep safe to run every minute and
- * safe to run twice at once: a day that already has OUR line is left alone, and
- * the insert names the day it is for, so a second process doing the same work
- * finds the same rows. Returns what it did and what it left, which is what the
- * audit entry is made of. */
-async function fill(db, request, { now = Date.now(), settings = null,
-  loggableDays = null, isHoliday = null } = {}) {
+ * Takes a RANGE OF COVERED DAYS — whatever covered them — and files one line
+ * per day that is due, idempotently. Everything about the three sources that
+ * differs is in RULES at the top of this file; nothing below here branches on
+ * which one it is except by reading that table.
+ *
+ *   userId      whose timesheet.
+ *   rangeId     the link. A leave_requests id for a vacation, a user_day_status
+ *               range id for an admin mark. Stored in
+ *               timesheet_entries.leave_request_id, which IS the read-only
+ *               check every route already makes — see src/migrate.js.
+ *   source      one of SOURCES, which picks the row of RULES.
+ *   days        [{ date, portion }], already filtered to WORKING days by the
+ *               caller through the shared helper. This function never decides
+ *               whether a date is a working day; two answers to that would be
+ *               one too many.
+ *   onsightSub  the On Site Client, as the Timesheet's sub-option key. Ignored
+ *               for the two leave sources.
+ *   note        the admin's own words, for an On Site mark. Leave uses the
+ *               rule's note so that every leave line reads the same.
+ *
+ * DUE MEANS "TODAY OR EARLIER", AND NEVER BEFORE THE DAY ARRIVES. That is not
+ * tidiness — a fortnight of rows written in advance is a fortnight of rows to
+ * find and remove if the range is ended on the third day, and anything missed
+ * is a submitted day of leave for time somebody actually worked. The sweep
+ * brings each day in as it comes, which makes the stale row impossible rather
+ * than merely unlikely.
+ *
+ * IDEMPOTENT, AND THAT IS WHAT MAKES IT SAFE TO RUN EVERY MINUTE AND SAFE TO
+ * RUN TWICE AT ONCE. Three things, not one:
+ *   the read      a day that already has OUR line for THIS range is skipped;
+ *   the key       uq_tse_system_line (user_id, entry_date, leave_request_id)
+ *                 refuses the second insert outright, so two processes that
+ *                 both read "nothing there" cannot both write. A duplicate is
+ *                 caught and treated as somebody else having done the work,
+ *                 because that is exactly what it means;
+ *   the submit    ON DUPLICATE KEY, so submitting an already-submitted day is
+ *                 a no-op rather than an error.
+ * Lines a person typed carry leave_request_id NULL, and a unique key ignores
+ * NULLs in MariaDB — which is why that key can exist on a table whose whole
+ * point is several lines a day.
+ */
+async function materialise(db, { userId, rangeId, source, days = [],
+  onsightSub = null, note = null }, { now = Date.now(), settings = null } = {}) {
   const created = [];
   const skipped = [];
-  if (!request || !request.userId) return { created, skipped };
-  if (!vacation.LIVE.includes(request.status)) {
-    return { created, skipped, reason: 'not an approved vacation' };
-  }
-  if (!isOn()) return { created, skipped, reason: 'switched off' };
+  if (!userId || !rangeId || !days.length) return { created, skipped };
 
-  const due = dueDays(request, now, { loggableDays, isHoliday });
+  const rule = ruleFor(source);
+  const today = timesheetGate.istDate(now);
+  const due = days.filter((d) => d && d.date && d.date <= today);
   if (!due.length) return { created, skipped };
   const dates = due.map((d) => d.date);
 
   let existing;
-  let days;
+  let dayRows;
   try {
-    existing = await linesIn(db, request.userId, dates);
-    days = await daysIn(db, request.userId, dates);
+    existing = await linesIn(db, userId, dates);
+    dayRows = await daysIn(db, userId, dates);
   } catch (err) {
     if (unavailable(err)) return { created, skipped, reason: 'timesheet tables are not there' };
     throw err;
   }
 
-  const hours = fullDayHours(settings);
+  const full = fullDayHours(settings);
   const crypto = require('node:crypto');
 
   for (const day of due) {
-    const theirs = (existing.get(day.date) || []);
-    if (theirs.some((l) => l.requestId === request.id)) continue; // already ours
-    /* A LINE SOMEBODY TYPED. Theirs wins — this writes nothing and says so. */
-    if (theirs.length) { skipped.push({ date: day.date, why: 'the day already has lines on it' }); continue; }
-    /* A PART DAY IS THEIRS TO FILE. See isFullDay() above: filling and
-       submitting half a day would lock the person out of the half they
-       worked. */
-    if (!isFullDay(day.portion)) {
+    const theirs = existing.get(day.date) || [];
+    /* ALREADY OURS. Not a skip and not an error — the work is done. */
+    if (theirs.some((l) => l.requestId === rangeId)) continue;
+    /* A LINE SOMEBODY TYPED. Theirs wins — this writes nothing and says so.
+       Their record of their own day beats an inference from a date range. */
+    if (theirs.length) {
+      skipped.push({ date: day.date, why: 'the day already has lines on it' });
+      continue;
+    }
+    const whole = isFullDay(day.portion);
+    if (!whole && rule.halfDays === 'skip') {
       skipped.push({ date: day.date, why: 'a half day — the other half is theirs to file' });
       continue;
     }
-    const existingDay = days.get(day.date);
+    /* A DAY THEY SUBMITTED THEMSELVES. Same reason as a typed line, and
+       submitting is the stronger statement of the two. A day the SYSTEM
+       submitted is ours to write over, which is what auto_submitted is for. */
+    const existingDay = dayRows.get(day.date);
     if (existingDay && existingDay.status !== 'draft' && !Number(existingDay.autoSubmitted)) {
       skipped.push({ date: day.date, why: `the day is already ${existingDay.status}` });
       continue;
     }
 
+    const hours = whole ? full : halfOf(full);
+    /* THE WORDS ON THE LINE. The admin's own note for an On Site mark, because
+       "at Acme for the integration" is worth keeping; the rule's note for
+       leave, so every leave line reads the same whoever filed it; and the half
+       named in it when it is a half, which is the only way somebody reading the
+       line alone can tell four hours of leave from a short full day. */
+    const half = day.portion === dayStatus.PORTIONS.first_half ? 'first half' : 'second half';
+    const lineNote = whole
+      ? ((source === SOURCES.onsight && note) ? String(note).slice(0, 500) : rule.note)
+      : `${rule.note} (${half})`;
+
     try {
       await db.query(
         `INSERT INTO timesheet_entries
-           (id, user_id, entry_date, non_project, hours, notes, leave_request_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [crypto.randomUUID(), request.userId, day.date, CATEGORY, hours, NOTE, request.id]
+           (id, user_id, entry_date, non_project, non_project_sub, hours, notes,
+            leave_request_id, system_source)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [crypto.randomUUID(), userId, day.date, rule.category,
+          source === SOURCES.onsight ? (onsightSub || null) : null,
+          hours, lineNote, rangeId, source]
       );
     } catch (err) {
+      /* THE OTHER PROCESS GOT THERE FIRST. The unique key did its job; the day
+         is filled, which is all this function wanted. */
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) continue;
       if (unavailable(err)) return { created, skipped, reason: 'timesheet tables are not there' };
       throw err;
     }
-    await submitDay(db, request.userId, day.date);
+
+    /* A FULL DAY IS SUBMITTED BY THE SYSTEM; A HALF DAY IS NOT.
+       The person owes the other half, and a submitted day takes no more
+       lines — see the HALF DAYS note at the top of this file. */
+    if (whole) await submitDay(db, userId, day.date);
     created.push(day.date);
   }
   return { created, skipped };
+}
+
+/* Fill in one approved vacation, as far as today.
+ *
+ * A THIN WRAPPER OVER materialise() SINCE PROMPT 78, and it keeps its name and
+ * its signature because src/vacation.js, src/routes/leave.js and three suites
+ * call it. What it knows that the core does not is how to turn a leave_requests
+ * row into covered days — which is src/vacation.js daysOf()'s job, not this
+ * module's. */
+async function fill(db, request, { now = Date.now(), settings = null,
+  loggableDays = null, isHoliday = null } = {}) {
+  if (!request || !request.userId) return { created: [], skipped: [] };
+  if (!vacation.LIVE.includes(request.status)) {
+    return { created: [], skipped: [], reason: 'not an approved vacation' };
+  }
+  if (!isOnFor(SOURCES.vacation)) {
+    return { created: [], skipped: [], reason: 'switched off' };
+  }
+
+  return materialise(db, {
+    userId: request.userId,
+    rangeId: request.id,
+    source: SOURCES.vacation,
+    days: dueDays(request, now, { loggableDays, isHoliday }),
+  }, { now, settings });
 }
 
 /* THE DAY, SUBMITTED BY THE SYSTEM.
@@ -283,9 +484,15 @@ async function submitDay(db, userId, date) {
  * person filed or submitted themselves is untouched even if it falls inside the
  * range.
  */
-async function clear(db, request, { now = Date.now(), from = null } = {}) {
-  if (!request || !request.id || !request.userId) return { removed: [], reopened: [] };
+async function clearRange(db, { rangeId, userId, from = null, now = Date.now() } = {}) {
+  if (!rangeId || !userId) return { removed: [], reopened: [] };
   const today = timesheetGate.istDate(now);
+  /* THE LATER OF THE CUT AND TODAY, WHICH IS THE WHOLE OF "THE PAST STAYS".
+     A holder of leave.manage_all may cut a vacation from a past date and an
+     admin may end a marked range — the DAY ROWS go, because an exclusion is a
+     claim about availability that somebody with that key may revise — but the
+     TIMESHEET is a record of what was done, and the person really was away on
+     Monday. Removing a submitted Monday would be rewriting history. */
   const edge = from && from > today ? from : today;
 
   let rows;
@@ -293,7 +500,7 @@ async function clear(db, request, { now = Date.now(), from = null } = {}) {
     ({ rows } = await db.query(
       `SELECT id, entry_date AS entryDate FROM timesheet_entries
         WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3`,
-      [request.id, request.userId, edge]
+      [rangeId, userId, edge]
     ));
   } catch (err) {
     if (unavailable(err)) return { removed: [], reopened: [] };
@@ -305,7 +512,7 @@ async function clear(db, request, { now = Date.now(), from = null } = {}) {
   await db.query(
     `DELETE FROM timesheet_entries
       WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3`,
-    [request.id, request.userId, edge]
+    [rangeId, userId, edge]
   );
 
   /* AND THE SUBMISSION THAT WENT WITH IT. Only where the system made it: a day
@@ -318,11 +525,18 @@ async function clear(db, request, { now = Date.now(), from = null } = {}) {
     const { result } = await db.query(
       `UPDATE timesheet_days SET status = 'draft', submitted_at = NULL, auto_submitted = NULL
         WHERE user_id = $1 AND work_date = $2 AND auto_submitted = 1`,
-      [request.userId, date]
+      [userId, date]
     ).catch(() => ({ result: null }));
     if (result && result.affectedRows) reopened.push(date);
   }
   return { removed: dates, reopened };
+}
+
+/* Prompt 67's signature, kept because src/vacation.js and src/routes/leave.js
+   call it with a request. The vacation's request id IS its range id. */
+async function clear(db, request, { now = Date.now(), from = null } = {}) {
+  if (!request || !request.id || !request.userId) return { removed: [], reopened: [] };
+  return clearRange(db, { rangeId: request.id, userId: request.userId, from, now });
 }
 
 /* ---- the sweep ---------------------------------------------------------- */
@@ -336,8 +550,95 @@ async function clear(db, request, { now = Date.now(), from = null } = {}) {
  * stops running timers — the two answer the same question about the same
  * people, one for the clock and one for the sheet.
  */
+/* ===========================================================================
+ * THE ADMIN-MARKED RANGES, SWEPT.
+ *
+ * DRIVEN BY user_day_status, which is the only state there is: a marked range is
+ * already stored as ordinary per-day rows (that is the whole design — every
+ * reader of day status keeps working unchanged), so "which days are covered" is
+ * a SELECT and not something held in memory. Restart-safe by construction, and
+ * two processes running it do the same idempotent work.
+ *
+ * ONE QUERY FOR THE WHOLE STUDIO, grouped into ranges in JavaScript. The
+ * alternative — a query per person, or per range — would be a round trip per
+ * absent person every minute.
+ *
+ * ONLY DAYS THAT HAVE ARRIVED, only live rows, only the two kinds that
+ * materialise, and only rows that carry a range id. A row from before Prompt 78
+ * has none and is left alone, which is correct: nothing promised to fill it in,
+ * and filling somebody's historic marked day with a submitted leave line
+ * months later would be a surprise, not a fix.
+ */
+async function sweepMarks(db, { now = Date.now(), log = null, userId = null,
+  settings = null } = {}) {
+  if (!isOnFor(SOURCES.leave)) return [];
+  const today = timesheetGate.istDate(now);
+  let rows;
+  try {
+    ({ rows } = await db.query(
+      `SELECT s.request_id AS rangeId, s.user_id AS userId, s.kind,
+              DATE_FORMAT(s.\`date\`, '%Y-%m-%d') AS \`date\`,
+              s.\`portion\` AS \`portion\`, s.onsight_sub AS onsightSub, s.note
+         FROM user_day_status s
+        WHERE s.cleared_at IS NULL
+          AND s.source = $1
+          AND s.request_id IS NOT NULL
+          AND s.kind IN ($2)
+          AND s.\`date\` <= $3
+          ${userId ? 'AND s.user_id = $4' : ''}
+        ORDER BY s.user_id, s.request_id, s.\`date\``,
+      userId
+        ? [dayStatus.SOURCES.manual, [dayStatus.KINDS.leave, dayStatus.KINDS.onsight], today, userId]
+        : [dayStatus.SOURCES.manual, [dayStatus.KINDS.leave, dayStatus.KINDS.onsight], today]
+    ));
+  } catch (err) {
+    if (unavailable(err)) return [];
+    throw err;
+  }
+
+  /* GROUPED BY RANGE, so materialise() is called once per range with all its
+     due days and reads the lines for them in one query — not once per day. */
+  const ranges = new Map();
+  for (const row of rows) {
+    const key = `${row.userId}|${row.rangeId}`;
+    if (!ranges.has(key)) {
+      ranges.set(key, {
+        userId: row.userId,
+        rangeId: row.rangeId,
+        source: row.kind === dayStatus.KINDS.onsight ? SOURCES.onsight : SOURCES.leave,
+        /* THE CLIENT AND THE NOTE COME FROM THE RANGE'S OWN ROWS, and the first
+           row's are taken: every row of one press carries the same two, because
+           one press wrote them all. A row corrected afterwards changes its own
+           day's line through the no-op check in mark(), which treats a changed
+           client as a change. */
+        onsightSub: row.onsightSub || null,
+        note: row.note || null,
+        days: [],
+      });
+    }
+    ranges.get(key).days.push({ date: row.date, portion: row.portion || dayStatus.PORTIONS.full });
+  }
+
+  const done = [];
+  for (const range of ranges.values()) {
+    const made = await materialise(db, range, { now, settings }).catch((err) => {
+      if (log) log(`[day-status] timesheet fill failed for range ${range.rangeId}: ${err.sqlMessage || err.message}`);
+      return { created: [], skipped: [] };
+    });
+    if (made.created.length) {
+      done.push({ rangeId: range.rangeId, userId: range.userId, source: range.source,
+        created: made.created, skipped: made.skipped });
+      if (log) {
+        log(`[day-status] filled ${made.created.length} ${range.source} day(s) for `
+          + `${range.userId} from range ${range.rangeId}.`);
+      }
+    }
+  }
+  return done;
+}
+
 async function sweep(db, { now = Date.now(), log = null, userId = null } = {}) {
-  if (!isOn()) return [];
+  if (!isOnFor(SOURCES.vacation)) return [];
   const today = timesheetGate.istDate(now);
   let rows;
   try {
@@ -383,8 +684,26 @@ async function sweep(db, { now = Date.now(), log = null, userId = null } = {}) {
   return done;
 }
 
+/* BOTH SWEEPS, which is what the minute tick calls.
+ *
+ * ONE ENTRY POINT so src/work-log.js has one thing to call and cannot come to
+ * call one and not the other — which is exactly the kind of omission that
+ * leaves a feature working for the source somebody tested and silently dead for
+ * the other. Each half answers its own switch, so a studio with one on and one
+ * off gets precisely that.
+ *
+ * NEITHER CAN STOP THE OTHER: the vacation sweep failing must not leave the
+ * marked ranges unfilled, so each is caught on its own. */
+async function sweepAll(db, options = {}) {
+  const vacations = await sweep(db, options).catch(() => []);
+  const marks = await sweepMarks(db, options).catch(() => []);
+  return { vacations, marks };
+}
+
 module.exports = {
   NOTE, SUBMITTED_BY, CATEGORY, isoDate,
+  SOURCES, RULES, ruleFor, sourceOf, isOnFor, halfOf,
   fullDayHours, isFullDay, dueDays,
-  fill, clear, sweep, submitDay, isOn,
+  materialise, fill, clear, clearRange, sweep, sweepMarks, sweepAll,
+  submitDay, isOn,
 };

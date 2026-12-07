@@ -842,6 +842,7 @@ router.post('/follow-up/day-status',
     }
 
     let stopped = [];
+    let filled = [];
     if (!marked.unchanged) {
       /* THE TIMERS, AND THE CACHED FIGURES, both brought up to date before this
          request returns — so the person who clicked sees the truth rather than
@@ -849,6 +850,21 @@ router.post('/follow-up/day-status',
          the windows that open later in the day. */
       stopped = await dayStatus.sweepLeave(db).catch(() => []);
       await dayStatus.recount(db, { userId, date: day }).catch(() => {});
+
+      /* THE TIMESHEET, BACKFILLED FOR TODAY AND ANY PAST DAY IN THE RANGE,
+         before this request returns.
+         
+         THE SWEEP WOULD GET THERE WITHIN A MINUTE and that is not good enough:
+         the admin who pressed the button is looking at the screen now, and the
+         person whose day it is may be looking at their timesheet now. Calling
+         the same sweep rather than a second write path is what keeps one
+         materialiser — it is scoped to this person, so it costs one query, and
+         it is idempotent, so the minute tick finding the same days a moment
+         later does nothing.
+         
+         FUTURE DAYS ARE NOT TOUCHED. materialise() only files days that have
+         arrived; each later day gets its line on its own morning. */
+      filled = await dayFill.sweepMarks(db, { userId }).catch(() => []);
 
       /* THE PERSON IS TOLD, through the existing mechanism. No email in this
          prompt — the brief says so, and an attendance mark leaving the building
@@ -919,6 +935,9 @@ router.post('/follow-up/day-status',
          Saturday and Christmas Day" is the sentence that stops somebody
          wondering whether the press half worked. */
       skipped: skippedDays,
+      /* AND WHAT WENT ON THE TIMESHEET, so the confirmation can say so and the
+         tests can assert it without waiting a minute for the tick. */
+      timesheet: filled.reduce((n, r) => n + r.created.length, 0),
       rangeId,
       until: days.length > 1 ? days[days.length - 1] : null,
       reassign: offerReassign

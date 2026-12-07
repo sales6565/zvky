@@ -126,6 +126,12 @@ const HOURS_BLANK = new Set(['leave']);
    column can be filtered on — see the header. */
 const NON_PROJECT_LABEL = 'Non-Project';
 
+/* THE ON SITE CATEGORY'S KEY, from the one place that holds the mapping from a
+   day-status mark to a timesheet category — so the admin form that validates
+   the On Site Client, the materialiser that files the line and this column
+   cannot come to disagree about the word. */
+const ONSITE_CATEGORY = require('./day-status').TIMESHEET_CATEGORY.onsight;
+
 /* ---- validation --------------------------------------------------------- */
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -428,7 +434,20 @@ function nonProjectRow(row, { category, hours, subLabel, note, categories }) {
   return {
     date: row.day,
     artist: row.artist || null,
-    clientName: null,
+    /* THE ON SITE CLIENT GOES IN THE CLIENT NAME COLUMN, and only for On Site.
+     *
+     * PROMPT 78 ASKED FOR THIS and it is the one change to Prompt 77's mapping.
+     * Every other non-project line leaves the column empty, because there is no
+     * client and a studio's own name in there would read as billable work. An
+     * On Site line DOES name a client — that is what its sub-option IS, the
+     * Timesheet's "On Site Client" dropdown — so the column a reader looks in
+     * for a client should hold it rather than leaving it to be read out of the
+     * Asset Name cell.
+     *
+     * THE SUB-OPTION'S LABEL, not the category's: "CSR2 On Site" and not
+     * "On Site". It is the same resolved label the Asset Name cell uses, from
+     * the same map, so the two cells cannot name different clients. */
+    clientName: category === ONSITE_CATEGORY ? (subLabel || null) : null,
     projectName: NON_PROJECT_LABEL,
     /* THE CATEGORY, AND ITS SUB-OPTION AFTER AN EM DASH. Joined here rather
        than in two columns because the template has ten columns and Prompt 77

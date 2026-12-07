@@ -68,7 +68,21 @@ test('every non-project category produces a row that says what it is', () => {
       `${cat.key}: Project Name is the one word the column can be filtered on`);
     assert.strictEqual(row.assetName, cat.label,
       `${cat.key}: Asset Name carries the category's own label`);
-    assert.strictEqual(row.clientName, null, `${cat.key}: no client`);
+    /* NO CLIENT — except On Site, which names one. An On Site line's
+       sub-option IS a client (the Timesheet's own "On Site Client" dropdown),
+       so Prompt 78 puts it in the Client Name column; every other non-project
+       line leaves that column empty, because there is no client and a studio's
+       own name in there would read as billable work. */
+    if (cat.key === 'on_site') {
+      assert.strictEqual(
+        exporter.mapRow(dbRow({ category: 'on_site', subKey: 'on_site_csr2_on_site' }),
+          SUBS, new Map(), LABELS).clientName,
+        'CSR2 On Site', 'an On Site line fills the Client Name column');
+      assert.strictEqual(row.clientName, null,
+        'and an On Site line with no client chosen still leaves it empty');
+    } else {
+      assert.strictEqual(row.clientName, null, `${cat.key}: no client`);
+    }
 
     /* AND THE TWO THAT DESCRIBE AN ASSET, which a non-project line has not. */
     assert.strictEqual(row.department, null, `${cat.key}: no department`);
@@ -482,7 +496,14 @@ test('the Non-Projects lines, end to end, in a real workbook', { skip: SKIP }, a
         ? `${cat.label} — ${SUBS.get(SUB_FOR[cat.key])}` : cat.label;
       const row = byName.get(want);
       assert.ok(row, `"${want}" is in the file — found ${[...byName.keys()].join(' | ')}`);
-      assert.strictEqual(row.clientName, null, `${cat.key}: no client`);
+      /* THE ON SITE CLIENT IN THE CLIENT NAME COLUMN — Prompt 78's single
+         change to this mapping. See the pure test above. */
+      if (cat.key === 'on_site') {
+        assert.strictEqual(row.clientName, SUBS.get(SUB_FOR.on_site),
+          'on_site: the On Site Client, by its label');
+      } else {
+        assert.strictEqual(row.clientName, null, `${cat.key}: no client`);
+      }
       assert.strictEqual(row.department, null, `${cat.key}: no department`);
       assert.strictEqual(row.bidHours, null, `${cat.key}: no bid hours`);
       assert.strictEqual(row.date, DAY);

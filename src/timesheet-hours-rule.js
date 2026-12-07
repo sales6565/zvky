@@ -44,6 +44,26 @@
  * filled honestly; a rule that made people log eight hours of "work" to escape
  * it would be a rule that produced false timesheets.
  *
+ * WITH ONE EXCEPTION, ADDED BY PROMPT 78: A SYSTEM-GENERATED LEAVE LINE DOES
+ * NOT COUNT.
+ *
+ * The materialiser (src/vacation-timesheet.js) files a Leave line for a day an
+ * admin marked as leave or a vacation covered. For a FULL day that changes
+ * nothing — nothing is owed, so this rule does not apply at all. For a HALF day
+ * it is the difference between a rule and a loophole: the requirement is half
+ * the setting, the system has just filed exactly half the setting, and without
+ * this exception the day would read `exact` and be submittable with no work
+ * done at all. The person owes the other half and the rule has to say so.
+ *
+ * A SYSTEM ON SITE LINE DOES COUNT, and the asymmetry is the point rather than
+ * an inconsistency: somebody at a client's office worked that day. Their day is
+ * exactly the required hours, which is why the materialiser can submit it.
+ *
+ * A LEAVE LINE SOMEBODY TYPED THEMSELVES STILL COUNTS, exactly as it did before
+ * Prompt 78. This rule has never second-guessed what a person files about their
+ * own day and does not start now; what it discounts is a line the SYSTEM put
+ * there, which is why the test is the system marker and not the category alone.
+ *
  * ===========================================================================
  * WHEN IT DOES NOT APPLY, and in all five cases the day behaves exactly as it
  * did before this feature existed — including the old flag-only treatment of
@@ -87,11 +107,41 @@ function label(centi) {
   return `${text}h`;
 }
 
+/* THE CATEGORY A LEAVE LINE CARRIES. The studio's own key, compared as a string
+   so this module does not have to require src/day-status.js — which requires
+   the route that requires this, and a cycle would be the result. The same
+   reason the two portion values are compared as strings in isHalfDayLeave
+   below. */
+const LEAVE_CATEGORY = 'leave';
+
+/* DOES THIS LINE HELP SOMEBODY REACH THE REQUIREMENT?
+ *
+ * Everything does, except a Leave line the SYSTEM filed — see the note above.
+ * Both field spellings are accepted because callers hand over both shapes: the
+ * week payload's camelCase lines and a raw `SELECT ... FROM timesheet_entries`
+ * row. A row that carries neither marker reads as a person's own line, which is
+ * what every line filed before Prompt 78 is.
+ */
+function countsTowardRequirement(entry) {
+  if (!entry) return false;
+  const systemSource = entry.systemSource !== undefined ? entry.systemSource : entry.system_source;
+  const link = entry.leaveRequestId !== undefined ? entry.leaveRequestId : entry.leave_request_id;
+  /* A SYSTEM LINE IS ONE WITH EITHER MARKER. system_source is Prompt 78's and
+     is the honest one; leave_request_id is what every vacation line written
+     before it carries, and it is already what every route uses to mean "this
+     line is the system's". Reading both means a deployment part-way through its
+     migration behaves the same as one that finished. */
+  const system = Boolean(systemSource) || Boolean(link);
+  if (!system) return true;
+  const category = entry.nonProject !== undefined ? entry.nonProject : entry.non_project;
+  return String(category || '') !== LEAVE_CATEGORY;
+}
+
 /* THE DAY'S TOTAL, from its lines. The one place a day is added up for this
    rule, so the cap, the submit check and the page's bar cannot disagree about
    what "logged" means. */
 const loggedCenti = (entries) => (entries || [])
-  .reduce((n, e) => n + toCenti(e && e.hours), 0);
+  .reduce((n, e) => n + (countsTowardRequirement(e) ? toCenti(e && e.hours) : 0), 0);
 
 /* ---------------------------------------------------------------------------
  * HOW MUCH THE DAY ASKS FOR.
@@ -227,6 +277,6 @@ function lineFits({ verdict, wanted, own = 0 }) {
 
 module.exports = {
   CENTI_PER_HOUR,
-  toCenti, toHours, label, loggedCenti,
+  toCenti, toHours, label, loggedCenti, countsTowardRequirement, LEAVE_CATEGORY,
   requiredCentiFor, isHalfDayLeave, decide, onOrAfter, lineFits,
 };
