@@ -501,11 +501,16 @@ async function clearRange(db, { rangeId, userId, from = null, to = null,
      line and nobody else's: without it the person is left with a submitted day
      carrying a leave line they cannot remove and no mark to explain it. Passing
      to = from makes this the one-day operation; leaving it out makes it the
-     end-early operation. The floor above still applies either way, so a
-     past-day undo removes nothing — edge is today, to is the past day, and the
-     range is empty. The past stays, by arithmetic rather than by a second
-     rule. */
-  if (to && to < edge) return { removed: [], reopened: [] };
+     end-early operation.
+     
+     NO SEPARATE CHECK THAT `to` IS NOT IN THE PAST, and the mutation run is why
+     there is a comment here instead of one. The floor above already does it:
+     for a past-day undo `edge` is today and `to` is the past day, so the WHERE
+     reads `>= today AND <= that past day` and matches nothing. An explicit
+     early return beside it was unobservable — no input could tell it from its
+     absence — and an unobservable branch is a line no test can defend. The past
+     stays by arithmetic, which is stronger than a second rule that could drift
+     from the first. */
   const upper = to || null;
 
   let rows;

@@ -78,29 +78,37 @@ test('covered days, materialised', { skip: SKIP }, async (t) => {
   const addDays = (date, n) =>
     new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
-  /* WHICH OF THE NEXT FOURTEEN DAYS THE STUDIO WORKS, asked of the server by
-     pressing a long range once and reading back which days got rows. Derived
-     rather than computed here, because "working day" is the studio's setting
-     and a second copy of that arithmetic in a test is a second thing to be
-     wrong. */
-  let WORKING = [];
-  {
-    const probe = await makePerson('probe', 'Probe Person');
-    const r = await as('root', '/admin-dashboard/follow-up/day-status', { method: 'POST',
-      body: { userId: probe, kind: 'leave', portion: 'full', until: addDays(TODAY, 13) } });
-    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
-    WORKING = r.body.days.slice();
-    /* and put it back, so the probe person is not left on leave */
-    await as('root', '/admin-dashboard/follow-up/day-status/end-range', { method: 'POST',
-      body: { userId: probe, rangeId: r.body.rangeId } });
-  }
-  assert.ok(WORKING.length >= 5, `the studio works at least 5 of the next 14 days: ${WORKING}`);
+  /* WHICH OF THE NEXT FOURTEEN DAYS THE STUDIO WORKS — FROM THE SETTINGS, AND
+     NOT FROM A PRESS.
+     
+     THE FIRST VERSION OF THIS DERIVED IT BY PRESSING A LONG RANGE AND READING
+     BACK WHICH DAYS GOT ROWS, on the reasoning that "working day" is the
+     studio's own setting and a second copy of that arithmetic in a test is a
+     second thing to be wrong. The mutation run showed what that costs: a
+     mutation that made the range materialise weekends ALSO made the probe
+     return all fourteen days, so the expectation moved with the bug and the
+     test that exists to catch it passed by reporting "the studio works all
+     fourteen days". A fixture that asks the system under test what the answer
+     should be cannot fail.
+     
+     SO IT IS COMPUTED HERE, from loggable_days and the holiday list, both read
+     over the API. The day-of-week arithmetic IS a second copy — deliberately,
+     because independence is the whole point of it. */
+  const policy = (await as('root', '/admin/settings/timesheet')).body;
+  const loggable = policy.settings ? policy.settings.loggableDays : policy.loggableDays;
+  assert.ok(Array.isArray(loggable) && loggable.length, `loggable days: ${JSON.stringify(loggable)}`);
+  const holidayList = (await as('root', '/admin/settings/holidays')).body;
+  const HOLIDAYS = new Set(((holidayList.entries || holidayList.holidays || [])).map((h) => h.date));
+  /* ISO weekday: Monday 1 .. Sunday 7, which is what loggable_days holds. */
+  const isoDow = (date) => (new Date(`${date}T00:00:00Z`).getUTCDay() || 7);
+  const WORKING = [];
   const SKIPPED_DAYS = [];
   for (let i = 0; i <= 13; i += 1) {
     const d = addDays(TODAY, i);
-    if (!WORKING.includes(d)) SKIPPED_DAYS.push(d);
+    (loggable.includes(isoDow(d)) && !HOLIDAYS.has(d) ? WORKING : SKIPPED_DAYS).push(d);
   }
-  t.diagnostic(`today ${TODAY}; working days in range: ${WORKING.join(' ')}`);
+  assert.ok(WORKING.length >= 5, `the studio works at least 5 of the next 14 days: ${WORKING}`);
+  t.diagnostic(`today ${TODAY}; working days (from the settings): ${WORKING.join(' ')}`);
 
   /* ---- the things under test ------------------------------------------- */
 
@@ -378,6 +386,42 @@ test('covered days, materialised', { skip: SKIP }, async (t) => {
         `three concurrent sweeps wrote one line each: ${dates.join(' ')}`);
     }
     await endRange(id, r.body.rangeId);
+  });
+
+  await t.test('materialise() itself refuses a day that has not arrived', async () => {
+    /* THE INVARIANT ASKED OF THE ONE FUNCTION THAT WRITES A LINE, directly.
+       
+       "Never before the day arrives" is guarded in three places — this
+       function's own filter, the sweep's SQL, and dueDays() for a vacation —
+       and the mutation run showed that the two outer ones hid the inner one:
+       breaking materialise's filter changed nothing any test could see. That is
+       the wrong way round. The inner one is where the invariant belongs,
+       because materialise() is exported and is the only code that writes a
+       system line; the outer two are there so a sweep does not fetch rows it
+       cannot use. So it is asked here on its own, with a future day handed
+       straight to it. */
+    const id = await makePerson('direct', 'Direct Call');
+    const fill = require('../src/vacation-timesheet');
+    const handle = { query: async (text, params) => ({ rows: await sql(cfg, text.replace(/\$(\d+)/g, '?'), params) }) };
+    const tomorrow = WORKING.find((d) => d > TODAY);
+    assert.ok(tomorrow, 'there is a later working day');
+
+    const made = await fill.materialise(handle, {
+      userId: id, rangeId: 'a-range-of-one-future-day', source: 'leave',
+      days: [{ date: tomorrow, portion: 'full' }],
+    }, { now: Date.parse(`${TODAY}T09:00:00Z`) });
+    assert.deepStrictEqual(made.created, [], 'nothing was written');
+    assert.deepStrictEqual(made.skipped, [], 'and it was not even considered a skip');
+    assert.strictEqual((await lines(id)).length, 0);
+
+    /* AND THE SAME CALL ON THE DAY ITSELF DOES WRITE, so the refusal above is
+       the date and not something else about the call. */
+    const now = await fill.materialise(handle, {
+      userId: id, rangeId: 'a-range-of-one-future-day', source: 'leave',
+      days: [{ date: tomorrow, portion: 'full' }],
+    }, { now: Date.parse(`${tomorrow}T09:00:00Z`) });
+    assert.deepStrictEqual(now.created, [tomorrow]);
+    await sql(cfg, 'DELETE FROM timesheet_entries WHERE user_id = ?', [id]);
   });
 
   /* ===================================================================== */
