@@ -150,6 +150,7 @@ const SELECT = `SELECT s.id, s.user_id AS userId, DATE_FORMAT(s.\`date\`, '%Y-%m
        s.kind, s.\`portion\` AS \`portion\`, s.window_start_time AS windowStart, s.window_end_time AS windowEnd,
        s.note, s.set_by AS setBy, s.set_at AS setAt, s.source, s.request_id AS requestId,
        s.client_id AS clientId, c.\`name\` AS clientName,
+       s.onsight_sub AS onsightSub,
        u.\`name\` AS setByName
   FROM user_day_status s
   LEFT JOIN users u ON u.id = s.set_by
@@ -173,11 +174,28 @@ function shape(row) {
     setAt: row.setAt ? new Date(row.setAt).toISOString() : null,
     source: row.source || SOURCES.manual,
     planned: (row.source || SOURCES.manual) !== SOURCES.manual,
-    /* The vacation this day came from, so "End vacation early" can find its
-       remaining days and the strip can say which request a row belongs to. */
+    /* THE RANGE THIS DAY BELONGS TO, whichever kind of range it was.
+     *
+     * It began as the vacation a planned day came from, so that "End vacation
+     * early" could find its remaining days. Prompt 78 gives an admin-marked
+     * Leave or On Site range the same linkage, through the same column, so that
+     * "End early" on a marked range is the same operation over the same key
+     * rather than a second one beside it.
+     *
+     * WHICH KIND OF RANGE IT IS, IS `source`: 'planned' means a vacation and
+     * the id is a leave_requests id; 'manual' with a requestId means an admin
+     * range and the id is this feature's own. A marked range stays 'manual'
+     * deliberately — somebody did press a button — so `planned` below keeps
+     * meaning "came from a vacation" and nothing downstream (src/history.js
+     * reads it) has to learn a third value. */
     requestId: row.requestId || null,
     clientId: row.clientId || null,
     clientName: row.clientName || null,
+    /* THE TIMESHEET'S On Site Client, as a sub-option key. Not clientId above:
+       see the column's note in src/migrate.js. The label is resolved for
+       display by whoever shows it, from the live sub-option list, because a
+       retired option must still read as the words it was chosen as. */
+    onsightSub: row.onsightSub || null,
   };
 }
 
@@ -561,7 +579,7 @@ async function clearRow(db, { userId, date, clearedBy, reason }) {
 }
 
 async function mark(db, { userId, date, kind, portion = null, note = null, setBy = null,
-  clientId = null, requestId = null, fromMinute = null,
+  clientId = null, requestId = null, onsightSub = null, fromMinute = null,
   source = SOURCES.manual, schedule = workSchedule.current() }) {
   if (!userId || !isDate(date) || !KINDS[kind]) return { ok: false, code: 'bad_request' };
   if (kind === KINDS.leave && !PORTIONS[portion]) return { ok: false, code: 'bad_portion' };
@@ -602,8 +620,16 @@ async function mark(db, { userId, date, kind, portion = null, note = null, setBy
     && (existing.windowStart || null) === (win ? win.start : null)
     /* AN ONSIGHT DAY WHOSE CLIENT CHANGED IS A CHANGE. Everything else about
        the row is the same, so without this a correction from "no client" to
-       "Acme" would be swallowed as a no-op. */
-    && (kind !== KINDS.onsight || (existing.clientId || null) === (clientId || null))) {
+       "Acme" would be swallowed as a no-op. The On Site Client sub-option is
+       beside it for exactly the same reason, and it matters more: it is what
+       the materialised timesheet line is filed against, so a correction
+       swallowed here would leave the line naming the wrong client for ever. */
+    && (kind !== KINDS.onsight || ((existing.clientId || null) === (clientId || null)
+      && (existing.onsightSub || null) === (onsightSub || null)))
+    /* AND A ROW THAT GAINED OR CHANGED ITS RANGE IS A CHANGE. Re-marking the
+       same leave as part of a range must not be swallowed, or the new range's
+       days would not all carry its id and "End early" would miss them. */
+    && (existing.requestId || null) === (requestId || null)) {
     return { ok: true, unchanged: true, row: existing };
   }
 
@@ -613,13 +639,19 @@ async function mark(db, { userId, date, kind, portion = null, note = null, setBy
     await db.query(
       `INSERT INTO user_day_status
          (id, user_id, \`date\`, kind, \`portion\`, window_start_time, window_end_time,
-          note, set_by, source, client_id, request_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+          note, set_by, source, client_id, request_id, onsight_sub)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
       [id, userId, date, kind, kind === KINDS.leave ? portion : null,
         win ? win.start : null, win ? win.end : null,
         note ? String(note).slice(0, 500) : null, setBy || null, source,
         kind === KINDS.onsight ? (clientId || null) : null,
-        kind === KINDS.leave ? (requestId || null) : null]
+        /* THE RANGE ID, FOR LEAVE AND ONSIGHT ALIKE. It used to be stored for
+           leave only, because a vacation was the only thing that had a range;
+           an admin-marked On Site range has one too, and without it "End early"
+           could not find its days. Idle is a single day by its own rule and
+           carries none. */
+        kind === KINDS.idle ? null : (requestId || null),
+        kind === KINDS.onsight ? (onsightSub ? String(onsightSub).slice(0, 96) : null) : null]
     );
   } catch (err) {
     if (DUPLICATE(err)) return { ok: false, code: 'race' };

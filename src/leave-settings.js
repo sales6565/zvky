@@ -138,6 +138,26 @@ const DEFAULTS = {
      stay submitted: they are a record of days the person really was away, and
      withdrawing them because a switch moved would be rewriting that record. */
   vacationAutoTimesheet: true,
+  /* PROMPT 78. The same promise the switch above makes, for the two marks an
+     admin makes by hand on People to follow up: an admin-marked Leave range or
+     On Site range fills the person's timesheet in as each day arrives, through
+     the SAME mechanism the vacation uses (src/vacation-timesheet.js) and not a
+     second one.
+     
+     ON, for the same reason as its neighbour: the owner asked for it and the
+     column has never existed on a deployed database, so nobody can have
+     expressed a preference. OFF stops new creation and nothing else — lines
+     already written stay, and stay submitted, because they record days the
+     person really was away or on site. */
+  autoTimesheetMarks: true,
+  /* HOW FAR "Leave until" AND "On Site until" MAY REACH, inclusive of the first
+     day. The brief's default, and the same figure vacationMaxRangeDays carries,
+     deliberately: a studio that thinks sixty days is right for a booked
+     vacation thinks the same about a marked one. Kept separate all the same,
+     because the two are granted differently — a vacation is asked for and
+     approved, a mark is imposed — and a studio may want the imposed one
+     shorter. */
+  markMaxRangeDays: 60,
 };
 
 let cache = { ...DEFAULTS, updatedBy: null, updatedByName: null, updatedAt: null };
@@ -185,6 +205,11 @@ async function load(db) {
     vacationAutoTimesheet: row.vacation_auto_timesheet === undefined
       || row.vacation_auto_timesheet === null
       ? DEFAULTS.vacationAutoTimesheet : Boolean(Number(row.vacation_auto_timesheet)),
+    autoTimesheetMarks: row.auto_timesheet_marks === undefined
+      || row.auto_timesheet_marks === null
+      ? DEFAULTS.autoTimesheetMarks : Boolean(Number(row.auto_timesheet_marks)),
+    markMaxRangeDays: row.mark_max_range_days === undefined || row.mark_max_range_days === null
+      ? DEFAULTS.markMaxRangeDays : num(row.mark_max_range_days),
     vacationEmailEnabled: row.vacation_email_enabled === undefined || row.vacation_email_enabled === null
       ? DEFAULTS.vacationEmailEnabled : Boolean(Number(row.vacation_email_enabled)),
     updatedBy: row.updated_by || null,
@@ -221,6 +246,13 @@ const maxRangeDays = () => Math.max(RANGE_FLOOR, Number(cache.vacationMaxRangeDa
 const vacationApprovalRequired = () => Boolean(cache.vacationRequireApproval);
 const vacationEmailEnabled = () => Boolean(cache.vacationEmailEnabled);
 const vacationStopTimers = () => Boolean(cache.vacationStopTimers);
+
+/* PROMPT 78's TWO, read the same way and for the same reason: a function, so
+   nothing captures the value at require time and goes on answering it after a
+   Super Admin has moved it. */
+const autoTimesheetMarks = () => Boolean(cache.autoTimesheetMarks);
+const markMaxRangeDays = () => Math.max(RANGE_FLOOR,
+  Number(cache.markMaxRangeDays) || DEFAULTS.markMaxRangeDays);
 
 /* ---------------------------------------------------------------------------
  * THE PREFILL.
@@ -364,6 +396,7 @@ function validate(input = {}, { existing = cache, schedule = workSchedule.curren
   const vacationRequireApproval = bool('vacationRequireApproval');
   const vacationEmailEnabled = bool('vacationEmailEnabled');
   const vacationAutoTimesheet = bool('vacationAutoTimesheet');
+  const autoTimesheetMarks = bool('autoTimesheetMarks');
   const vacationStopTimers = bool('vacationStopTimers');
 
   const readCount = (key, label, fallback, floor, ceiling) => {
@@ -384,6 +417,12 @@ function validate(input = {}, { existing = cache, schedule = workSchedule.curren
     existing.vacationMinNoticeDays, MIN_NOTICE_FLOOR, MAX_NOTICE);
   const vacationMaxRangeDays = readCount('vacationMaxRangeDays', 'Maximum range',
     existing.vacationMaxRangeDays, RANGE_FLOOR, RANGE_CEILING);
+  /* PROMPT 78's CEILING, THROUGH THE SAME READER AND THE SAME BOUNDS as the
+     vacation one above — 1 to 366 — so the two cannot come to disagree about
+     what a legal number of days is, and so the refusal reads in the studio's
+     own words rather than in a second validator's. */
+  const markMaxRangeDays = readCount('markMaxRangeDays', 'Maximum days for Leave until / On Site until',
+    existing.markMaxRangeDays, RANGE_FLOOR, RANGE_CEILING);
   if (vacationMaxRangeDays < vacationMinNoticeDays) {
     warnings.push('The maximum range is shorter than the notice period. That is allowed — '
       + 'they measure different things — but check it is what you meant.');
@@ -446,6 +485,7 @@ function validate(input = {}, { existing = cache, schedule = workSchedule.curren
       vacationEnabled: vacationEnabledNext,
       vacationRequireApproval, vacationMinNoticeDays, vacationMaxRangeDays, vacationEmailEnabled,
       vacationAutoTimesheet,
+      autoTimesheetMarks, markMaxRangeDays,
       vacationStopTimers,
     },
   };
@@ -477,6 +517,8 @@ const clauses = (s, { schedule = workSchedule.current() } = {}) => {
     `longest range ${Number(s.vacationMaxRangeDays) || DEFAULTS.vacationMaxRangeDays} day(s)`,
     `vacation email ${s.vacationEmailEnabled ? 'on' : 'off'}`,
     `vacation timesheet fill ${s.vacationAutoTimesheet ? 'on' : 'off'}`,
+    `marked leave/on-site timesheet fill ${s.autoTimesheetMarks ? 'on' : 'off'}`,
+    `longest marked range ${Number(s.markMaxRangeDays) || DEFAULTS.markMaxRangeDays} day(s)`,
     `vacation stops timers ${s.vacationStopTimers ? 'on' : 'OFF'}`,
   ];
 };
@@ -522,17 +564,18 @@ async function save(db, input, userId, { schedule = workSchedule.current(), toda
        (id, enabled, first_half_end_minutes, second_half_start_minutes, updated_by,
         vacation_enabled, vacation_require_approval, vacation_min_notice_days,
         vacation_max_range_days, vacation_email_enabled, vacation_stop_timers,
-        vacation_auto_timesheet)
-     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        vacation_auto_timesheet, auto_timesheet_marks, mark_max_range_days)
+     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON DUPLICATE KEY UPDATE
        enabled = $1, first_half_end_minutes = $2, second_half_start_minutes = $3, updated_by = $4,
        vacation_enabled = $5, vacation_require_approval = $6, vacation_min_notice_days = $7,
        vacation_max_range_days = $8, vacation_email_enabled = $9, vacation_stop_timers = $10,
-       vacation_auto_timesheet = $11`,
+       vacation_auto_timesheet = $11, auto_timesheet_marks = $12, mark_max_range_days = $13`,
     [v.enabled ? 1 : 0, v.firstHalfEndMinutes, v.secondHalfStartMinutes, userId || null,
       v.vacationEnabled ? 1 : 0, v.vacationRequireApproval ? 1 : 0,
       v.vacationMinNoticeDays, v.vacationMaxRangeDays, v.vacationEmailEnabled ? 1 : 0,
-      v.vacationStopTimers ? 1 : 0, v.vacationAutoTimesheet ? 1 : 0]
+      v.vacationStopTimers ? 1 : 0, v.vacationAutoTimesheet ? 1 : 0,
+      v.autoTimesheetMarks ? 1 : 0, v.markMaxRangeDays]
   ).catch(async (err) => {
     /* AN UNMIGRATED TABLE STILL SAVES THE COLUMNS IT HAS. A deployment
        part-way through its migration must not lose the ability to change the
@@ -631,6 +674,7 @@ module.exports = {
   load, isLoaded, current, leaveIdleEnabled,
   vacationEnabled, vacationApprovalRequired, vacationEmailEnabled, vacationStopTimers,
   minNoticeDays, maxRangeDays,
+  autoTimesheetMarks, markMaxRangeDays,
   prefill, split, windowFor, clock, readClock,
   validate, save, summarise, describeChange,
 };

@@ -5036,6 +5036,24 @@ async function ensureTlReview(db, log) {
  * by any of it. It also keeps the line linked to the request, which is what
  * lets a cancellation find exactly its own rows.
  *
+ * PROMPT 78 WIDENED WHAT IT POINTS AT, AND DID NOT ADD A SECOND COLUMN BESIDE
+ * IT. The same module now materialises three kinds of covered day — an approved
+ * vacation, an admin-marked Leave range and an admin-marked On Site range — so
+ * the value here is THE SYSTEM RANGE this line belongs to: a leave_requests id
+ * for a vacation, and a user_day_status range id for either admin mark. The
+ * name is narrower than the meaning, and it is kept because this column IS the
+ * read-only check: src/routes/timesheets.js refuses an edit or a delete when it
+ * is set, and a second link column would mean two definitions of "a system
+ * line" and a route that had to remember both. There is no foreign key, which
+ * is what makes pointing it at either table possible and was already a
+ * deliberate choice (a day that has excluded somebody's hours must outlive the
+ * record that caused it).
+ *
+ * WHICH of the three wrote it is timesheet_entries.system_source, below. It is
+ * what lets the exact-hours rule tell a system Leave line (which must never
+ * help somebody reach the requirement) from a system On Site line (which must,
+ * because they were at work).
+ *
  * timesheet_days.auto_submitted IS THE SAME CLAIM ABOUT A SUBMISSION. A day the
  * system submitted can be reopened by the system when the vacation is
  * cancelled; a day the PERSON submitted must not be, even if it falls inside
@@ -5063,6 +5081,29 @@ async function ensureVacationTimesheetColumns(db, log) {
     } catch (err) {
       if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
       log(`Schema: timesheet_entries is not there, so leave_request_id was skipped (${err.code}).`);
+    }
+  }
+
+  /* WHICH SOURCE MATERIALISED THIS LINE: vacation | leave | onsight.
+   *
+   * NULL FOR EVERY LINE A PERSON TYPED, and for every vacation line written
+   * before Prompt 78 — which is read as 'vacation', because that was the only
+   * source that existed when leave_request_id was the only marker. The
+   * materialiser states that fallback in one function so no reader guesses. */
+  const { rows: srcCol } = await db.query(
+    `SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'timesheet_entries'
+        AND COLUMN_NAME = 'system_source'`
+  ).catch(() => ({ rows: [] }));
+  if (!srcCol.length) {
+    try {
+      await db.query(
+        'ALTER TABLE timesheet_entries ADD COLUMN system_source VARCHAR(16) NULL AFTER leave_request_id'
+      );
+      log('Schema: added timesheet_entries.system_source — which source materialised this line.');
+    } catch (err) {
+      if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
+      log(`Schema: timesheet_entries is not there, so system_source was skipped (${err.code}).`);
     }
   }
 
@@ -5564,6 +5605,10 @@ async function ensureDayStatus(db, log) {
       -- window is subtracted from every figure), so all this governs is whether
       -- a timer is left sitting on a screen as though somebody were at work.
       vacation_stop_timers    TINYINT(1)  NOT NULL DEFAULT 1,
+      -- PROMPT 78: the admin-marked Leave / On Site fill, and how far a range
+      -- may reach. See the ALTER list below for the whole of both decisions.
+      auto_timesheet_marks    TINYINT(1)  NOT NULL DEFAULT 1,
+      mark_max_range_days     INT         NOT NULL DEFAULT 60,
       updated_by              CHAR(36)    NULL,
       updated_at              DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`));
@@ -5609,6 +5654,24 @@ async function ensureDayStatus(db, log) {
       -- being tidied away, and the request is never the authority on time —
       -- these rows are.
       request_id    CHAR(36)     NULL,
+      -- WHICH ON SITE CLIENT, for an onsight day, and NULL for everything else.
+      --
+      -- NOT client_id ABOVE, AND THAT IS THE POINT. The Timesheet's own
+      -- Non-Project > On Site form does not offer the studio's clients: its
+      -- "On Site Client" dropdown is a SUB-OPTION of the on_site category
+      -- (timesheet_sub_options.parent_key = 'on_site', labelled by
+      -- timesheet_categories.sub_label) and a line stores it in
+      -- timesheet_entries.non_project_sub. Prompt 78 asks the admin form to use
+      -- the same dropdown and the same source, so the value it collects is a
+      -- sub-option KEY and has no business in a column that is a clients
+      -- reference. client_id stays exactly as it was, for the rows that already
+      -- carry one and for an admin who records a client rather than a site.
+      --
+      -- A KEY AND NOT A FOREIGN KEY, like every other sub-option reference in
+      -- this schema: an option a Super Admin retires must not take the record
+      -- that somebody was on site with it, and the label is resolved for
+      -- display from the live list with a fallback to the key.
+      onsight_sub   VARCHAR(96)  NULL,
       -- The date while the row is live, NULL once it is cleared. A unique key
       -- over it is what makes "one active row per person per day" a fact about
       -- the schema instead of a race between two requests.
@@ -5616,7 +5679,8 @@ async function ensureDayStatus(db, log) {
       UNIQUE KEY uq_day_status_active (user_id, active_date),
       KEY idx_day_status_date (\`date\`, kind),
       KEY idx_day_status_user (user_id, \`date\`),
-      KEY idx_day_status_request (request_id)
+      KEY idx_day_status_request (request_id),
+      KEY idx_day_status_onsight_sub (onsight_sub)
     )`));
 
   /* An install made before the generated column existed keeps its rows and
@@ -5638,6 +5702,15 @@ async function ensureDayStatus(db, log) {
       await db.query('ALTER TABLE user_day_status ADD COLUMN request_id CHAR(36) NULL, '
         + 'ADD KEY idx_day_status_request (request_id)');
       log('  + user_day_status.request_id (vacation)');
+    } catch (err) { /* already there */ }
+  }
+  /* THE ON SITE CLIENT SUB-OPTION, for an install that predates Prompt 78. See
+     the column's own note in the CREATE above for why it is not client_id. */
+  if (cols.size && !cols.has('onsight_sub')) {
+    try {
+      await db.query('ALTER TABLE user_day_status ADD COLUMN onsight_sub VARCHAR(96) NULL, '
+        + 'ADD KEY idx_day_status_onsight_sub (onsight_sub)');
+      log('  + user_day_status.onsight_sub (the Timesheet\'s On Site Client)');
     } catch (err) { /* already there */ }
   }
   if (cols.size && !cols.has('active_date')) {
@@ -5676,6 +5749,26 @@ async function ensureDayStatus(db, log) {
        existed on a deployed database, and nobody can have expressed a
        preference about it. */
     ['vacation_auto_timesheet', 'TINYINT(1) NOT NULL DEFAULT 1'],
+    /* PROMPT 78. The same promise the column above makes, for the two marks an
+       admin makes by hand: an admin-marked Leave or On Site range fills the
+       person's timesheet in as each day arrives. DEFAULT 1 for the same reason
+       as its neighbour — the column has never existed on a deployed database,
+       so nobody can have expressed a preference about it — and OFF stops new
+       creation and nothing else: lines already written stay, and stay
+       submitted, because they record days the person really was away or on
+       site. */
+    ['auto_timesheet_marks', 'TINYINT(1) NOT NULL DEFAULT 1'],
+    /* HOW FAR AHEAD "Leave until" AND "On Site until" MAY REACH, in days
+       INCLUSIVE of the first. 60 is the brief's default and the same figure
+       vacation_max_range_days already carries, which is not a coincidence: a
+       studio that thinks sixty days is the right ceiling for a booked vacation
+       thinks the same about a marked one, and two different ceilings for the
+       same question would be two things to keep in step.
+       
+       SEPARATE ALL THE SAME, because the two are granted differently: a
+       vacation is asked for and approved, a mark is imposed by an admin, and a
+       studio may well want the imposed one shorter. */
+    ['mark_max_range_days', 'INT NOT NULL DEFAULT 60'],
   ]) {
     if (!ls.size || ls.has(col)) continue;
     try {
