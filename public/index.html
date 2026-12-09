@@ -22283,6 +22283,30 @@ async function renderTimesheetOptions(){
         </div>
       </div>
       <div class="rh-list">
+        <div class="rh-head"><h4>Timesheet asset</h4></div>
+        <div class="rh-grid">
+          <div class="rh-f rh-days">
+            <label class="rh-day"><input type="checkbox" id="tso_requireAssetOnProjectWork"${
+              s.requireAssetOnProjectWork?' checked':''}><span>Require an asset on project-work
+              lines</span></label>
+            <span class="rh-opt">
+              <strong>On by default, and it applies to everybody.</strong> With it on, a line of
+              <em>project work</em> must name the asset it was spent on: the Asset field on Add a
+              line is mandatory, &ldquo;No specific asset&rdquo; is no longer offered, and the hours
+              are always the figure the timer recorded rather than something typed. Time that is
+              not work on one asset goes in where it always did &mdash; as a
+              <strong>Non-Project</strong> category, a <strong>Project Meeting</strong> or a
+              <strong>TL&nbsp;Action</strong>, none of which ever asks for an asset.
+              Lines filed before this was switched on are <strong>never changed or deleted</strong>:
+              they show a small <em>No asset</em> marker in the week, and their hours and notes stay
+              editable so a day can still be brought to exactly its required figure &mdash; but
+              moving one to another project needs an asset like anything new.
+              Switching it off restores the optional field exactly as it was.
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="rh-list">
         <div class="rh-head"><h4>Timesheet report download</h4></div>
         <div class="rh-grid">
           <div class="rh-f rh-days">
@@ -22365,6 +22389,11 @@ async function renderTimesheetOptions(){
       requirePreviousDay: document.getElementById('tso_requirePreviousDay').checked,
       tlAction: document.getElementById('tso_tlAction').checked,
       projectMeeting: document.getElementById('tso_projectMeeting').checked,
+      /* SENT EVERY TIME, for the reason the comment below exportEnabled gives:
+         an absent boolean reads as "leave it as it was", so a page that only
+         sent it when ticked would leave a studio unable to turn it back off. */
+      requireAssetOnProjectWork:
+        document.getElementById('tso_requireAssetOnProjectWork').checked,
       /* SENT EVERY TIME, because the validator reads an absent boolean as
          "leave it as it was" and a page that never sent it would leave the one
          switch on this screen that nobody could then turn back on. */

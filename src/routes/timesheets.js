@@ -1138,6 +1138,16 @@ async function hoursFor(userId, { assetId, hours, date }, { exceptId = null } = 
  */
 const assetIsRequiredOn = (line) => {
   if (!policy().requireAssetOnProjectWork) return false;
+  /* THE NON-PROJECT GUARD IS A BACKSTOP, AND THAT IS WORTH SAYING OUT LOUD,
+     because a mutation run proved it cannot fire today: validateEntry refuses
+     a line carrying both a category and a project ("A line is either project
+     work or non-project time, not both"), so a non-project line reaches here
+     with no projectId and the last line below already answers false for it.
+     
+     It stays because it names the rule where the rule is read, and because the
+     invariant it leans on belongs to another function — one somebody could
+     loosen without ever opening this one. tests/asset-required.test.js pins
+     that invariant directly, so loosening it fails there first. */
   if (line.nonProject) return false;
   if (line.tlAction) return false;
   if (line.projectMeeting) return false;

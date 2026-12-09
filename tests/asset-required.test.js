@@ -146,6 +146,27 @@ test('the hours stay the clock\'s: choosing no asset does not open the field for
     'the old sentence survives once, for the switch being off');
 });
 
+test('the switch is on the Super Admin Settings screen, and is always sent', () => {
+  /* THE CONTROL ITSELF. A setting the server honours and no screen offers is a
+     setting a studio cannot change — which is how I nearly shipped this: the
+     rule, the route and the form were all done before anybody could turn it
+     off. */
+  assert.match(PAGE, /id="tso_requireAssetOnProjectWork"/, 'the check box exists');
+  assert.match(PAGE, /s\.requireAssetOnProjectWork\?' checked':''/,
+    'and it is drawn from the saved value, not left to default');
+  assert.match(PAGE, /Require an asset on project-work\s+lines/,
+    'labelled the way the brief names it');
+
+  /* SENT ON EVERY SAVE. The validator reads an absent boolean as "leave it as
+     it was", so a page that only sent it when ticked would leave a studio that
+     turned it on unable to turn it back off. Same trap exportEnabled and the
+     hours rule each carry a comment about. */
+  const save = PAGE.slice(PAGE.indexOf('maxDayHours: val(\'maxDayHours\')'));
+  assert.match(save.slice(0, 2000),
+    /requireAssetOnProjectWork:\s*\n?\s*document\.getElementById\('tso_requireAssetOnProjectWork'\)\.checked/,
+    'the save body carries it unconditionally');
+});
+
 test('the empty list says who can fix it, and the legacy marker is drawn', () => {
   assert.match(PAGE, /You have no assets in this project to log time against\. Ask your Team Lead to assign one, '\s*\n?\s*\+ 'or use Non-Project or Project Meeting\./,
     'the brief\'s own sentence, for a project with nothing to log against');
@@ -435,6 +456,27 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
         'project work, with no asset',
       ], 'off changes nothing else about what can be filed');
     });
+
+    await t.test('a non-project line can never carry a project, which is what exempts it',
+      async () => {
+        /* THE INVARIANT THE RULE LEANS ON, pinned here because it lives in
+           another function.
+           
+           assetIsRequiredOn() ends with `Boolean(line.projectId)`, so a
+           non-project line is exempt because it HAS no project — not because
+           of the `if (line.nonProject) return false` above it, which a
+           mutation run proved cannot fire. That makes this refusal, in
+           validateEntry, the thing actually protecting every Leave, Training
+           and Idle line in the studio from a mandatory asset. Loosen it and
+           the guard stops being a backstop and starts being the only defence,
+           so it is asserted where somebody changing it will see it. */
+        await setSwitch(true);
+        const res = await line('ana', { date: DAY(), hours: 1, nonProject: 'admin',
+          clientId: id.client, projectId: id.alpha });
+        assert.strictEqual(res.status, 400, JSON.stringify(res.body));
+        assert.match(res.body.error, /either project work or non-project time, not both/);
+        assert.strictEqual(res.body.field, 'nonProject');
+      });
 
     await t.test('a lead\'s TL Action line needs no asset, with the switch on', async () => {
       const day = DAY();

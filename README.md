@@ -7561,6 +7561,84 @@ Worth knowing when deciding: that rationale was written when Pending Actions hel
 project review workflow. It now also carries game feedback waiting on a lead, so the
 audience for the tab has widened even though the default has not.
 
+## An asset is mandatory on project-work lines
+
+On **Timesheet > Add a line**, the Asset dropdown used to be optional: it opened on
+"No specific asset", and a line filed that way was project time against nothing in
+particular. It is now **mandatory for every user**, governed by one Super Admin switch —
+Settings > Timesheet > **"Require an asset on project-work lines"**, on by default.
+
+**Four kinds of line are exempt, and the exemptions are the feature.** Each of them is
+something somebody files every week, and each has no asset *by design*:
+
+| Kind of line | Why it has no asset |
+| --- | --- |
+| any Non-Project category | Idle, Training, On Site, Leave, Holiday, Admin, Internal Meeting and anything a studio adds. The validator already refuses an asset on one outright. |
+| TL Action | A lead's own review time, not time on the thing reviewed. |
+| Project Meeting | A meeting is not about one asset. |
+| a system-generated line | Written by the materialiser for a covered day (Prompts 67, 78), never through the entry route — and Leave and On Site are non-project categories anyway. |
+
+Getting the requirement right and an exemption wrong makes Leave, or a lead's review, or a
+meeting **unfilable** — which is worse than the optional field this replaces. So
+`tests/asset-required.test.js` walks every kind of line with the switch both on and off, and
+asserts **as a set** that off differs in exactly three rows and nothing else.
+
+**"The same rule that feeds the dropdown, never a wider one."** The dropdown is
+`GET /api/assets/project/:projectId`, which narrows to your own assignments unless
+`permissions.seesWholeProject()` says you see the whole project — and that route's own
+comment says it must agree with `permissions.canViewAsset`, this application's one
+definition of "may this person see this asset". So the entry route asks `canViewAsset`. A
+wider rule is not a theoretical flaw: it means an asset nobody was offered can be filed
+against from a crafted request, and that asset's hours then carry somebody else's time. The
+equivalence is proved over HTTP — fetch the dropdown, then try **every** asset in the
+project through the real route, and compare the two sets — rather than by importing either
+side, which would only prove the function agrees with itself.
+
+**The hours are always the clock's now.** Picking no asset used to unlock the Hours field
+for typing, and that was the escape hatch this rule closes: the refusal for an asset with no
+recorded time even *recommended* it ("file the hours as project time without naming an
+asset"). With the rule on, the field stays read-only and empty until an asset says what to
+read, with no Flag box because there is no figure yet to flag, and that refusal now says to
+start the timer instead. The old sentence survives for the switch being off, because off
+restores today's behaviour **exactly**.
+
+**Legacy lines are not collateral.** A production studio holds thousands of asset-less
+project lines. None is rewritten or deleted, and each shows a small *"No asset"* marker in
+the week's list. Their **hours and notes stay editable** — a day whose hours must come to
+exactly the requirement cannot be fixed if the line holding the wrong figure has become
+read-only — while any edit that changes the **project** needs an asset like anything new.
+"Untouched" is *measured* against the stored row, not inferred from which fields the request
+names, so a page that posts the whole line on every save is not punished. (Changing the
+*kind* was already impossible before this prompt: an ordinary line cannot become a Project
+Meeting, it has to be deleted and re-added.)
+
+Read-only query for the counts on a real database:
+
+```sql
+SELECT CASE
+         WHEN e.non_project IS NOT NULL      THEN CONCAT('non-project: ', e.non_project)
+         WHEN e.leave_request_id IS NOT NULL  THEN 'system-generated'
+         WHEN e.project_meeting = 1           THEN 'project meeting'
+         WHEN e.tl_action IS NOT NULL         THEN CONCAT('TL action: ', e.tl_action)
+         ELSE 'PROJECT WORK (would now need an asset)'
+       END AS kind, COUNT(*) AS n
+  FROM timesheet_entries e WHERE e.asset_id IS NULL GROUP BY kind ORDER BY n DESC;
+```
+
+**One ordering worth knowing.** `hoursFor()` runs *before* the asset rule, because every
+limit below it applies to the figure that actually gets filed. So an asset with **no
+recorded time** is refused for that first, and `loggableAsset()`'s 404 is a backstop this
+route cannot reach — an id with no asset has no `work_sessions` rows either. Both refusals
+are correct; the tests record time against every asset first so each row reaches the rule
+rather than the clock.
+
+**The page decides nothing.** `tlAssetRequired()` reads the switch out of the week payload
+the Timesheet tab already fetches and applies the server's own three exemptions;
+`tlAssetBlank()` is the only place the empty option is spelt, so the four code paths that
+build the asset list cannot disagree about whether "No specific asset" is on offer; and
+`tlSyncSaveState()` — which already shut Add line when a calculated figure would not fit the
+day — now shuts it for a missing asset too. Two reasons, one button, one function.
+
 ## The Activity Log: a download is an action
 
 The Activity Log records every successful **state change** — POST, PUT, PATCH,
