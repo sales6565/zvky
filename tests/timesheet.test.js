@@ -397,6 +397,14 @@ test('the timesheet', { skip: cfg ? false : SKIP_REASON }, async (t) => {
          box a non-lead gets is this one and the box a lead gets is the one
          above. */
       projectMeeting: true,
+      /* AND WHETHER AN ASSET IS MANDATORY ON PROJECT WORK (Prompt 79), which
+         the form reads to label the field, drop "No specific asset" from it
+         and shut Add line until one is chosen. FALSE here because this suite
+         turns the studio switch off in t.before — its fixture files lines with
+         no asset by design, which is the behaviour the switch restores — and
+         pinned in this deep-equal so that turning the switch off is visible in
+         the payload rather than an absence somebody has to infer. */
+      requireAsset: false,
       /* AND WHETHER THE DOWNLOAD BUTTON EXISTS AT ALL, published beside
          tlAction for exactly the same reason and justified here as that
          deep-equal demands: the Timesheet tab already fetches this payload to

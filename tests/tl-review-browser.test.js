@@ -45,8 +45,14 @@ function fixture() {
 
   const actionBlock = cut('/* ---------- TL Action ----------',
     '/* What this line would make the day come to, as it is typed.', 'the TL Action block');
-  const lockBlock = cut('function tlLockHours(locked){',
+  const lockBlock = cut('function tlLockHours(locked, { flag = true } = {}){',
     "document.getElementById('tl_hours').addEventListener('input', tlRecalc);", 'tlLockHours');
+  /* AND THE ASSET-REQUIREMENT GROUP (Prompt 79), because tlRestoreAssetField
+     and tlLockHours both ask it whether an asset is mandatory before deciding
+     what to put back. Lifted rather than stubbed: a stub here would let the
+     page's own answer drift from what this suite proves about un-ticking. */
+  const assetBlock = cut('/* IS AN ASSET MANDATORY ON THIS LINE',
+    '/* ADD LINE IS SHUT WHILE THE FIGURE CANNOT BE FILED', 'the asset-requirement group');
   const syncBlock = cut('function syncTimesheetLine(){', '/* ---------- the second dropdown ----------',
     'syncTimesheetLine');
 
@@ -66,8 +72,10 @@ function fixture() {
   const declaredIn = (block) => new Set(
     [...block.matchAll(/^(?:const|let|var|function|async function)\s+([A-Za-z_$][\w$]*)/gm)].map((x) => x[1]));
   const FIXTURE_DECLARES = ['escapeHTML', 'can', 'api', 'tsState', 'tlDay', 'tlLoadAssets',
-    'tlRecalc', 'tlSuggest', 'tlSubOptionProblem', 'tlClearSubOption', 'tlSyncSubOptions'];
-  const blocks = [['TL Action', actionBlock], ['tlLockHours', lockBlock], ['syncTimesheetLine', syncBlock]];
+    'tlRecalc', 'tlSuggest', 'tlSubOptionProblem', 'tlClearSubOption', 'tlSyncSubOptions',
+    'tlSyncSaveState'];
+  const blocks = [['TL Action', actionBlock], ['tlLockHours', lockBlock], ['syncTimesheetLine', syncBlock],
+    ['the asset-requirement group', assetBlock]];
   for (const [label, block] of blocks) {
     const clash = FIXTURE_DECLARES.filter((n) => declaredIn(block).has(n));
     assert.deepStrictEqual(clash, [],
@@ -123,7 +131,14 @@ async function api(p, opts = {}){
    projects this reader LEADS (TL Action) and the projects they are on and do
    NOT lead (Project Meeting). The server computes them as complements over one
    reach, so a project in both would be a payload disagreeing with itself. */
-let tsState = { week: { workingDay: { tlAction: true, projectMeeting: true, maxHours: 8 },
+/* AN ASSET IS OPTIONAL HERE, SAID OUT LOUD. This suite is about what the two
+   boxes do to the form, and with Prompt 79's switch on, un-ticking hands back
+   a field whose figure comes from the clock and whose placeholder reads
+   "Choose an asset…" — a different assertion, covered in
+   tests/timesheet-asset-required-browser. Omitting the flag would have had the
+   same effect by accident; saying false makes it a decision. */
+let tsState = { week: { workingDay: { tlAction: true, projectMeeting: true, maxHours: 8,
+  requireAsset: false },
   tlActionProjects: [], projectMeetingProjects: [], days: [] }, draft: {} };
 let tlDay = '2026-03-12';
 /* The ordinary asset list, which the real one fetches. Stubbed because what it
@@ -135,10 +150,14 @@ async function tlLoadAssets(projectId){
     + (projectId ? '<option value="ord-1">ORD-1 — An Ordinary Asset</option>' : '');
 }
 function tlRecalc(){}
+/* ADD LINE'S OWN STATE is not what this suite drives — there is no button in
+   this fixture — but tlRestoreAssetField now ends by re-reading it. */
+function tlSyncSaveState(){ tlSyncAssetRequired(); }
 async function tlSuggest(){ window.__suggested = (window.__suggested || 0) + 1; }
 function tlSubOptionProblem(){ return ''; }
 function tlClearSubOption(){}
 function tlSyncSubOptions(){}
+${assetBlock}
 ${lockBlock}
 ${actionBlock}
 ${syncBlock}

@@ -113,8 +113,11 @@ function fixture() {
     "the submit button's renderer");
 
   /* THE HOURS FIELD'S HELPERS: tlRuleFor, tlRemainingCenti, tlSyncRemaining
-     (the max, the sentence and Fill remaining) and tlSyncSaveState (Add line). */
-  const fieldHelpers = cut('function tlRuleFor(day){', 'function tlLockHours(locked){',
+     (the max, the sentence and Fill remaining), the asset-requirement group
+     (Prompt 79) and tlSyncSaveState (Add line), which now reads both — the
+     time left today AND whether an asset is still to be chosen. One span, so
+     the two reasons Add line can be shut cannot be lifted apart. */
+  const fieldHelpers = cut('function tlRuleFor(day){', 'function tlLockHours(locked, { flag = true } = {}){',
     "the Hours field's helpers");
 
   /* AND THE FORM MARKUP THEY DRIVE, in two pieces because tl_suggest and the
@@ -141,6 +144,14 @@ function fixture() {
   <div id="host"></div>
   <!-- The add-line form, its real markup. -->
   <div id="form">
+    <!-- THE KIND OF TIME, ON NON-PROJECT (Prompt 79). Every line this suite
+         files is a Leave line, so this is what the form it drives actually
+         says — and it is what tlSyncSaveState asks before it considers an
+         asset at all, which is how this suite also proves the asset rule
+         leaves non-project time alone. The project-work side of that rule is
+         driven in tests/timesheet-asset-required-browser, which has the
+         whole Asset field. -->
+    <select id="tl_kind"><option value="non" selected>Non-project</option><option value="project">Project work</option></select>
     ${hoursField}
     ${actions}
   </div>
@@ -155,6 +166,11 @@ const escapeHTML = (s) => String(s === undefined || s === null ? '' : s)
 window.__toasts = [];
 function showToast(msg){ window.__toasts.push(String(msg)); document.getElementById('toast').textContent = msg; }
 function fmtDate(s){ return s ? String(s) : ''; }
+/* THE MEETING BOX'S READER. Never reached here — the kind is non-project, so
+   the asset rule answers "no" before it asks — but declared because the
+   lifted group names it, and a ReferenceError in a hoisted function is a
+   whole-script failure rather than a failing assertion. */
+const pmTicked = () => false;
 const tsState = { date: null, userId: null, week: null, people: [], draft: null };
 /* THE REFETCH tsHoursRefusal ASKS FOR, done for real against the server and
    recorded. The whole Time Sheet renderer is not what is under test — the

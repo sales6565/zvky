@@ -507,6 +507,13 @@ const workingDay = () => {
        studio-wide switch — and the endpoint refuses regardless, which is what
        makes the hiding a courtesy rather than the rule. */
     exportEnabled: policy().exportEnabled,
+    /* IS AN ASSET MANDATORY ON PROJECT WORK (Prompt 79). Sent with the week so
+       the form knows before anybody opens it — the label, the placeholder and
+       whether Add line is disabled all depend on it, and a form that asked when
+       it opened would draw the optional version first and change under
+       somebody's hands. The server refuses regardless, which is what makes the
+       page's version a courtesy rather than the rule. */
+    requireAsset: policy().requireAssetOnProjectWork,
   };
 };
 

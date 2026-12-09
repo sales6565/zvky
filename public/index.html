@@ -715,6 +715,10 @@ button.chat-status:focus-visible{outline:2px solid var(--focus-ring);outline-off
 /* The second dropdown's own error line — a load failure, or a choice not made.
    Brand accent, like every other refusal in a form on this page. */
 .tl-sub-err{font-size:11.5px;color:var(--brand-accent);margin:2px 0 0;}
+/* THE REQUIRED MARKER on a form label. One class, because a bare red
+   asterisk typed into the markup is the kind of thing that ends up a
+   different red on the next field. */
+.tl-req{color:var(--brand-accent);font-weight:700;}
 /* The second dropdown's choice on a filed line, and the marker on one whose
    option has since been retired — quieter than the category it sits beside,
    because it qualifies the category rather than competing with it. */
@@ -3157,13 +3161,19 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
         </label>
       </div>
       <!-- HIDDEN, LABEL AND ALL, while TL Action is ticked. Wrapped so the
-           heading goes with the field: a lone "Asset (optional)" above nothing
-           reads as a field that failed to load. Disabling it instead would
-           leave a greyed control asking to be filled in for a kind of line that
-           has no asset. -->
+           heading goes with the field: a lone "Asset" above nothing reads as a
+           field that failed to load. Disabling it instead would leave a greyed
+           control asking to be filled in for a kind of line that has no
+           asset. -->
       <div id="tl_assetWrap">
-        <label>Asset <span style="text-transform:none;letter-spacing:0;color:var(--ink-faint);">(optional)</span></label>
+        <!-- THE LABEL IS WRITTEN BY tlSyncAssetRequired(), not here, because
+             whether an asset is optional is the studio's setting and the page
+             holds no copy of it. A "(optional)" baked into the markup would be
+             a second answer to a question the server already answers in the
+             week payload. -->
+        <label id="tl_assetLabel">Asset</label>
         <select id="tl_asset"></select>
+        <div id="tl_assetErr" class="tl-sub-err"></div>
       </div>
     </div>
     <div id="tl_catFields" style="display:none;">
@@ -8852,7 +8862,14 @@ function openTimesheetLine(day){
   document.getElementById('tl_window').textContent =
     `${days}. A day over ${wd.maxHours} hours is flagged, not refused.`
     + (windowBits.length ? ` Lines can be filed ${windowBits.join(' and ')}.` : '')
-    + ' Pick an asset and this day\u2019s hours on it are worked out for you; leave, training and time with no asset are typed in.';
+    + (((w.workingDay||{}).requireAsset === false)
+      ? ' Pick an asset and this day\u2019s hours on it are worked out for you; leave, training and'
+        + ' time with no asset are typed in.'
+      /* AN ASSET IS MANDATORY ON PROJECT WORK, so the old sentence's second
+         half promised something the server refuses. Project hours are the
+         clock's; only non-project time is typed. */
+      : ' Project work is logged against an asset, and this day\u2019s hours on it are worked out for'
+        + ' you; leave, training and other non-project time are typed in.');
   document.getElementById('tl_cat').innerHTML =
     (w.nonProjectTypes||[]).map(n=>`<option value="${n.key}">${escapeHTML(n.label)}</option>`).join('');
   /* And the second dropdown for whichever category the list opens on. Drawn
@@ -8863,7 +8880,7 @@ function openTimesheetLine(day){
     '<option value="">Select a client…</option>' +
     state.clients.map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
   document.getElementById('tl_project').innerHTML = '<option value="">Choose a client first…</option>';
-  document.getElementById('tl_asset').innerHTML = '<option value="">No specific asset</option>';
+  document.getElementById('tl_asset').innerHTML = tlAssetBlank();
   // A FRESH FORM EVERY TIME, both boxes included.
   tlClearAction();
   document.getElementById('tl_actionWrap').style.display = 'none';
@@ -8939,11 +8956,15 @@ function tlRestoreAssetField(){
   document.getElementById('tl_hours').value = '';
   document.getElementById('tl_suggest').textContent = '';
   tlHelpText(false);
-  tlLockHours(false);
+  /* PUT BACK AS THE SETTING LEAVES IT, not unconditionally typed: un-ticking
+     TL Action on a studio where an asset is mandatory hands back a field whose
+     figure comes from the clock, and leaving it typeable here was the hole
+     that made the whole rule optional in practice. */
+  tlLockHours(tlAssetRequired(), { flag: false });
   tlRecalc();
   const projectId = document.getElementById('tl_project').value;
   if(projectId) tlLoadAssets(projectId);
-  else sel.innerHTML = '<option value="">No specific asset</option>';
+  else { sel.innerHTML = tlAssetBlank(); tlSyncSaveState(); }
 }
 
 /* WHICH SENTENCE SITS UNDER THE HOURS FIELD. The standing one explains a figure
@@ -9175,14 +9196,91 @@ function tlSyncRemaining(){
   tlSyncSaveState();
 }
 
+/* IS AN ASSET MANDATORY ON THIS LINE, as the page understands it.
+ *
+ * THE SETTING IS THE SERVER'S — week.requireAsset — and the three exemptions
+ * are the same three the server applies: a non-project line has no asset field
+ * at all, and TL Action and Project Meeting hide it. The page never decides
+ * any of this; it draws the answer. The server refuses regardless, which is
+ * what makes everything below a courtesy rather than the rule.
+ */
+function tlAssetRequired(){
+  const week = tsState.week || {};
+  const wd = week.workingDay || {};
+  if(wd.requireAsset === false) return false;
+  if(document.getElementById('tl_kind').value !== 'project') return false;
+  /* THE TWO TICKS, read off the live form rather than remembered: the asset
+     field is hidden while either is set, and a hidden field is not a field
+     somebody can be asked to fill in. */
+  if(document.getElementById('tl_action').checked) return false;
+  if(pmTicked()) return false;
+  return true;
+}
+
+/* THE EMPTY OPTION AT THE TOP OF THE ASSET LIST.
+ *
+ * Four places build that list, and before Prompt 79 each of them typed
+ * "No specific asset" itself. That option IS the choice the server now
+ * refuses, so one of them still offering it would be a form inviting a line
+ * that cannot be filed — which is why the text is computed here and nowhere
+ * else. When an asset is optional the old wording is unchanged.
+ */
+function tlAssetBlank(){
+  return tlAssetRequired()
+    ? '<option value="">Choose an asset\u2026</option>'
+    : '<option value="">No specific asset</option>';
+}
+
+/* THE LABEL, THE PLACEHOLDER AND THE SENTENCE UNDER THE FIELD.
+ *
+ * Called wherever the answer can change — the kind, the project, the two ticks,
+ * the asset itself — so there is one function that makes the field look like
+ * what it is rather than four places that each remember to.
+ */
+function tlSyncAssetRequired(){
+  const label = document.getElementById('tl_assetLabel');
+  const sel = document.getElementById('tl_asset');
+  const err = document.getElementById('tl_assetErr');
+  if(!label || !sel || !err) return;
+  const required = tlAssetRequired();
+  label.innerHTML = required
+    ? 'Asset <span class="tl-req" aria-hidden="true">*</span>'
+    : 'Asset <span style="text-transform:none;letter-spacing:0;color:var(--ink-faint);">(optional)</span>';
+  sel.required = required;
+  /* THE EMPTY LIST IS ITS OWN MESSAGE, and it is the one that matters: a
+     required dropdown with nothing in it is a dead end, and somebody staring
+     at it needs to be told who can fix it rather than left to guess. Counted
+     off the real options, so a project whose assets did not load reads the
+     same as one with none — which is honest, because to this person they are
+     the same thing. */
+  const options = [...sel.options].filter(o => o.value);
+  if(!required){ err.textContent = ''; return; }
+  if(!document.getElementById('tl_project').value){ err.textContent = ''; return; }
+  err.textContent = options.length
+    ? (sel.value ? '' : 'Select the asset you worked on.')
+    : 'You have no assets in this project to log time against. Ask your Team Lead to assign one, '
+      + 'or use Non-Project or Project Meeting.';
+}
+
 /* ADD LINE IS SHUT WHILE THE FIGURE CANNOT BE FILED, which is the case the
    brief names: a line whose hours are CALCULATED FROM THE CLOCK and are more
    than the day has room for. Nothing can be typed to fix it — the field is
-   locked — so the button has to say so rather than fail on the press. */
+   locked — so the button has to say so rather than fail on the press.
+   
+   AND SHUT WHILE A REQUIRED ASSET IS UNCHOSEN (Prompt 79), which is the other
+   case where pressing it could only fail. Both in one function, because there
+   is one button and a second place deciding its state is how a button comes to
+   be enabled for one reason and disabled for another. */
 function tlSyncSaveState(){
   const btn = document.getElementById('tl_save');
   const field = document.getElementById('tl_hours');
   if(!btn || !field) return;
+  tlSyncAssetRequired();
+  if(tlAssetRequired() && !document.getElementById('tl_asset').value){
+    btn.disabled = true;
+    btn.title = 'Choose the asset you worked on.';
+    return;
+  }
   const draft = tsState.draft || {};
   const left = tlRemainingCenti(draft.day, draft.ownCenti || 0);
   if(left === null){ btn.disabled = false; btn.title = ''; return; }
@@ -9193,16 +9291,24 @@ function tlSyncSaveState(){
     ? `This line is more than the time left today (${tsHours(left)}).` : '';
 }
 
-function tlLockHours(locked){
+/* `flag` is false for the one locked state that is NOT a figure: an asset
+   mandatory and none chosen yet (Prompt 79). The field is read-only there
+   because for project work the hours are always the clock's — the owner's
+   instruction is that nothing is typed — but there is no figure yet to flag,
+   so the flag box stays away until there is. */
+function tlLockHours(locked, { flag = true } = {}){
   const field = document.getElementById('tl_hours');
   if(!field) return;
   field.readOnly = Boolean(locked);
   field.classList.toggle('locked', Boolean(locked));
   field.title = locked
-    ? 'Worked out from what you recorded on this asset on this day. Flag it below if it looks wrong.'
+    ? (flag
+      ? 'Worked out from what you recorded on this asset on this day. Flag it below if it looks wrong.'
+      : 'Choose the asset you worked on; this day\u2019s hours on it are filled in here.')
     : '';
-  document.getElementById('tl_flagWrap').style.display = locked ? '' : 'none';
-  if(!locked){
+  const showFlag = Boolean(locked) && flag;
+  document.getElementById('tl_flagWrap').style.display = showFlag ? '' : 'none';
+  if(!showFlag){
     document.getElementById('tl_flag').checked = false;
     document.getElementById('tl_flagNote').value = '';
     document.getElementById('tl_flagNoteWrap').style.display = 'none';
@@ -9535,7 +9641,7 @@ document.addEventListener('click', (e)=>{
 document.getElementById('tl_client').addEventListener('change', async e=>{
   const sel = document.getElementById('tl_project');
   sel.innerHTML = '<option value="">Loading…</option>';
-  document.getElementById('tl_asset').innerHTML = '<option value="">No specific asset</option>';
+  document.getElementById('tl_asset').innerHTML = tlAssetBlank();
   if(!e.target.value){ sel.innerHTML = '<option value="">Choose a client first…</option>'; return; }
   try{
     const { projects } = await api('/projects');
@@ -9551,13 +9657,21 @@ document.getElementById('tl_client').addEventListener('change', async e=>{
    Action, which has to put back the list it replaced. */
 async function tlLoadAssets(projectId){
   const sel = document.getElementById('tl_asset');
-  sel.innerHTML = '<option value="">No specific asset</option>';
-  if(!projectId) return;
+  sel.innerHTML = tlAssetBlank();
+  if(!projectId){ tlSyncSaveState(); return; }
   try{
     const { assets } = await api('/assets/project/'+projectId);
-    sel.innerHTML = '<option value="">No specific asset</option>' +
+    sel.innerHTML = tlAssetBlank() +
       assets.map(a=>`<option value="${a.id}">${escapeHTML(a.code)} — ${escapeHTML(a.name)}</option>`).join('');
-  }catch{ /* a project with no readable assets still takes non-asset time */ }
+  }catch{
+    /* A PROJECT WHOSE ASSETS DID NOT LOAD now reads as a project with none,
+       which it has to: with an asset mandatory there is nothing to file
+       against either way, and tlSyncAssetRequired() says who can fix it. */
+  }
+  /* AND THE FORM RE-READ AFTERWARDS, because the list is what decides both
+     the sentence under the field and whether Add line can be pressed: an
+     empty list is a dead end somebody has to be told about. */
+  tlSyncSaveState();
 }
 
 document.getElementById('tl_project').addEventListener('change', async e=>{
@@ -9576,10 +9690,12 @@ document.getElementById('tl_project').addEventListener('change', async e=>{
 });
 document.getElementById('tl_asset').addEventListener('change', e=>{
   if(!e.target.value){
-    /* No asset, nothing to calculate from — the field goes back to being
+    /* NOTHING CHOSEN. With an asset optional the field goes back to being
        typed, which is how leave, training and unattributed project time have
-       always been filed. */
-    tlLockHours(false);
+       always been filed. With one mandatory there is nothing to type: the
+       figure for project work is always the clock's, so the field stays
+       read-only and empty until an asset says what to read. */
+    tlLockHours(tlAssetRequired(), { flag: false });
     document.getElementById('tl_hours').value = '';
     document.getElementById('tl_suggest').textContent = '';
     tlRecalc();
