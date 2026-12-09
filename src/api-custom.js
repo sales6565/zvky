@@ -79,7 +79,28 @@ async function timesheetEntries(db, dataset, parsed, { projectIds = null } = {})
      opacity is correct for a caller and is why the test asserts 200 on every
      dataset rather than trusting the absence of a complaint. */
   const include = exporter.parseInclude(parsed.filters.include);
-  if (!include.ok) return { error: { status: 400, field: 'include', error: include.error } };
+  if (!include.ok) {
+    /* THE REFUSAL DOES NOT ECHO WHAT WAS SENT, and the exporter's own does.
+     *
+     * parseInclude() builds its message as `"${unknown[0]}" is not a kind of
+     * time`, which is right for the download's modal — a person sees their own
+     * typo back. On a public API it means an arbitrary query value is reflected
+     * into a response body, which is a small reflection in its own right and
+     * which made the injection fuzz unreadable: a refusal quoting
+     * "1' union select token_hash from api_clients" looks exactly like a leak
+     * when it is an echo. So this path says the same thing without the quote.
+     *
+     * THE EXPORTER IS LEFT ALONE: its message is correct where it is used, and
+     * changing a shared module to suit one caller is how a sentence comes to
+     * read oddly in both places. */
+    return {
+      error: {
+        status: 400, field: 'include',
+        error: `include takes ${exporter.INCLUDE_ALL.join(', ')}, or both of them separated by `
+          + 'a comma. The default is both.',
+      },
+    };
+  }
   if (include.include.length === 1) {
     where.push(include.include[0] === exporter.INCLUDE_PROJECTS
       ? 'e.non_project IS NULL' : 'e.non_project IS NOT NULL');

@@ -153,7 +153,34 @@ async function rowsFor(db, { projectIds = [], query = {} } = {}) {
   if (query.to) add(`${FINISHED_AT} <= ?`, `${query.to} 23:59:59`);
 
   const { rows } = await db.query(`${SELECT_SQL}\n      WHERE ${where.join(' AND ')}`, params);
-  return rows;
+
+  /* TWO FIELDS NORMALISED HERE, AND THIS IS THE WHOLE POINT OF THE FILE.
+   *
+   * src/reports.js exclusionReason() reads `submitted` and `outsourced`, and
+   * neither is a column: the first is "has this been submitted at least once",
+   * derived from the round count, and the second is MySQL's 1/0 read as a
+   * boolean. The Reports route used to derive both itself, immediately after
+   * running this query.
+   *
+   * WHAT HAPPENED WHEN THEY STAYED THERE: the Reporting API called this
+   * function, got rows without `submitted`, and exclusionReason() read
+   * undefined as "never submitted" — so every asset the screen included, the
+   * API excluded, with a plausible-looking reason. The parity test caught it,
+   * which is exactly what that test is for; nothing about either response
+   * looked wrong on its own.
+   *
+   * So the shape a consumer needs comes from the function that gathers it. The
+   * LABELS stay with the caller, because resolving a key to the studio's own
+   * word is a presentation decision and each screen makes it from its own
+   * reference lists. */
+  return rows.map((row) => ({
+    ...row,
+    // An asset is in the report once it has been submitted at least once —
+    // before that there is nothing to have been efficient about.
+    submitted: Number(row.rounds) > 0,
+    // From MySQL as 1 or 0; every consumer reads a boolean.
+    outsourced: Boolean(Number(row.outsourced)),
+  }));
 }
 
 module.exports = { rowsFor, FINISHED_AT, FILTERS, SELECT_SQL };

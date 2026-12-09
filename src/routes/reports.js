@@ -87,13 +87,12 @@ async function buildReport(req) {
     scopes = labelFrom('asset_types');
   }
 
+  /* `submitted` AND `outsourced` ARRIVE ALREADY NORMALISED, from
+     src/efficiency-rows.js — see the note there for why they moved. Only the
+     LABELS are resolved here, because turning a key into the studio's own word
+     is this screen's job and it reads its own reference lists to do it. */
   const prepared = rows.map((r) => ({
     ...r,
-    // An asset is in the report once it has been submitted at least once —
-    // before that there is nothing to have been efficient about.
-    submitted: Number(r.rounds) > 0,
-    // From MySQL as 1 or 0; every consumer below reads a boolean.
-    outsourced: Boolean(Number(r.outsourced)),
     categoryLabel: categories.get(r.category) || r.category,
     typeLabel: scopes.get(r.type) || r.type,
   }));
