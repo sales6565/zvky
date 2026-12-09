@@ -425,9 +425,26 @@ test('the tab icon, end to end', { skip: cfg ? false : SKIP_REASON }, async (t) 
 
     const removal = await as('root', '/branding/favicon', { method: 'DELETE' });
     assert.strictEqual(removal.status, 200);
-    const [latest] = await sql(cfg,
-      `SELECT summary FROM activity_log WHERE action = ? ORDER BY seq DESC LIMIT 1`,
-      ['settings.branding.favicon']);
+    /* POLLED, NOT READ ONCE, and this was an intermittent false failure before
+       it was: src/middleware/activity.js writes the log line from
+       res.on('finish') and deliberately does not await it, so a DELETE can
+       answer 200 before its own row exists. Reading ORDER BY seq DESC LIMIT 1
+       the instant the request returned therefore handed back the UPLOAD's row
+       — "Set the browser tab icon to tab-icon.png" — and the suite failed
+       saying the removal was not recorded, about a removal that was recorded a
+       few milliseconds later. It passed alone and failed in the full run,
+       which is the signature of exactly this. The same unsoundness was fixed
+       in tests/chat-activity.test.js, in the same shape. */
+    let latest = null;
+    for (let i = 0; i < 30 && !(latest && /Removed/.test(latest.summary)); i += 1) {
+      [latest] = await sql(cfg,
+        `SELECT summary FROM activity_log WHERE action = ? ORDER BY seq DESC LIMIT 1`,
+        ['settings.branding.favicon']);
+      if (!(latest && /Removed/.test(latest.summary))) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+    assert.ok(latest, 'an entry for the removal exists');
     assert.match(latest.summary, /Removed/, 'the removal is on the record too');
   });
 
