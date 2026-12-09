@@ -1898,6 +1898,47 @@ const GROUPS = [
     ],
   },
   {
+    key: 'api',
+    label: 'Reporting API',
+    permissions: [
+      {
+        key: 'api.manage',
+        label: 'Manage Reporting API Clients',
+        /* SUPER ADMIN ONLY, and unlike most keys in this file that is not a
+           starting position a studio is expected to move.
+         *
+         * Issuing a reporting token hands a machine somewhere a standing,
+         * unattended read of the studio's clients, projects, hours and
+         * efficiency — for up to a year, from any address unless an allowlist
+         * is set. That is a wider reach than any single screen in this
+         * application gives a person, and it is granted without anybody being
+         * present when it is used. So it sits with whoever already holds the
+         * permissions screen itself, and it is marked danger so the Settings UI
+         * says so when somebody grants it through a role group.
+         *
+         * It is still grantable: a studio with a dedicated data team may want
+         * them to issue their own tokens, and refusing that outright would mean
+         * sharing a Super Admin account instead, which is worse. */
+        impliedBy: has('managePermissions'),
+        danger: true,
+        describe: 'Create, rotate and revoke the tokens that let an outside tool — Power BI, '
+          + 'Excel, a script — read Forge data. Each one asks for your own password again. A '
+          + 'token is shown once and never again.',
+      },
+      {
+        key: 'api.view_log',
+        label: 'See Reporting API Usage',
+        /* SEPARATE FROM api.manage, and that split is the point: reading the
+           usage log is how somebody notices a token being used from an address
+           or at an hour nobody expected, and that is a job worth giving to
+           people who are not allowed to issue tokens themselves. */
+        impliedBy: has('managePermissions'),
+        describe: 'Which outside tool pulled which dataset, when, from where, how many rows and '
+          + 'how long it took. The log never contains tokens or the data that was pulled.',
+      },
+    ],
+  },
+  {
     /* The Dev & QA integration.
      *
      * ITS OWN GROUP, not a corner of Settings / Admin, for the same reason Chat and

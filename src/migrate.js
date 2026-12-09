@@ -3704,6 +3704,224 @@ async function ensureHistorySettings(db, log) {
   if (!existed) log('Schema: added history_settings — the My History tab.');
 }
 
+/* ===========================================================================
+ * THE READ-ONLY REPORTING API (Prompt 80).
+ *
+ * Three tables, and one additive column on six existing ones. Everything here
+ * is new; nothing existing changes shape.
+ *
+ * ===========================================================================
+ * WHY A SECOND SET OF CLIENT TABLES AND NOT integration_clients.
+ *
+ * This studio already has an external API — the Dev & QA integration — with
+ * its own clients, its own credentials and its own management screen. Reusing
+ * that table was the first thing considered and it is the wrong answer, for
+ * reasons that are about the model rather than about tidiness:
+ *
+ *   A DIFFERENT CREDENTIAL. The integration authenticates with a key AND an
+ *     HMAC signature over the request body, because it WRITES: a signature is
+ *     what proves the body arrived as sent. This API only reads, has no body,
+ *     and is meant to be called from Power Query and curl — which cannot sign.
+ *     A bearer token is the right credential for a read, and putting two
+ *     credential schemes in one table means every verify has to ask which kind
+ *     a row is before it can check it.
+ *   A DIFFERENT REACH. An integration credential holds `allowed_actions`, the
+ *     resource families it may touch. A reporting client holds DATASETS plus an
+ *     optional restriction to specific projects plus a separate scope for
+ *     contact details. Those are not the same list and must not drift into
+ *     each other: widening a dataset scope must never widen what can be
+ *     written.
+ *   A DIFFERENT LIFETIME. A reporting token expires — 90 days by default — and
+ *     rotates with a grace window. The integration's key does neither.
+ *
+ * So: separate tables, separate middleware, separate permission. What IS shared
+ * is everything that should be: the SHA-256-of-a-high-entropy-token storage
+ * (see integration_clients for the argument against bcrypt here), the prefix
+ * column for identifying a credential on screen, src/ip-match.js for CIDRs, and
+ * src/step-up.js for re-typing a password before issuing one.
+ */
+async function ensureReportingApi(db, log) {
+  const existed = (await columnsOf(db, 'api_clients')).size > 0;
+
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS api_settings (
+      id            TINYINT     NOT NULL PRIMARY KEY,
+      /* OFF, and this one is not a close call. Every switch in this
+         application ships off if it STOPS somebody doing something and on if
+         it only SHOWS something — and this one neither stops nor shows: it
+         OPENS A NEW DOOR onto the studio's business data from outside the
+         browser. A door ships shut. */
+      enabled       TINYINT(1)  NOT NULL DEFAULT 0,
+      updated_by    CHAR(36)    NULL,
+      updated_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  await db.query('INSERT IGNORE INTO api_settings (id) VALUES (1)');
+
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS api_clients (
+      id            CHAR(36)     NOT NULL PRIMARY KEY,
+      -- What a person calls it on screen. A credential nobody can name is one
+      -- nobody dares revoke.
+      \`name\`        VARCHAR(191) NOT NULL,
+      /* THE TOKEN IS NOT HERE AND MUST NEVER BE. A SHA-256 of it as 64 hex
+         characters, for the reason integration_clients states at length: the
+         token is long and random so there is nothing to guess, and what matters
+         instead is that verifying one costs a single indexed read. UNIQUE, so
+         presenting a token is one lookup rather than a scan. */
+      token_hash    CHAR(64)     NOT NULL,
+      /* The first few characters, in clear, so the list can tell two
+         credentials apart. Identifies a token to somebody who already has it
+         and reveals nothing to anybody who does not. */
+      token_prefix  VARCHAR(16)  NULL,
+      /* THE PREVIOUS TOKEN, DURING A ROTATION, and the moment it stops
+         working. Rotation exists so a running report is not broken by the
+         studio issuing a new token: both answer until the grace window ends.
+         NULL in both means no rotation is in flight. */
+      prev_token_hash CHAR(64)   NULL,
+      prev_expires_at DATETIME   NULL,
+      /* WHICH DATASETS, as a sorted CSV of dataset names, plus the separate
+         scope users.contact for email addresses. Same shape
+         integration_clients.allowed_actions uses and for the same reasons:
+         read back whole on every request, never queried by element, legible in
+         a database client without a parser. */
+      scopes        VARCHAR(1000) NOT NULL DEFAULT '',
+      /* OPTIONALLY RESTRICTED TO PROJECTS, as a CSV of project ids. Empty
+         means the whole studio. A restricted client is REFUSED the datasets
+         that cannot be narrowed to a project rather than served a filtered
+         version of them — see src/api-registry.js. */
+      project_ids   TEXT         NULL,
+      /* WHEN IT STOPS WORKING. Not nullable: a reporting token that never
+         expires is one nobody ever revisits. 90 days by default, 365 at most,
+         both enforced in src/api-clients.js rather than here, because a CHECK
+         could not express "90 days from when it was issued". */
+      expires_at    DATETIME     NOT NULL,
+      /* ADDRESSES THIS TOKEN MAY BE PRESENTED FROM, as a CSV of CIDRs or plain
+         addresses, matched by src/ip-match.js. Empty means anywhere, which is
+         what a cloud report tool needs. */
+      ip_allowlist  VARCHAR(1000) NULL,
+      -- Requests per minute for this client alone. The studio-wide limiter in
+      -- server.js still applies on top.
+      rate_per_min  SMALLINT     NOT NULL DEFAULT 60,
+      -- Revoked is immediate and permanent; a revoked row is kept so the log
+      -- still names what called.
+      is_active     TINYINT(1)   NOT NULL DEFAULT 1,
+      revoked_at    DATETIME     NULL,
+      last_used_at  DATETIME     NULL,
+      -- A running count, so the list can show use without aggregating the log.
+      call_count    BIGINT       NOT NULL DEFAULT 0,
+      created_by    CHAR(36)     NULL,
+      created_by_email VARCHAR(191) NULL,
+      created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_api_clients_hash (token_hash),
+      KEY idx_api_clients_prev (prev_token_hash),
+      KEY idx_api_clients_active (is_active, expires_at)
+    )`));
+
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS api_call_log (
+      id            BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      /* NULL for a call that never got past authentication, which is exactly
+         the call worth having a row for. The name is denormalised so a revoked
+         and deleted client still reads. */
+      client_id     CHAR(36)     NULL,
+      client_name   VARCHAR(191) NULL,
+      dataset       VARCHAR(64)  NULL,
+      /* THE QUERY STRING, SANITISED, never the raw one: src/api-log.js keeps
+         the declared filter names and drops everything else, so a token
+         somebody wrongly put in the URL cannot land here. */
+      query         VARCHAR(500) NULL,
+      status        SMALLINT     NOT NULL,
+      -- How many rows went out. Never WHICH rows: this log says that a pull
+      -- happened, never what it contained.
+      rows_returned INT          NULL,
+      duration_ms   INT          NULL,
+      ip            VARCHAR(45)  NULL,
+      KEY idx_api_call_log_at (at),
+      KEY idx_api_call_log_client (client_id, at)
+    )`));
+
+  /* ===========================================================================
+   * updated_at WHERE THERE WAS NONE, and this is the one part of this migration
+   * that touches existing tables.
+   *
+   * WHY IT IS NEEDED. Incremental pulls are the whole point of a reporting API:
+   * a report asks for what changed since its last run rather than re-reading
+   * the studio every hour. That needs a column that moves when a row is
+   * EDITED, and the survey for this prompt found that most of the tables worth
+   * exposing have only created_at:
+   *
+   *   had updated_at already   clients, projects, timesheet_entries,
+   *                            studio_holidays
+   *   had created_at only      assets, asset_events, timesheet_days, users
+   *   had neither              work_sessions, user_day_status
+   *
+   * Serving created_at AS updated_since would have been the quiet option and it
+   * is the dangerous one: every edit — a status change, a reassignment, a
+   * man-hours correction, a day being reopened — would be invisible to an
+   * incremental pull, so a report would silently drift from the studio and
+   * nobody would see it happen. A column that moves is the only honest answer.
+   *
+   * WHY IT IS SAFE. DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP is
+   * maintained by the database, so no existing code changes and no write path
+   * has to remember anything. Existing rows get the moment the ALTER runs,
+   * which means the first incremental pull after this deploy returns
+   * everything — correct, and stated in the docs panel.
+   *
+   * APPEND-ONLY TABLES ARE LEFT ALONE. asset_events never changes after it is
+   * written, so its created_at IS its updated time and the registry declares
+   * that; adding a second column that would always equal the first is waste.
+   * Each dataset names its own column in src/api-registry.js, and a test
+   * asserts every dataset has one and that it is indexed.
+   */
+  for (const [table, after] of [
+    ['assets', 'created_at'],
+    ['work_sessions', null],
+    ['timesheet_days', 'created_at'],
+    ['user_day_status', null],
+    ['users', 'created_at'],
+  ]) {
+    const cols = await columnsOf(db, table);
+    if (!cols.size || cols.has('updated_at')) continue;
+    await db.query(`ALTER TABLE \`${table}\` ADD COLUMN updated_at DATETIME NOT NULL `
+      + `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+      + (after ? ` AFTER \`${after}\`` : ''));
+    log(`Schema: added ${table}.updated_at — incremental pulls for the Reporting API.`);
+  }
+
+  /* AND AN INDEX ON EVERY COLUMN THE API FILTERS OR SORTS BY, because this runs
+     on shared hosting where a full scan of the largest table is the difference
+     between a report and a timeout. One index per (dataset, updated column) and
+     one per date column a dataset ranges over. IF NOT EXISTS is not available
+     for ADD INDEX on this MariaDB, so each is checked first. */
+  const indexes = [
+    ['assets', 'idx_assets_updated', '(updated_at)'],
+    ['assets', 'idx_assets_project_id', '(project_id, id)'],
+    ['work_sessions', 'idx_ws_updated', '(updated_at)'],
+    ['work_sessions', 'idx_ws_user_started', '(user_id, started_at)'],
+    ['timesheet_days', 'idx_tsd_updated', '(updated_at)'],
+    ['timesheet_days', 'idx_tsd_date', '(work_date)'],
+    ['user_day_status', 'idx_uds_updated', '(updated_at)'],
+    ['timesheet_entries', 'idx_tse_updated', '(updated_at)'],
+    ['clients', 'idx_clients_updated', '(updated_at)'],
+    ['projects', 'idx_projects_updated', '(updated_at)'],
+    ['users', 'idx_users_updated', '(updated_at)'],
+    ['asset_events', 'idx_ae_created', '(created_at)'],
+    ['studio_holidays', 'idx_holidays_updated', '(updated_at)'],
+  ];
+  for (const [table, name, cols] of indexes) {
+    if (!(await columnsOf(db, table)).size) continue;
+    const { rows } = await db.query(
+      `SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = $1 AND INDEX_NAME = $2 LIMIT 1`,
+      [table, name]
+    );
+    if (rows.length) continue;
+    await db.query(`ALTER TABLE \`${table}\` ADD INDEX \`${name}\` ${cols}`)
+      .catch((err) => log(`Schema: index ${name} on ${table} not added — ${err.sqlMessage || err.message}`));
+  }
+
+  if (!existed) log('Schema: added api_settings, api_clients and api_call_log — the Reporting API.');
+}
+
 async function ensureTimesheetDayUnlocks(db, log) {
   /* columnsOf() is the helper this file already has; an empty set means the
      table is not there yet, which is the only thing this needs to know. */
@@ -6748,6 +6966,13 @@ const STEPS = [
      knows whether the tab is switched on. */
   ['office file server', ensureServerTab],
   ['server settings mirror', (db) => require('./server-settings').load(db)],
+  /* AFTER everything it adds a column or an index to — assets, work_sessions,
+     timesheet_days, user_day_status, users — and after projects and clients,
+     whose updated_at columns earlier steps add. Its mirror loads straight
+     after, like every other settings mirror, so the first request already
+     knows whether the API is switched on. */
+  ['reporting API', ensureReportingApi],
+  ['reporting API mirror', (db) => require('./api-settings').load(db)],
   ['studio theme', ensureTheme],
   ['studio theme mirror', (db) => require('./theme').load(db)],
 ];
