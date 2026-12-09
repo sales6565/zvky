@@ -28112,6 +28112,14 @@ const NOTIF_TITLES = {
      underneath carries the diagnosis; the title's job is to say which screen to
      open. See KINDS.backup in src/notifications.js. */
   backup: 'The backup needs attention',
+  /* REPEATED REPORTING API REFUSALS. The same shape as the three lines above —
+     a guard that trips where nobody is looking — and raised only to holders of
+     api.manage, because the one useful response is to open the usage log and
+     see which address is trying. Worded as the API rather than as "tokens",
+     since the person reading it may never have issued one: what they need to
+     know is which surface is being knocked on. The sentence underneath carries
+     the count and the window. */
+  api_auth_failures: 'Reporting API calls are being refused',
 };
 const notifTitle = (n) => (n && NOTIF_TITLES[n.kind]) || 'Something needs your attention';
 

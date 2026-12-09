@@ -329,12 +329,18 @@ test('the artist\'s side of TL Feedbacks is the one that already existed', () =>
 
 test('asking for changes creates no round, on either path', () => {
   /* A ROUND IS A SUBMISSION in this application — reports count asset_versions
-     rows, see the rounds sub-select in src/routes/reports.js — so neither of the
+     rows, see the rounds sub-select in src/efficiency-rows.js — so neither of the
      two ways of asking for changes creates one, and the artist's resubmission
      creates exactly one whichever asked. That is what makes double counting
      impossible rather than merely unlikely: there is nothing to count twice.
      Asserted on the source of the query, because the invariant is the query. */
-  const reports = SRC('routes/reports.js');
+  /* /* MOVED, NOT CHANGED. This SELECT lived in src/routes/reports.js until the
+     read-only Reporting API needed the same rows; rather than let the API carry
+     a second copy of the query that decides which assets count and what a round
+     is, it moved whole into src/efficiency-rows.js, which the route and the
+     API's efficiency dataset both call. Pinned at its real home so the invariant
+     covers both readers. */
+  const reports = SRC('efficiency-rows.js');
   const rounds = reports.match(/\(SELECT COUNT\(\*\) FROM (\w+) v WHERE v\.asset_id = a\.id\) AS rounds/);
   assert.ok(rounds, 'the rounds figure is still a count of one table');
   assert.strictEqual(rounds[1], 'asset_versions',

@@ -30,7 +30,12 @@ const TABLES = ['handoffs', 'handoff_assets', 'external_feedback', 'asset_ingame
 
 test('rounds are recorded here, never counted here', () => {
   const migrate = read('src/migrate.js');
-  const reports = read('src/routes/reports.js');
+  /* MOVED, NOT CHANGED: see src/efficiency-rows.js. The efficiency SELECT left
+     src/routes/reports.js when the read-only Reporting API needed the same
+     rows — one query, two readers, rather than a second definition of what a
+     round is. The route is checked below for delegating to it. */
+  const reports = read('src/efficiency-rows.js');
+  const reportRoute = read('src/routes/reports.js');
   const workLog = read('src/work-log.js');
 
   /* THE ONE DEFINITION, still the only one. Both of these read asset_versions, and
@@ -40,6 +45,8 @@ test('rounds are recorded here, never counted here', () => {
     'the Efficiency report still derives rounds from submissions');
   assert.match(workLog, /SELECT COUNT\(\*\) AS n FROM asset_versions WHERE asset_id/,
     'and so does currentRound()');
+  assert.match(reportRoute, /efficiencyRows\.rowsFor\(db, \{/,
+    'and the route reads those rows rather than counting rounds itself');
 
   // No table called rounds, and nothing here generating round numbers of its own.
   assert.ok(!/CREATE TABLE IF NOT EXISTS (asset_)?rounds\b/.test(migrate),

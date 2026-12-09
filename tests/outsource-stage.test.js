@@ -474,12 +474,26 @@ test('an outsourced task is never zero-hour work in the Efficiency report', () =
   assert.strictEqual(prepared.included[0].id, 'b');
   assert.deepStrictEqual(prepared.excluded.map((x) => x.reason), ['outsourced — no tracked time']);
 
-  // The query that feeds it asks the question at all.
-  const route = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'reports.js'), 'utf8');
+  /* The query that feeds it asks the question at all. /* MOVED, NOT CHANGED. This SELECT lived in src/routes/reports.js until the
+     read-only Reporting API needed the same rows; rather than let the API carry
+     a second copy of the query that decides which assets count and what a round
+     is, it moved whole into src/efficiency-rows.js, which the route and the
+     API's efficiency dataset both call. Pinned at its real home so the invariant
+     covers both readers. */
+  const route = fs.readFileSync(path.join(__dirname, '..', 'src', 'efficiency-rows.js'), 'utf8');
   assert.match(route, /EXISTS \(SELECT 1 FROM outsource_assignments oa\s+WHERE oa\.asset_id = a\.id AND oa\.status <> 'cancelled'\) AS outsourced/,
     'the report knows which tasks were outsourced');
-  assert.match(route, /outsourced: Boolean\(Number\(r\.outsourced\)\)/,
+  assert.match(route, /outsourced: Boolean\(Number\(row\.outsourced\)\)/,
     'and hands it on as a boolean');
+  /* AND THE ROUTE NO LONGER DERIVES IT ITSELF. It used to, immediately after
+     the query, which is exactly what broke when the Reporting API started
+     reading the same rows: exclusionReason() reads this flag, so the API saw
+     undefined and excluded every asset the screen included, with a plausible
+     reason attached. Normalising it beside the SELECT is what makes the two
+     readers agree. */
+  const reportRoute = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'reports.js'), 'utf8');
+  assert.ok(!/outsourced: Boolean\(/.test(reportRoute),
+    'the route reads the shared rows rather than normalising its own');
 });
 
 test('the per-person reports cannot attribute an outsourced task to anybody', () => {

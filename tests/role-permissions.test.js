@@ -92,6 +92,16 @@ test('the catalogue covers the groups that were asked for', () => {
     'User Management', 'Asset Management', 'Review Workflow',
     'Project Management', 'Client Management', 'Reports', 'Time Sheet',
     'Chat', 'Profit & Loss', 'Outsourcing', 'Office File Server',
+    /* READING THE STUDIO FROM OUTSIDE, in a group of its own rather than inside
+       "Dev & QA Integration" beside it. The two are both machine credentials
+       and that is the whole of their resemblance: the integration is a
+       two-way surface that WRITES — it accepts work, moves assets through the
+       pipeline and carries an outbox — while this one is read-only, GET only,
+       and cannot change a row anywhere in the tool. Folding them together
+       would have put "may issue a credential that edits the studio" and "may
+       issue one that reads it" under one heading on the permissions screen,
+       which is the sort of tidiness that loses somebody a studio. */
+    'Reporting API',
     'Dev & QA Integration', 'Settings / Admin',
   ]);
 
@@ -102,6 +112,7 @@ test('the catalogue covers the groups that were asked for', () => {
     project: 'Project Management', client: 'Client Management', report: 'Reports',
     timesheet: 'Time Sheet', chat: 'Chat', pnl: 'Profit & Loss',
     outsource: 'Outsourcing', integration: 'Dev & QA Integration', settings: 'Settings / Admin',
+    api: 'Reporting API',
   };
   for (const p of catalog.ALL) {
     const expected = PREFIX_GROUP[p.key.split('.')[0]];

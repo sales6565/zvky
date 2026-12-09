@@ -139,11 +139,46 @@ test('no report outside the Time Sheet reads timesheet hours', () => {
      * report of hours — it aggregates nothing across people and produces no
      * studio-wide figure. */
     'src/history.js',
+    /* THE READ-ONLY REPORTING API'S DATASET REGISTRY (Prompt 80), and the
+       decision it makes is: IDLE MEANS WHATEVER IT MEANS TO THE DOWNLOAD,
+       because it is the download's own mapping.
+     *
+     * The registry names timesheet_entries to declare the dataset's columns and
+     * the submitted-day filter; it writes no SQL of its own for the hour
+     * columns and makes no second decision about Idle. The rows are shaped by
+     * src/timesheet-export.js's mapRow(), which is the module two entries up
+     * that DID make the decision — IDLE_LIKE to the Idle Hours column,
+     * HOURS_BLANK to neither — so an outside report and the studio's own
+     * spreadsheet put the same hours in the same column by construction rather
+     * than by agreement. That delegation is asserted below, because it is the
+     * whole of this entry's reasoning. */
+    'src/api-registry.js',
+    /* THE SAME API'S THREE HAND-WRITTEN DATASETS, and the same decision for the
+       same reason: timesheet_entries is read through the exporter's FROM clause
+       and mapped by its mapRow(), and the day's required and logged figures come
+       from src/timesheet-hours-rule.js — the module that argues IDLE COUNTS.
+     *
+     * It reads MANY users over a date range, which is more than any reader above
+       it does, and that is precisely why the API is read-only, scoped per client
+       and limited to submitted days: whose rows a client may see is decided by
+       its scopes and project restriction before this module runs, and it never
+       resolves a user itself. */
+    'src/api-custom.js',
   ]);
   const readers = files.filter((f) => !allowed.has(f)
     && fs.readFileSync(path.join(root, f), 'utf8').includes('timesheet_entries'));
   assert.deepStrictEqual(readers, [],
     'something new reads timesheet hours — decide what Idle means to it');
+
+  /* AND THE API REALLY DOES DELEGATE, which is the claim its two entries above
+     rest on. If either stopped calling the exporter and grew hour logic of its
+     own, the entries would be wrong and nothing else here would notice. */
+  const apiCustom = fs.readFileSync(path.join(root, 'src', 'api-custom.js'), 'utf8');
+  assert.match(apiCustom, /require\('\.\/timesheet-export'\)/,
+    'the API shapes timesheet rows with the download\'s own mapper');
+  assert.match(apiCustom, /exporter\.mapRow\(/, 'and calls it per row');
+  assert.ok(!/IDLE_LIKE\s*=|HOURS_BLANK\s*=/.test(apiCustom),
+    'and holds no second list of what Idle means');
 
   // And the module still says so, which is where a reader looks first.
   const src = fs.readFileSync(path.join(root, 'src', 'timesheets.js'), 'utf8');

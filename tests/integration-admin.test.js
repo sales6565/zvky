@@ -255,8 +255,19 @@ test('the integration settings screen', { skip: cfg ? false : SKIP_REASON }, asy
     const setExpiry = (sqlExpr) => sql(cfg,
       `UPDATE integration_clients SET prev_key_expires_at = ${sqlExpr} WHERE id = ?`, [ids.client]);
 
-    await setExpiry('NOW() + INTERVAL 1 SECOND');
-    assert.strictEqual(await knock(ids.previous), 200, 'one second before it expires, it works');
+    /* A MINUTE, NOT A SECOND, and the second is why this line is commented.
+       The rule under test is "the window is an expiry in the FUTURE" — not
+       "one second of future". With a one-second margin the assertion also
+       measured how long one HTTP round trip takes on the machine running it:
+       under the full suite the request landed after the expiry had passed and
+       the test failed with 401 !== 200, reporting a boundary fault that was
+       not there. A minute tests the same rule and cannot be outrun.
+
+       The two dead cases below keep their exact boundary, because a slow
+       request can only make an expiry that has already passed more passed —
+       they cannot fail in the wrong direction. */
+    await setExpiry('NOW() + INTERVAL 1 MINUTE');
+    assert.strictEqual(await knock(ids.previous), 200, 'before it expires, it works');
 
     await setExpiry('NOW()');
     assert.strictEqual(await knock(ids.previous), 401,

@@ -159,9 +159,6 @@ write routes:
   PATCH /api/role-groups/:id = yes
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = yes
-  POST (not mounted: api-admin)/clients/:id/revoke = yes
-  POST (not mounted: api-admin)/clients/:id/rotate = yes
   POST /api/admin-dashboard/follow-up/day-status = yes
   POST /api/admin-dashboard/follow-up/day-status/clear = yes
   POST /api/admin-dashboard/follow-up/day-status/end-range = yes
@@ -174,6 +171,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = yes
   POST /api/admin/integration/messages/:id/resend = yes
   POST /api/admin/projects/:projectId/mis-assignments = yes
+  POST /api/admin/reporting-api/clients = yes
+  POST /api/admin/reporting-api/clients/:id/revoke = yes
+  POST /api/admin/reporting-api/clients/:id/rotate = yes
   POST /api/admin/settings/holidays = yes
   POST /api/admin/settings/recording-hours = yes
   POST /api/admin/settings/server/keys = yes
@@ -280,8 +280,8 @@ write routes:
   POST /api/users/:id/reactivate = yes
   POST /api/users/:id/reset-password = yes
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = yes
   PUT /api/admin/mis-assignments/:userId = yes
+  PUT /api/admin/reporting-api/settings = yes
   PUT /api/admin/settings/asset-names = yes
   PUT /api/admin/settings/chat-group-limit = yes
   PUT /api/admin/settings/chat-policy = yes
@@ -402,9 +402,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -417,6 +414,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -523,8 +523,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -645,9 +645,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -660,6 +657,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -766,8 +766,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -888,9 +888,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -903,6 +900,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1009,8 +1009,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -1131,9 +1131,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1146,6 +1143,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1252,8 +1252,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -1374,9 +1374,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1389,6 +1386,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1495,8 +1495,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -1617,9 +1617,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1632,6 +1629,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1738,8 +1738,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -1860,9 +1860,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1875,6 +1872,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1981,8 +1981,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -2103,9 +2103,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2118,6 +2115,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2224,8 +2224,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -2346,9 +2346,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2361,6 +2358,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2467,8 +2467,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -2589,9 +2589,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2604,6 +2601,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2710,8 +2710,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -2832,9 +2832,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2847,6 +2844,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2953,8 +2953,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -3075,9 +3075,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3090,6 +3087,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3196,8 +3196,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -3318,9 +3318,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3333,6 +3330,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3439,8 +3439,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -3561,9 +3561,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3576,6 +3573,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3682,8 +3682,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -3804,9 +3804,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3819,6 +3816,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3925,8 +3925,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -4047,9 +4047,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4062,6 +4059,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4168,8 +4168,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -4290,9 +4290,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4305,6 +4302,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4411,8 +4411,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -4533,9 +4533,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4548,6 +4545,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4654,8 +4654,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -4776,9 +4776,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4791,6 +4788,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4897,8 +4897,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -5019,9 +5019,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5034,6 +5031,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5140,8 +5140,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -5262,9 +5262,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5277,6 +5274,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5383,8 +5383,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -5505,9 +5505,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5520,6 +5517,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5626,8 +5626,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -5748,9 +5748,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5763,6 +5760,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5869,8 +5869,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -5991,9 +5991,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6006,6 +6003,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6112,8 +6112,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -6234,9 +6234,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6249,6 +6246,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6355,8 +6355,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -6477,9 +6477,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6492,6 +6489,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6598,8 +6598,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -6720,9 +6720,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6735,6 +6732,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6841,8 +6841,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -6963,9 +6963,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6978,6 +6975,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7084,8 +7084,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -7206,9 +7206,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7221,6 +7218,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7327,8 +7327,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -7449,9 +7449,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7464,6 +7461,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7570,8 +7570,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -7692,9 +7692,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7707,6 +7704,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7813,8 +7813,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -7935,9 +7935,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7950,6 +7947,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8056,8 +8056,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -8178,9 +8178,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8193,6 +8190,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8299,8 +8299,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -8421,9 +8421,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8436,6 +8433,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8542,8 +8542,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -8664,9 +8664,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8679,6 +8676,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8785,8 +8785,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -8907,9 +8907,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8922,6 +8919,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9028,8 +9028,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -9150,9 +9150,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9165,6 +9162,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9271,8 +9271,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -9393,9 +9393,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9408,6 +9405,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9514,8 +9514,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -9636,9 +9636,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9651,6 +9648,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9757,8 +9757,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -9879,9 +9879,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9894,6 +9891,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10000,8 +10000,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -10122,9 +10122,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10137,6 +10134,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10243,8 +10243,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -10365,9 +10365,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10380,6 +10377,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10486,8 +10486,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -10608,9 +10608,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10623,6 +10620,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10729,8 +10729,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -10851,9 +10851,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10866,6 +10863,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10972,8 +10972,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -11094,9 +11094,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11109,6 +11106,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11215,8 +11215,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -11337,9 +11337,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11352,6 +11349,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11458,8 +11458,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -11580,9 +11580,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11595,6 +11592,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11701,8 +11701,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -11823,9 +11823,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11838,6 +11835,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11944,8 +11944,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -12066,9 +12066,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12081,6 +12078,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12187,8 +12187,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -12309,9 +12309,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12324,6 +12321,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12430,8 +12430,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -12552,9 +12552,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12567,6 +12564,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12673,8 +12673,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -12795,9 +12795,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12810,6 +12807,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12916,8 +12916,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -13038,9 +13038,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13053,6 +13050,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13159,8 +13159,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -13281,9 +13281,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13296,6 +13293,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13402,8 +13402,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -13524,9 +13524,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13539,6 +13536,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13645,8 +13645,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -13767,9 +13767,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13782,6 +13779,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13888,8 +13888,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -14010,9 +14010,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14025,6 +14022,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14131,8 +14131,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -14253,9 +14253,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14268,6 +14265,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14374,8 +14374,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
@@ -14496,9 +14496,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: api-admin)/clients = no
-  POST (not mounted: api-admin)/clients/:id/revoke = no
-  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14511,6 +14508,9 @@ write routes:
   POST /api/admin/integration/clients/:id/rotate = no
   POST /api/admin/integration/messages/:id/resend = no
   POST /api/admin/projects/:projectId/mis-assignments = no
+  POST /api/admin/reporting-api/clients = no
+  POST /api/admin/reporting-api/clients/:id/revoke = no
+  POST /api/admin/reporting-api/clients/:id/rotate = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14617,8 +14617,8 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
-  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
+  PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no

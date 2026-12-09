@@ -171,7 +171,25 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
      necessarily somebody who may carry that home, and a single key could not
      express the difference. Both are marked dangerous and both ask for the
      account's own password again at the moment of the action. */
-  'backup.manage', 'backup.download'];
+  'backup.manage', 'backup.download',
+  /* THE TWO REPORTING API KEYS (Prompt 80). Super Admin only, and two rather
+     than one for the same shape of reason the two backup keys above are two:
+     they are different risks.
+
+     api.manage mints a credential that reads the studio's business data from
+     outside the browser, with no session, no screen and no person attached. It
+     is marked dangerous and asks for the holder's own password again at the
+     moment of the action, exactly as the backup pair does — and the token it
+     issues is shown once and stored only as a hash, so the act cannot be
+     quietly repeated from the record.
+
+     api.view_log is deliberately NOT implied by it. Noticing that a token is
+     being used from an address nobody recognises is a watching job, and a
+     studio may well want its office manager or its lead doing that without
+     also being able to issue credentials. A single key could not express that,
+     and folding the log into api.manage would have meant the only people who
+     could spot a misused token were the people who issued it. */
+  'api.manage', 'api.view_log'];
 
 /* THE KEYS THAT ARE DELIBERATELY NOT SUPER-ADMIN-ONLY, listed separately so
  * each exception is argued rather than hidden in the list above.
