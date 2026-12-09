@@ -477,13 +477,25 @@ test('nothing downstream assumes Delivered was reached through the pipeline', ()
         date-filtered report simply does not include the row, which is the same
         answer the exclusion above already gives. Pinned as source because the
         tolerance is in the COALESCE, and a change to either arm would alter it. */
+  /* WHERE THIS SQL LIVES NOW. It was in src/routes/reports.js until the
+     read-only Reporting API needed the same rows: rather than let the API hold
+     a second copy of the query that decides which assets count, the SELECT and
+     its row normalisation moved whole into src/efficiency-rows.js, which the
+     route and the API's efficiency dataset both call. The tolerance this test
+     guards did not change — it is the same COALESCE and the same `rounds`
+     count, one file over — and pinning it at its real home is what keeps the
+     API covered by this guard too. The negative check reads BOTH files,
+     because a synthetic event could be invented in either. */
+  const effRows = fs.readFileSync(path.join(__dirname, '..', 'src', 'efficiency-rows.js'), 'utf8');
   const reportRoute = fs.readFileSync(path.join(__dirname, '..', 'src', 'routes', 'reports.js'), 'utf8');
-  assert.match(reportRoute, /WHERE e\.asset_id = a\.id AND e\.action = 'deliver'/,
+  assert.match(effRows, /WHERE e\.asset_id = a\.id AND e\.action = 'deliver'/,
     'the turnaround date keys on the client delivery event, not on this one');
-  assert.ok(!/action = 'outsource_delivered'/.test(reportRoute),
+  assert.ok(!/action = 'outsource_delivered'/.test(effRows + reportRoute),
     'and no synthetic event was invented to satisfy it');
-  assert.match(reportRoute, /submitted: Number\(r\.rounds\) > 0,/,
+  assert.match(effRows, /submitted: Number\(row\.rounds\) > 0,/,
     'review counts are COUNT(asset_versions), which is 0 and reads as never submitted');
+  assert.match(reportRoute, /efficiencyRows\.rowsFor\(db, \{/,
+    'and the route reads those rows rather than carrying its own query');
 
   /* 3. FEEDBACK ROUNDS are rows in `feedback`, written by the review routes.
         None exists for an outsourced delivery and none is required; nothing reads
