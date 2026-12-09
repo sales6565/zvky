@@ -659,6 +659,57 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
         { method: 'POST', body: { userId: people.bo, date: day, reason: 'test over' } });
     });
 
+    await t.test('deleting an asset turns its lines into legacy lines, not refusals',
+      async () => {
+        /* THE ONE PATH THAT STILL MINTS ASSET-LESS PROJECT LINES after this
+           rule ships, and it is not a creator path at all.
+           
+           src/migrate.js declares `fk_tse_asset ... ON DELETE SET NULL`, so
+           deleting an asset empties asset_id on every timesheet line that
+           named it. Those lines were filed correctly, under the rule, against
+           an asset that existed; what is gone is the asset, not the hours. So
+           the right outcome is that they become LEGACY lines — kept, marked
+           "No asset" in the week, hours still editable — and that is what this
+           asserts. The alternative, refusing to let somebody fix the hours on
+           a day whose asset an admin deleted, would make the rule punish the
+           wrong person. */
+        await setSwitch(true);
+        const day = DAY();
+        await wipeDay('ana', day);
+
+        const doomed = await as('root', `/assets/project/${id.alpha}`, { method: 'POST',
+          body: { name: 'To Be Deleted', type: 'prop', assigneeId: people.ana } });
+        assert.strictEqual(doomed.status, 201, JSON.stringify(doomed.body));
+        const assetId = doomed.body.asset.id;
+        await record(assetId, { userId: people.ana, on: day });
+
+        const made = await line('ana',
+          { date: day, hours: 2, clientId: id.client, projectId: id.alpha, assetId });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const entryId = made.body.entry.id;
+
+        /* DELETED THROUGH THE DATABASE, because whether a route offers this is
+           a different question: the constraint is what decides what happens to
+           the line, and the constraint is what this is about. */
+        await q('DELETE FROM work_sessions WHERE asset_id = ?', [assetId]);
+        await q('DELETE FROM assets WHERE id = ?', [assetId]);
+
+        const week = await as('ana', `/timesheets/week?date=${day}`);
+        const entry = week.body.days.find((d) => d.date === day).entries
+          .find((e) => e.id === entryId);
+        assert.ok(entry, 'the line survived the asset being deleted');
+        assert.strictEqual(entry.assetCode, null, 'with its asset emptied by the constraint');
+        assert.strictEqual(entry.projectName, 'Alpha', 'and its project intact');
+
+        /* AND ITS HOURS ARE STILL THE PERSON'S TO FIX, by the legacy rule —
+           which measures "untouched" against the stored row, and the stored
+           row now has no asset either. */
+        const fixed = await as('ana', `/timesheets/entries/${entryId}`,
+          { method: 'PATCH', body: { hours: 1.5 } });
+        assert.strictEqual(fixed.status, 200, JSON.stringify(fixed.body));
+        await wipeDay('ana', day);
+      });
+
     /* ---- the readers ---------------------------------------------------- */
 
     await t.test('the readers still work for a line with no asset', async () => {
