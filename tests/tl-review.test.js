@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { config, resetSchema, startServer, stopServer, api, sql, systemClientId, openStudio,
-  SKIP_REASON } = require('./helpers');
+  SKIP_REASON, assetRuleOff } = require('./helpers');
 const tlReview = require('../src/tl-review');
 
 const cfg = config('tlrev');
@@ -228,6 +228,10 @@ test('TL Action, end to end', { skip: SKIP }, async (t) => {
     tok.root = await login('root@tlrev.test');
     id.root = (await api(server.base, '/auth/me', { token: tok.root })).body.user.id;
     await openStudio(server.base, tok.root);
+    /* PROMPT 79's ASSET RULE OFF: this suite is not about the asset field, and
+       uses project work with no asset as its ordinary line. See assetRuleOff
+       in tests/helpers.js for the whole of that reasoning. */
+    await assetRuleOff(server.base, tok.root);
 
     const make = async (key, name, role) => {
       const r = await as('root', '/users', { method: 'POST',

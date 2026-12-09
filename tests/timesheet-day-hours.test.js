@@ -33,7 +33,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { config, resetSchema, startServer, stopServer, api, sql, systemClientId, openStudio,
-  SKIP_REASON } = require('./helpers');
+  SKIP_REASON, assetRuleOff } = require('./helpers');
 const wt = require('../src/working-time');
 
 const cfg = config('tsday');
@@ -327,6 +327,10 @@ test('the day figure, end to end', { skip: cfg ? false : SKIP_REASON }, async (t
     /* The clock opened all the way, so a fixture at 10:00 IST is not clipped by
        the shipped lunch hour and every figure here is about the day split. */
     await openStudio(server.base, tok.root);
+    /* PROMPT 79's ASSET RULE OFF: this suite is not about the asset field, and
+       uses project work with no asset as its ordinary line. See assetRuleOff
+       in tests/helpers.js for the whole of that reasoning. */
+    await assetRuleOff(server.base, tok.root);
     id.client = await systemClientId(server.base, tok.root);
     id.project = (await as('root', '/projects', { method: 'POST',
       body: { name: 'Day Hours', clientId: id.client } })).body.project.id;

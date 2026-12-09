@@ -90,6 +90,11 @@ const DEFAULTS = {
      a feature that locks the floor the moment it ships is one nobody forgives.
      The Super Admin turns it on when the studio has been told, and the date
      below is what stops it reaching backwards when they do. */
+  /* PROMPT 79: an asset is mandatory on a project-work line. ON, because the
+     owner asked for it as the studio's rule rather than as an option to find.
+     See the column's own note in src/migrate.js for why this ships on where the
+     hours rule ships off. */
+  requireAssetOnProjectWork: true,
   hoursRuleEnabled: false,
   /* THE DAY THE RULE STARTS, as an ISO date, or null for "it has never been
      started". Set to today in the studio's timezone the first time the switch
@@ -184,6 +189,10 @@ async function load(db) {
        gets the default, which is the rule switched off. A deployment that
        cannot add the columns is a deployment where this feature does not
        exist, which is the safe end of it. */
+    requireAssetOnProjectWork: row.require_asset_on_project_work === undefined
+      || row.require_asset_on_project_work === null
+      ? DEFAULTS.requireAssetOnProjectWork
+      : Boolean(Number(row.require_asset_on_project_work)),
     hoursRuleEnabled: row.hours_rule_enabled === undefined || row.hours_rule_enabled === null
       ? DEFAULTS.hoursRuleEnabled : Boolean(Number(row.hours_rule_enabled)),
     hoursRuleFrom: isoDate(row.hours_rule_from),
@@ -353,6 +362,7 @@ function validate(input) {
    * means "today" or "leave it as it was" depends on whether the switch is
    * moving, and that is save()'s business — see the note there. '' is how a
    * form clears a date input, and it reads as null, which is "never started". */
+  const requireAssetOnProjectWork = bool('requireAssetOnProjectWork');
   const hoursRuleEnabled = bool('hoursRuleEnabled');
   let hoursRuleFrom = cache.hoursRuleFrom;
   if (input.hoursRuleFrom !== undefined) {
@@ -378,6 +388,7 @@ function validate(input) {
     errors: [],
     value: { maxDayHours, minLineHours, maxLineHours, backdateDays, futureDays, loggableDays,
       requirePreviousDay, tlAction, projectMeeting, exportEnabled,
+      requireAssetOnProjectWork,
       hoursRuleEnabled, hoursRuleFrom },
   };
 }
@@ -422,7 +433,37 @@ async function save(db, input, userId) {
      failing the whole screen over a column it does not have — the same
      fallback src/leave-settings.js save() makes, and the same reason: on
      shared hosting an ALTER is a thing that gets refused. */
+  /* THE TAIL EVERY WIDTH SHARES. Five rungs now return through one place, so a
+     rung that forgot to reload the cache would be a studio whose saved setting
+     did not take effect until a restart — which is exactly the kind of thing
+     a fifth copy of two lines produces. */
+  const finish = async () => {
+    await load(db);
+    return { ok: true, before, settings: current() };
+  };
+
   const widest = `INSERT INTO timesheet_settings
+       (id, max_day_hours, min_line_hours, max_line_hours, backdate_days, future_days,
+        loggable_days, require_previous_day, tl_action_enabled, export_enabled,
+        hours_rule_enabled, hours_rule_from, project_meeting_enabled,
+        require_asset_on_project_work, updated_by)
+     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     ON DUPLICATE KEY UPDATE
+       max_day_hours = $1, min_line_hours = $2, max_line_hours = $3,
+       backdate_days = $4, future_days = $5, loggable_days = $6,
+       require_previous_day = $7, tl_action_enabled = $8, export_enabled = $9,
+       hours_rule_enabled = $10, hours_rule_from = $11,
+       project_meeting_enabled = $12,
+       require_asset_on_project_work = $13,
+       updated_by = $14`;
+  /* THE FIFTH WIDTH, which is the previous widest — a database that got the
+     project-meeting column and not Prompt 79's. The chain is now
+     require_asset -> project_meeting -> hours_rule -> tl_action/export -> the
+     original eight, each falling back on ER_BAD_FIELD_ERROR alone, for the
+     reason the first fallback gave: on shared hosting an ALTER is a thing that
+     gets refused, and a studio whose newest column never arrived must still be
+     able to save the settings it does have. */
+  const widestWithoutAsset = `INSERT INTO timesheet_settings
        (id, max_day_hours, min_line_hours, max_line_hours, backdate_days, future_days,
         loggable_days, require_previous_day, tl_action_enabled, export_enabled,
         hours_rule_enabled, hours_rule_from, project_meeting_enabled, updated_by)
@@ -478,8 +519,15 @@ async function save(db, input, userId) {
   try {
     await db.query(widest, [...core, v.tlAction ? 1 : 0, v.exportEnabled ? 1 : 0,
       v.hoursRuleEnabled ? 1 : 0, v.hoursRuleFrom || null,
-      v.projectMeeting ? 1 : 0, userId || null]);
-  } catch (err0) {
+      v.projectMeeting ? 1 : 0, v.requireAssetOnProjectWork ? 1 : 0, userId || null]);
+  } catch (errAsset) {
+    if (errAsset.code !== 'ER_BAD_FIELD_ERROR') throw errAsset;
+    try {
+      await db.query(widestWithoutAsset, [...core, v.tlAction ? 1 : 0, v.exportEnabled ? 1 : 0,
+        v.hoursRuleEnabled ? 1 : 0, v.hoursRuleFrom || null,
+        v.projectMeeting ? 1 : 0, userId || null]);
+      return finish();
+    } catch (err0) {
     if (err0.code !== 'ER_BAD_FIELD_ERROR') throw err0;
     try {
       await db.query(wideRule, [...core, v.tlAction ? 1 : 0, v.exportEnabled ? 1 : 0,
@@ -493,9 +541,9 @@ async function save(db, input, userId) {
         await db.query(narrow, [...core, userId || null]);
       }
     }
+    }
   }
-  await load(db);
-  return { ok: true, before, settings: current() };
+  return finish();
 }
 
 /* One line a person reads, for the audit trail. The same job
@@ -538,6 +586,22 @@ const summarise = (s) => [
    * field of its own as well — which is the remedy that file already names and
    * the one that cannot be clipped at all. */
   `Project Meeting ${s.projectMeeting ? 'on' : 'off'}`,
+  /* APPENDED, NOT INSERTED, and that is not tidiness.
+     
+     describeChange() diffs these clauses POSITION BY POSITION, so a clause
+     added in the middle shifts every one after it. And src/activity.js clips
+     every logged value at 200 characters, which this sentence already exceeds
+     on the default settings — so a clause inserted early pushes a later one out
+     of the clipped window and the log silently stops recording changes to it.
+     That is exactly what happened when this one went in beside the download
+     switch: the exact-hours clause moved past the clip, both sides of the diff
+     became the same 200 characters, and the `policy` field vanished from the
+     entry. tests/timesheet-hours-rule.test.js caught it, which is what it is
+     for. The switch also has a SHORT FIELD OF ITS OWN in
+     src/routes/timesheet-options.js, which is the note there's standing advice
+     for any new switch and the thing that makes it legible whatever the
+     sentence does. */
+  `asset required on project work ${s.requireAssetOnProjectWork ? 'on' : 'OFF'}`,
 ].join(', ');
 
 module.exports = {

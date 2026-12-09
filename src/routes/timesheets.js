@@ -1039,12 +1039,28 @@ async function hoursFor(userId, { assetId, hours, date }, { exceptId = null } = 
   if (!figure) return { ok: true, hours, calculated: false };
 
   if (figure.dayHours === 0) {
+    /* THE ADVICE AT THE END DEPENDS ON THE ASSET RULE, and it has to.
+     *
+     * This sentence used to end "file the hours as project time without naming
+     * an asset and the figure is yours to type" — which was the right advice
+     * while an asset was optional, and is advice the server itself now refuses
+     * when Prompt 79's switch is on. A refusal that recommends a second refusal
+     * is worse than one that stops at the facts, so with the rule on it says
+     * what is actually true: the figure comes from the timer, so start the
+     * timer, or the time belongs under a non-project category.
+     *
+     * THE OLD SENTENCE SURVIVES FOR THE SWITCH BEING OFF, because off restores
+     * today's behaviour exactly — including what the studio is told to do. */
+    const measured = `Nothing was recorded against that asset by you on ${dayLabel(figure.day)}, `
+      + 'so there are no hours to log against it for that day. Time is measured from Accept and '
+      + 'Start';
     return {
       ok: false,
-      error: `Nothing was recorded against that asset by you on ${dayLabel(figure.day)}, so there `
-        + 'are no hours to log against it for that day. Time is measured from Accept and Start — if '
-        + 'you worked on it without the timer, file the hours as project time without naming an '
-        + 'asset and the figure is yours to type.',
+      error: policy().requireAssetOnProjectWork
+        ? `${measured} — so if you worked on it, start the timer on it and the hours follow. Time `
+          + 'that is not work on an asset goes in as Non-Project, a Project Meeting or TL Action.'
+        : `${measured} — if you worked on it without the timer, file the hours as project time `
+          + 'without naming an asset and the figure is yours to type.',
       field: 'assetId',
     };
   }
@@ -1057,6 +1073,159 @@ async function hoursFor(userId, { assetId, hours, date }, { exceptId = null } = 
     };
   }
   return { ok: true, hours: figure.left, calculated: true };
+}
+
+/* ===========================================================================
+ * AN ASSET IS MANDATORY ON PROJECT WORK (Prompt 79).
+ *
+ * TWO QUESTIONS, ASKED IN ONE PLACE, because POST and PATCH both need both and
+ * a second copy of either is a second answer:
+ *
+ *   assetIsRequiredOn(line)   is this line subject to the rule at all?
+ *   loggableAsset(user, ...)  may this person log time against THAT asset?
+ *
+ * ===========================================================================
+ * WHICH LINES ARE SUBJECT, and the list is not "project work" on its own.
+ *
+ * Four kinds of line have no asset BY DESIGN and must keep having none, so the
+ * rule exempts them rather than making an exception for them later:
+ *
+ *   a Non-Project line    Idle, Training, On Site, Leave, Holiday, Admin,
+ *                         Internal Meeting and anything a studio adds. The
+ *                         validator already refuses an asset on one outright
+ *                         ("a line is either project work or non-project time,
+ *                         not both"), so requiring one would make every
+ *                         non-project line unfilable.
+ *   a TL Action line      Prompt 57. The lead's own time, not time on the thing
+ *                         reviewed; the route refuses an asset on one.
+ *   a Project Meeting     Prompt 67 Part B. A meeting is not about one asset;
+ *                         the route refuses an asset on one.
+ *   a system line         Prompts 67 and 78. Written by the materialiser for a
+ *                         covered day, never through this route — so it cannot
+ *                         reach this function at all, and that is stated here
+ *                         rather than left to be inferred: there is exactly one
+ *                         other writer of timesheet_entries
+ *                         (src/vacation-timesheet.js) and it files Leave and On
+ *                         Site lines, both non-project categories, which the
+ *                         first exemption above would cover even if it did.
+ *
+ * The switch is the fifth exemption and the only one a studio controls.
+ *
+ * ===========================================================================
+ * AND "MAY THIS PERSON LOG TIME AGAINST IT" IS NOT A NEW RULE.
+ *
+ * The dropdown is GET /api/assets/project/:projectId, which narrows to
+ * `assignee_id = you` unless permissions.seesWholeProject() says you see the
+ * whole project — and that route's own comment says it must agree with
+ * permissions.canViewAsset, which is this application's one definition of "may
+ * this person see this asset". So the server asks canViewAsset. Asking anything
+ * else would be either wider than the dropdown (an asset nobody was offered
+ * would be accepted from a crafted request) or narrower (an asset on screen
+ * would be refused on save), and the brief forbids the first in so many words.
+ *
+ * tests/asset-required.test.js proves the equivalence the hard way: it fetches
+ * the dropdown, then tries EVERY asset in the project and asserts that offered
+ * and accepted are the same set.
+ */
+const assetIsRequiredOn = (line) => {
+  if (!policy().requireAssetOnProjectWork) return false;
+  if (line.nonProject) return false;
+  if (line.tlAction) return false;
+  if (line.projectMeeting) return false;
+  return Boolean(line.projectId);
+};
+
+/* IS THIS LINE UNDER THE RULE AT ALL — which is the same question, and it has
+   its own name because the answer governs the VISIBILITY check as well as the
+   requirement. Off means off for both; see the note in assetRuleFor(). */
+const assetRuleApplies = assetIsRequiredOn;
+
+const ASSET_REQUIRED = {
+  status: 422,
+  code: 'ASSET_REQUIRED',
+  field: 'assetId',
+  error: 'Select the asset you worked on. Project work is logged against an asset; time with no '
+    + 'asset goes in as Non-Project, a Project Meeting or TL Action.',
+};
+
+/* The asset, if this person may log time against it in this project. Returns
+   the row so the caller need not read it twice. */
+async function loggableAsset(user, { assetId, projectId }) {
+  const { rows } = await db.query(
+    'SELECT id, project_id, assignee_id, `code`, `name` FROM assets WHERE id = $1', [assetId]
+  ).catch(() => ({ rows: [] }));
+  const asset = rows[0];
+  if (!asset) {
+    return { ok: false, status: 404, field: 'assetId', error: 'That asset does not exist.' };
+  }
+  /* THE PROJECT FIRST, because "not in this project" is the answer a person can
+     act on and the visibility answer below would be confusing beside it: an
+     asset of another project may be perfectly visible to them. */
+  if (String(asset.project_id) !== String(projectId)) {
+    return { ok: false, status: 400, field: 'assetId',
+      error: 'That asset is not in the project you chose.' };
+  }
+  if (!await permissions.canViewAsset(user, asset)) {
+    /* 403 AND NOT 404. They know the asset exists — they named it — and a
+       timesheet is not a place where hiding that helps anybody. */
+    return { ok: false, status: 403, field: 'assetId',
+      error: 'You cannot log time against that asset. Choose one from the list.' };
+  }
+  return { ok: true, asset };
+}
+
+/* THE WHOLE RULE FOR ONE LINE, as POST and PATCH both ask it.
+ *
+ * `was` is the row being edited, and null on a new line. It is what makes the
+ * LEGACY CASE possible: a project-work line filed before this rule existed
+ * carries no asset, and the brief asks that its hours and notes still be
+ * editable — so a day can still be brought to exactly the required hours —
+ * while any edit that changes the project or the kind needs an asset like
+ * anything new.
+ *
+ * "UNTOUCHED" IS MEASURED, NOT TRUSTED: the project, the kind and the asset of
+ * the merged line are compared with the row's own. An edit that sends the same
+ * values is untouched whether or not it names them.
+ */
+async function assetRuleFor(user, line, { was = null } = {}) {
+  /* OFF MEANS OFF FOR BOTH HALVES, and the first draft of this got it wrong in
+     a way worth recording.
+     
+     It checked the named asset's project and visibility WHETHER OR NOT the
+     switch was on, reasoning that the switch decides only whether an asset is
+     REQUIRED and was never a licence to file against somebody else's asset.
+     That reasoning is defensible and it is not what the brief says: "OFF
+     restores today's optional behaviour exactly". Today there is NO such check
+     — a line may name any asset id the caller likes — so a check that survived
+     the switch made off stricter than today rather than identical to it, which
+     is the one thing off must not be. Two suites caught it, both filing against
+     an asset handed on to somebody else.
+     
+     So the whole rule is one gate. On: an asset is required, and the one named
+     must be in the project and one this person may log against. Off: exactly
+     what happened before this prompt. */
+  if (!assetRuleApplies(line)) return { ok: true, asset: null };
+
+  if (line.assetId) {
+    const allowed = await loggableAsset(user, line);
+    if (!allowed.ok) return allowed;
+    return { ok: true, asset: allowed.asset };
+  }
+
+  if (was) {
+    const same = (a, b) => (a || null) === (b || null);
+    const untouched = same(line.projectId, was.project_id)
+      && same(line.assetId, was.asset_id)
+      && same(line.nonProject, was.non_project)
+      && same(line.tlAction, was.tl_action)
+      && Boolean(line.projectMeeting) === Boolean(Number(was.project_meeting));
+    if (untouched) {
+      /* A LEGACY LINE, LEFT ALONE. Its hours and its notes are the person's to
+         fix; what it is is not changing, so the rule has nothing to say. */
+      return { ok: true, asset: null, legacy: true };
+    }
+  }
+  return { ok: false, ...ASSET_REQUIRED };
 }
 
 router.post('/entries', requirePermission('timesheet.own'), async (req, res) => {
@@ -1113,6 +1282,15 @@ router.post('/entries', requirePermission('timesheet.own'), async (req, res) => 
   line.calculated = worth.calculated;
   line.tlAction = tl.tlAction;
   line.projectMeeting = meeting.projectMeeting;
+
+  /* THE ASSET RULE, after the kind of line is settled and before anything is
+     written. It has to come after tlActionFor and projectMeetingFor, because
+     whether a line is exempt depends on their answers. */
+  const assetRule = await assetRuleFor(req.user, line);
+  if (!assetRule.ok) {
+    return res.status(assetRule.status)
+      .json({ error: assetRule.error, field: assetRule.field, code: assetRule.code });
+  }
 
   const day = await ensureDay(req.user.id, line.date).catch((err) => {
     if (unavailable(err)) return null;
@@ -1414,6 +1592,22 @@ router.patch('/entries/:id', requirePermission('timesheet.own'), async (req, res
      with no asset, which reads as work. The line keeps the kind it was filed
      as; the guard above refuses a request that tries to change it. */
   line.projectMeeting = wasMeeting;
+
+  /* THE ASSET RULE, with the row it is editing — which is what makes the LEGACY
+     case possible.
+     
+     A project-work line filed before this rule existed carries no asset. Its
+     hours and its notes stay the person's to fix, so a day can still be brought
+     to exactly the required hours; but an edit that changes the project or the
+     kind needs an asset like anything new, because at that point it is not the
+     old line being corrected, it is a different line being written. `was` is
+     the row, and assetRuleFor() measures "untouched" against it rather than
+     trusting the request to say so. */
+  const assetRule = await assetRuleFor(req.user, line, { was: found[0] });
+  if (!assetRule.ok) {
+    return res.status(assetRule.status)
+      .json({ error: assetRule.error, field: assetRule.field, code: assetRule.code });
+  }
 
   // Moving a line to another day needs that day to exist and to be unlocked.
   if (line.date !== wasOn) {
@@ -2060,4 +2254,10 @@ router.get('/export.pdf', requirePermission('timesheet.own'), async (req, res) =
 
 module.exports = router;
 module.exports.readableUserIds = readableUserIds;
+/* FOR THE EQUIVALENCE TEST. tests/asset-required.test.js compares the set of
+   assets the dropdown offers with the set this function accepts, so the two
+   cannot drift apart; exporting it is how that comparison reaches the real
+   rule rather than a copy of it. */
+module.exports.loggableAsset = loggableAsset;
+module.exports.assetIsRequiredOn = assetIsRequiredOn;
 module.exports.mayRead = mayRead;

@@ -444,9 +444,39 @@ async function setRecordingWindows(base, token, entries) {
   return made;
 }
 
+/* TURN PROMPT 79's ASSET RULE OFF FOR A SUITE WHOSE SUBJECT IT IS NOT.
+ *
+ * An asset is mandatory on project-work lines, and it ships ON. Several suites
+ * that predate it use "project work with no asset" as a CONVENIENCE FIXTURE for
+ * "an ordinary line" — the Project Meeting rules, the single-active-task rule,
+ * the day figure's own refusals, the TL Action regressions — and rewriting each
+ * of those to run a timer and name an asset would change what they are about,
+ * for no gain: none of them is about the asset field.
+ *
+ * OFF RESTORES TODAY'S BEHAVIOUR EXACTLY, which is the whole of what the switch
+ * means, so a suite that turns it off is testing the world it was written for
+ * rather than a world nobody will run. The rule's own behaviour — ON, which is
+ * the default every other suite and every deployment gets — is tested in
+ * tests/asset-required.test.js and in the browser suite.
+ *
+ * ONE HELPER RATHER THAN SEVEN COPIES of that paragraph, and it fails loudly:
+ * a suite whose settings route refuses the change should not quietly go on to
+ * fail somewhere less obvious.
+ */
+async function assetRuleOff(base, token) {
+  const res = await api(base, '/admin/settings/timesheet', {
+    method: 'PUT', token, body: { requireAssetOnProjectWork: false },
+  });
+  if (res.status !== 200) {
+    throw new Error(`could not relax the asset rule for this suite: ${res.status} `
+      + JSON.stringify(res.body));
+  }
+  return res.body;
+}
+
 module.exports = {
   config, resetSchema, startServer, stopServer, api, raw, sql, systemClientId, pdfText,
-  openStudio, SKIP_REASON,
+  openStudio, assetRuleOff, SKIP_REASON,
   MINUTES_PER_DAY, IST_OFFSET_MINUTES, wrapMinute, clockLabel, studioMinute, windowAgo,
   RECORDING_HOURS_ROOT, setRecordingWindows,
 };

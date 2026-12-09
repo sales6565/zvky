@@ -29,7 +29,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { config, resetSchema, startServer, stopServer, api, openStudio, sql,
-  systemClientId, SKIP_REASON } = require('./helpers');
+  systemClientId, SKIP_REASON, assetRuleOff } = require('./helpers');
 
 const catalog = require('../src/permission-catalog');
 const tlReview = require('../src/tl-review');
@@ -140,6 +140,10 @@ test('Project Meeting, end to end', { skip: cfg ? false : SKIP_REASON }, async (
     token.root = await login('root@pm.test');
     people.root = (await as('root', '/auth/me')).body.user.id;
     await openStudio(server.base, token.root);
+    /* PROMPT 79's ASSET RULE OFF: this suite is not about the asset field, and
+       uses project work with no asset as its ordinary line. See assetRuleOff
+       in tests/helpers.js for the whole of that reasoning. */
+    await assetRuleOff(server.base, token.root);
 
     id.client = await systemClientId(server.base, token.root);
 

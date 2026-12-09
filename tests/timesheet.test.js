@@ -4,7 +4,7 @@ const sheets = require('../src/timesheets');
 const catalog = require('../src/permission-catalog');
 const rolePermissions = require('../src/role-permissions');
 const { ROLES } = require('../src/reference-defaults');
-const { config, resetSchema, startServer, stopServer, api, sql, pdfText, SKIP_REASON, openStudio } = require('./helpers');
+const { config, resetSchema, startServer, stopServer, api, sql, pdfText, SKIP_REASON, openStudio, assetRuleOff } = require('./helpers');
 
 const cfg = config('timesheet');
 
@@ -280,6 +280,10 @@ test('the timesheet', { skip: cfg ? false : SKIP_REASON }, async (t) => {
      * something different at nine at night than at eleven in the morning. This
      * pins that one input; see openStudio in tests/helpers.js. */
     await openStudio(server.base, token.root);
+    /* PROMPT 79's ASSET RULE OFF: this suite is not about the asset field, and
+       uses project work with no asset as its ordinary line. See assetRuleOff
+       in tests/helpers.js for the whole of that reasoning. */
+    await assetRuleOff(server.base, token.root);
 
     clientId = (await as('root', '/clients')).body.clients[0].id;
     projectId = (await as('root', '/projects', { method: 'POST',

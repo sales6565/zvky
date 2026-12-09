@@ -125,6 +125,11 @@ router.put('/', async (req, res) => {
        so a switch recorded only there is a switch that can vanish from the log
        the moment anything else lengthens. */
     projectMeeting: settings.projectMeeting,
+    /* AND PROMPT 79's, FOR THE SAME REASON SPELT OUT ABOVE. A switch recorded
+       only inside the policy sentence is a switch that vanishes from the log
+       the moment anything else lengthens it — and this one lengthened the
+       sentence itself, so it would have been first to go. */
+    requireAssetOnProjectWork: settings.requireAssetOnProjectWork,
   });
   req.activity({
     module: 'settings',

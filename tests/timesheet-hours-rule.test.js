@@ -30,7 +30,7 @@ const catalog = require('../src/permission-catalog');
 const roles = require('../src/roles');
 const dayStatus = require('../src/day-status');
 const { config, resetSchema, startServer, stopServer, api, sql, SKIP_REASON,
-  openStudio } = require('./helpers');
+  openStudio, assetRuleOff} = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
@@ -497,6 +497,10 @@ test('the exact-hours rule, end to end', { skip: cfg ? false : SKIP_REASON }, as
     token.root = await login('root@hours.test');
     people.root = (await as('root', '/auth/me')).body.user.id;
     await openStudio(server.base, token.root);
+    /* PROMPT 79's ASSET RULE OFF: this suite is not about the asset field, and
+       uses project work with no asset as its ordinary line. See assetRuleOff
+       in tests/helpers.js for the whole of that reasoning. */
+    await assetRuleOff(server.base, token.root);
 
     clientId = (await as('root', '/clients')).body.clients[0].id;
     projectId = (await as('root', '/projects', { method: 'POST',

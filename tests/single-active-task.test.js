@@ -15,7 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { config, resetSchema, startServer, stopServer, api, sql, SKIP_REASON, openStudio } = require('./helpers');
+const { config, resetSchema, startServer, stopServer, api, sql, SKIP_REASON, openStudio, assetRuleOff } = require('./helpers');
 
 const cfg = config('oneTask');
 
@@ -89,6 +89,10 @@ test('the single-active-task rule', { skip: cfg ? false : SKIP_REASON }, async (
      * something different at nine at night than at eleven in the morning. This
      * pins that one input; see openStudio in tests/helpers.js. */
     await openStudio(server.base, token.root);
+    /* PROMPT 79's ASSET RULE OFF: this suite is not about the asset field, and
+       uses project work with no asset as its ordinary line. See assetRuleOff
+       in tests/helpers.js for the whole of that reasoning. */
+    await assetRuleOff(server.base, token.root);
     clientId = (await as('root', '/clients')).body.clients[0].id;
     projectA = (await as('root', '/projects', { method: 'POST',
       body: { clientId, name: 'Nightgarden' } })).body.project.id;

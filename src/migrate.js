@@ -3600,6 +3600,21 @@ async function ensureTimesheetSettings(db, log) {
       'off — nothing changes until a Super Admin switches it on'],
     ['hours_rule_from', 'DATE NULL',
       'the day the rule starts; null until the switch is first turned on'],
+    /* PROMPT 79. ON by default, and that is the opposite choice from
+       hours_rule_enabled above — worth saying why, because the two look alike.
+       
+       The hours rule changes what an ALREADY FILED day means: turn it on and a
+       month of half-filled days behind you become unsubmittable, so it ships
+       off and stamps a start date when somebody switches it on. This one
+       changes only what a NEW line may be, and the owner asked for it as the
+       studio's rule rather than as an option to find: an asset on project work
+       is mandatory for every user. Nothing already filed is touched by it, so
+       there is no past for it to condemn and no date to stamp.
+       
+       OFF RESTORES TODAY'S BEHAVIOUR EXACTLY, which is the whole of what off
+       means: the field is optional again and a line may carry no asset. */
+    ['require_asset_on_project_work', 'TINYINT(1) NOT NULL DEFAULT 1',
+      'on — an asset is mandatory on project-work lines'],
   ]) {
     const { rows: have } = await db.query(
       `SELECT 1 AS present FROM information_schema.COLUMNS
