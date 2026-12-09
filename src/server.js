@@ -62,6 +62,13 @@ const branding = require('./branding');
 const ipGate = require('./middleware/ip-allowlist');
 const integrationRoutes = require('./routes/integration');
 const integrationAdminRoutes = require('./routes/integration-admin');
+/* THE REPORTING API'S MANAGEMENT ROUTER, as a named const like every other.
+   NOT mounted inline: tests/activity-log.test.js reads this file to prove that
+   every router with a state-changing endpoint sits behind the activity
+   recorder, and it finds them by matching `<name>Routes` at the mount. An
+   inline require() is invisible to that check — so a router that creates and
+   revokes credentials would have been the one thing it could not see. */
+const apiAdminRoutes = require('./routes/api-admin');
 const studioIpList = require('./ip-allowlist');
 const integrationIpList = require('./integration-ip-allowlist');
 const integrationIpGate = require('./middleware/integration-ip-allowlist');
@@ -279,7 +286,7 @@ app.use('/api/gateway', gatewayRoutes);
    in it behind settings.integrations — which is not grantable to anybody but the Super
    Admin, because issuing a key grants data access no designation limits. */
 app.use('/api/admin/integration', integrationAdminRoutes);
-app.use('/api/admin/reporting-api', require('./routes/api-admin'));
+app.use('/api/admin/reporting-api', apiAdminRoutes);
 /* The integration API. Its own address gate, its own rate limit, and a machine
    credential rather than a session — none of it routed through authenticate(),
    requirePermission or any of the person-shaped gates. Mounted after

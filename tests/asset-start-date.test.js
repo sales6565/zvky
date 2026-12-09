@@ -132,6 +132,13 @@ const ALLOWED = {
   'src/routes/clients.js': 'other table: the project start date on the client list',
   'src/outsource.js': 'other table: outsource_assignments.due_date',
   'src/routes/outsource.js': 'other table: outsource_assignments.due_date',
+  /* D — THE READ-ONLY REPORTING API (Prompt 80). It names both columns, for
+     assets and for projects, as declared fields in its dataset registry: an
+     outside report asking "what is due this month" is exactly the display use
+     this list is for, and the API can only read. It is also the one reader
+     that cannot act on a date — no gate, no refusal, no reminder — which is
+     why it belongs in the D group rather than needing a group of its own. */
+  'src/api-registry.js': 'D: due_date and start_date as reportable fields',
 };
 
 test('nothing outside the display and reminder modules reads these columns', () => {
