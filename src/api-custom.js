@@ -72,10 +72,16 @@ async function timesheetEntries(db, dataset, parsed, { projectIds = null } = {})
   /* THE DOWNLOAD'S OWN include CHOICE, parsed by the download's own parser, so
      "projects", "nonprojects" and "both" mean here exactly what they mean
      there. An absent value means both, which is what an old URL got. */
+  /* parseInclude() RETURNS ITS LIST AS `include`, not `value` — read off the
+     exporter rather than assumed, which is what the first draft of this got
+     wrong: `include.value.length` threw, the route turned it into its uniform
+     500, and the only thing that said so was the opaque error body. That
+     opacity is correct for a caller and is why the test asserts 200 on every
+     dataset rather than trusting the absence of a complaint. */
   const include = exporter.parseInclude(parsed.filters.include);
   if (!include.ok) return { error: { status: 400, field: 'include', error: include.error } };
-  if (include.value.length === 1) {
-    where.push(include.value[0] === exporter.INCLUDE_PROJECTS
+  if (include.include.length === 1) {
+    where.push(include.include[0] === exporter.INCLUDE_PROJECTS
       ? 'e.non_project IS NULL' : 'e.non_project IS NOT NULL');
   }
 

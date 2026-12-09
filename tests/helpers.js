@@ -197,7 +197,24 @@ async function raw(base, path, { token, method = 'GET', body, headers = {} } = {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return { status: res.status, text: await res.text(), contentType: res.headers.get('content-type') || '' };
+  /* THE HEADERS COME BACK TOO (Prompt 80), as a plain lowercase object.
+   *
+   * Added for the Reporting API, where several of the promises ARE headers and
+   * cannot be checked any other way: that no Access-Control-Allow-Origin
+   * reaches the response (src/server.js mounts a permissive CORS globally, so
+   * a new surface has to remove it rather than merely not add it), that
+   * Cache-Control is no-store, and that the RateLimit-* trio is present. The
+   * body says nothing about any of those.
+   *
+   * ADDITIVE: every existing caller reads `status`, `text` or `contentType`
+   * and is untouched by a fourth key. */
+  const got = {};
+  res.headers.forEach((value, key) => { got[key.toLowerCase()] = value; });
+  return {
+    status: res.status, text: await res.text(),
+    contentType: res.headers.get('content-type') || '',
+    headers: got,
+  };
 }
 
 // Run raw SQL against the test database. Tests that need to break something on

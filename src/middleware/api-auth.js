@@ -242,6 +242,10 @@ function apiAuth(db) {
     req.apiClient = { ...client, usedPreviousToken: Boolean(verdict.usedPrevious) };
     req.apiStarted = started;
     req.apiRateHeadroom = rate;
+    /* WHAT THE ROUTE KNOWS AND THIS MIDDLEWARE DOES NOT: which dataset was
+       asked for and how many rows went out. The route fills this in; the one
+       writer below reads it. */
+    req.apiLog = {};
 
     inFlight.set(client.id, running + 1);
     let released = false;
@@ -254,6 +258,32 @@ function apiAuth(db) {
     };
     res.on('finish', release);
     res.on('close', release);
+
+    /* ===== EVERY AUTHENTICATED CALL IS LOGGED FROM HERE, AND ONLY FROM HERE.
+     *
+     * One writer, in the middleware, on the response's own `finish` — so it
+     * carries the status actually sent, never delays it, and cannot be
+     * forgotten by a route added later. The first version of this logged from
+     * the dataset route instead, which meant /ping and /openapi.json wrote
+     * nothing at all: two endpoints a studio would reasonably expect to see in
+     * its usage log, missing because each route had to remember. A test
+     * asserting "the call was logged" after a successful ping is what found
+     * it.
+     *
+     * The failures above write their own line and return, because they never
+     * reach here. */
+    res.on('finish', () => {
+      log.write(db, {
+        client_id: client.id,
+        client_name: client.name,
+        dataset: req.apiLog.dataset || null,
+        query: log.sanitiseQuery(req.query),
+        status: res.statusCode,
+        rows_returned: req.apiLog.rows === undefined ? null : req.apiLog.rows,
+        duration_ms: Date.now() - started,
+        ip,
+      }).catch(() => {});
+    });
 
     /* THE COUNTER AND THE TIMESTAMP, not awaited: a running total must never
        delay a read or fail one. */

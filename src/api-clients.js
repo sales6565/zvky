@@ -293,7 +293,12 @@ async function verify(db, token, { ip = null, now = Date.now() } = {}) {
   }
 
   const allowed = fromCsv(row.ip_allowlist);
-  if (allowed.length && !ipMatch.matches(ip, allowed)) {
+  /* findMatch() TAKES THE LIST; matches() takes ONE entry. Using the second
+     with an array silently refused every address, including the listed ones —
+     caught by the test that lists this machine's own address and expects to be
+     let through, which is why that assertion is in the suite rather than only
+     the refusals. */
+  if (allowed.length && !ipMatch.findMatch(ip, allowed)) {
     return { ok: false, reason: 'ip', clientId: row.id, name: row.name };
   }
 

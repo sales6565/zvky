@@ -35,7 +35,6 @@ const query = require('../api-query');
 const serialise = require('../api-serialise');
 const cursors = require('../api-cursor');
 const custom = require('../api-custom');
-const log = require('../api-log');
 const referenceData = require('../reference-data');
 const clients = require('../api-clients');
 
@@ -212,20 +211,18 @@ function commonParameters(dataset) {
 router.get('/:dataset', async (req, res) => {
   const client = req.apiClient;
   const name = String(req.params.dataset || '');
-  const started = req.apiStarted || Date.now();
 
-  const finish = (status, extra = {}) => log.write(db, {
-    client_id: client.id, client_name: client.name, dataset: name,
-    query: log.sanitiseQuery(req.query), status,
-    duration_ms: Date.now() - started,
-    ip: req.ip || null,
-    ...extra,
-  }).catch(() => {});
+  /* THE ROUTE DOES NOT WRITE THE LOG LINE. src/middleware/api-auth.js writes
+     exactly one, from the response's own `finish`, for every authenticated
+     call — so /ping and /openapi.json are logged too and a route added later
+     cannot forget. All this does is hand that writer the two things only the
+     route knows. */
+  req.apiLog.dataset = name;
+  const noteRows = (n) => { req.apiLog.rows = n; };
 
   /* 1. THE DATASET EXISTS, and the 404 says what does. */
   const dataset = registry.get(name);
   if (!dataset) {
-    finish(404);
     return res.status(404).json({
       error: `There is no dataset called "${name}".`,
       code: 'unknown_dataset',
@@ -235,7 +232,6 @@ router.get('/:dataset', async (req, res) => {
 
   /* 2. THE SCOPE. */
   if (!client.scopes.includes(dataset.scope)) {
-    finish(403);
     return res.status(403).json({
       error: `This client does not have the "${dataset.scope}" scope.`,
       code: 'missing_scope',
@@ -247,7 +243,6 @@ router.get('/:dataset', async (req, res) => {
         never served empty — see the note in src/api-registry.js. */
   const restricted = client.projectIds.length > 0;
   if (restricted && !registry.restrictable(dataset)) {
-    finish(403);
     return res.status(403).json({
       error: `The "${dataset.name}" dataset cannot be narrowed to particular projects — it is `
         + 'about people or about the studio rather than about work — so a client restricted to '
@@ -259,7 +254,6 @@ router.get('/:dataset', async (req, res) => {
   /* 4. THE QUERY. */
   const parsed = query.parseQuery(dataset, req.query, { scopes: client.scopes });
   if (!parsed.ok) {
-    finish(parsed.status);
     return res.status(parsed.status).json({
       error: parsed.error, code: 'bad_request', field: parsed.field,
     });
@@ -291,7 +285,6 @@ router.get('/:dataset', async (req, res) => {
       });
       if (result.error) {
         await conn.query('ROLLBACK').catch(() => {});
-        finish(result.error.status);
         return res.status(result.error.status).json({
           error: result.error.error, code: 'bad_request', field: result.error.field,
         });
@@ -312,7 +305,6 @@ router.get('/:dataset', async (req, res) => {
        server's own log, where the studio can see it. */
     // eslint-disable-next-line no-console
     console.warn(`[api] ${name} failed: ${err.sqlMessage || err.message}`);
-    finish(500);
     const timedOut = /max_statement_time|Query execution was interrupted/i.test(
       (err && (err.sqlMessage || err.message)) || ''
     );
@@ -376,7 +368,7 @@ router.get('/:dataset', async (req, res) => {
     res.end();
   }
 
-  finish(200, { rows_returned: page.length });
+  noteRows(page.length);
   return undefined;
 });
 
