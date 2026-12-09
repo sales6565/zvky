@@ -7682,6 +7682,189 @@ to stdout instead. The backup download is a **POST** for exactly this reason —
 it was the one download nobody could afford to lose, and changing its method was
 the only way to be audited at the time.
 
+## The Reporting API
+
+A **read-only** way for something outside Forge — Power BI, Excel, a script — to pull this
+studio's own data. `GET /api/v1/<dataset>`, a bearer token per client, and nothing can be
+written through it.
+
+**It ships off.** Settings → **Reporting API** → *Enable the Reporting API*. While it is off
+every route answers **404**, not 503: a 503 confirms to anybody scanning that this deployment
+has a reporting API and is merely resting. The gate sits ahead of authentication, which also
+makes the switch an instant total revocation of every client with nothing per-client to get
+wrong.
+
+Two permissions, Super Admin only by default: **`api.manage`** (issue, rotate, revoke — marked
+*danger*, and each action asks for your own password again) and **`api.view_log`** (read usage
+without being able to issue anything). They are separate on purpose: noticing a token being used
+from an address nobody expected is a job worth giving to people who may not create tokens.
+
+### Why this is not the Dev & QA integration
+
+Forge already has an external API, and this is deliberately a second one. Three reasons about the
+model rather than tidiness:
+
+| | Dev & QA integration | Reporting API |
+| --- | --- | --- |
+| credential | key **plus an HMAC signature** over the body, because it writes | bearer token — Power Query and curl cannot sign |
+| reach | `allowed_actions`, resource families | datasets, an optional project restriction, a separate contact scope |
+| lifetime | no expiry, no rotation | expires (90 days default, 365 max), rotates with a grace window |
+
+Widening a read scope must never widen what can be written, which one shared table would make
+possible. What *is* shared is everything that should be: the SHA-256-of-a-high-entropy-token
+storage, the prefix column, `src/ip-match.js` for CIDRs, `src/step-up.js` for the password, and
+the `service-auth.js` principle that **a machine gets `req.apiClient`, never `req.user`** — a
+credential is not a small user, and putting one in `req.user` would make every
+`hasFullAccess()` and `canViewAsset()` check in the codebase start answering questions about a
+BI tool.
+
+### The token
+
+32 random bytes, base64url, behind the prefix `frg_rpt_`. Stored only as a SHA-256 hash, so
+after the one response that issues it **this application cannot tell anybody what it was** —
+including you. The prefix is kept in clear for two reasons: somebody can tell two credentials
+apart on screen, and secret scanners can find a token pasted into a commit or a ticket.
+
+Send it as `Authorization: Bearer <token>`. **A token in the query string is refused with a 401**
+that says so: a URL is logged by proxies and kept in shell history, so a token that has been in
+one should be rotated.
+
+**Rotation keeps the old token alive for 0 to 7 days**, because otherwise issuing a new token
+breaks every running report at the moment it is issued — and a studio that has learnt that stops
+rotating. Choose 0 when the old token may have been seen. `/api/v1/ping` reports
+`using_previous_token`, which is the only way a tool mid-rotation can discover it is about to
+stop.
+
+### The datasets
+
+Eleven, declared once in `src/api-registry.js`: `clients`, `projects`, `assets`, `asset_events`,
+`time_recorded`, `timesheet_entries`, `timesheet_days`, `day_status`, `efficiency`, `holidays`,
+`users`. The routes, the scope checks, both serialisers, the docs panel and `openapi.json` are
+all **generated** from it, and a test asserts they name identical datasets and fields — five
+things have to agree for ever, and written as ten handlers they agree only on the day they are
+written.
+
+**The field list is the security model.** No `SELECT *`, no spread of a database row: every
+field is named with a type and a sentence, and the serialiser builds the response *from that
+list*. Adding a column to a table exposes nothing until somebody writes it down there.
+
+**Email addresses need the separate `users.contact` scope** — all four of them. Besides
+`users.email`, the survey found three hiding in denormalised columns:
+`clients.contact_email`, `asset_events.actor_email` and `timesheet_days.decider_email`. Without
+the scope the field is **omitted**, not nulled: a null would assert the person has no email
+address. A studio granting a BI tool read access to its hours has not thereby decided to hand out
+its address book.
+
+**Four datasets cannot be limited to projects** and say so: `timesheet_days`, `day_status`,
+`holidays` and `users` are about people or the studio rather than about work. A project-restricted
+client is **refused** them, with the dataset named — not served unfiltered (breaks the
+restriction) and not served empty (looks like a studio with no holidays).
+
+### The numbers are the screens' numbers
+
+Efficiency, time spent, discipline, required and logged hours, the submitted-day rule and the
+Non-Project line mapping all come from the same modules the screens use. Each dataset declares
+which, and the docs panel prints it, because a studio reconciling an external report against a
+screen deserves to know the two are the same arithmetic rather than two attempts at it.
+
+This is why `src/efficiency-rows.js` exists: the efficiency *maths* was already shared, but the
+SELECT sat inline in `src/routes/reports.js`. The API is its fourth consumer after the screen,
+the spreadsheet and the PDF, and a copy of that query would eventually disagree about outsourced
+work, held time, round 1, which event means delivered and what "finished" means — and the first
+anybody would know is a report to a client that does not match the screen.
+
+### Paging, and why there is no offset
+
+Pass the `next_cursor` from a page back as `cursor`. There is **no offset parameter on purpose**:
+`LIMIT 500 OFFSET 1000` asks for "the rows after the first thousand as they are now", and a
+studio is not still while a report pages through it. Every insert before the offset pushes a row
+from page 3 into page 4 so it is read twice, and every delete pulls one back so it is never read
+at all — neither detectable from outside. A report that silently double-counts one asset's hours
+and omits another's is worse than one that fails, because somebody acts on it.
+
+The cursor is opaque so its shape never becomes part of the contract, and HMAC-signed because
+opaque is not tamper-proof — a cursor from one query replayed against another would return the
+wrong page, which looks like data rather than an error. It is **not** a security boundary and
+does not pretend to be: the scope and project checks are, on every request.
+
+### Dates, and incremental pulls
+
+Timestamps are UTC ISO-8601. **Plain dates — `from`, `to`, and every field typed as a date — are
+calendar dates in the studio's timezone (IST, +05:30)**, and both ends of a range are inclusive.
+The conversion happens in SQL, so a server set to UTC and one set to IST return the same rows.
+
+`updated_since` gives only what changed. This needed a migration: most tables worth exposing had
+only `created_at`, and serving that as `updated_since` was the quiet option and the dangerous one
+— every status change, reassignment, man-hours correction and reopened day would have been
+invisible, so a report would drift from the studio silently. `updated_at` was added to `assets`,
+`work_sessions`, `timesheet_days`, `user_day_status` and `users`, maintained by the database.
+Two consequences, both stated in the docs panel: **the first incremental pull after this deploy
+returns everything**, and `asset_events` (append-only) reads its `created_at` instead, because a
+second column that always equalled the first would be a second answer to one question.
+
+`efficiency` has no `updated_since` at all, and refuses it with a message rather than lying: an
+efficiency row is derived from an asset plus every session and submission against it, so nothing
+moves when it does. Use `from`/`to` on the finish date.
+
+### CSV
+
+`?format=csv` or `Accept: text/csv`. UTF-8 **with a BOM**, because Excel on Windows otherwise
+reads Devanagari names and emoji as mojibake — and this studio's data has both.
+
+Any cell that would be read as a formula is prefixed with an apostrophe. Note that the Timesheet
+XLSX download escapes *nothing* and does not need to: `src/xlsx-sheet.js` writes every cell as
+`t="inlineStr"` with no `<f>` element anywhere, a structural guarantee its own comment rightly
+calls stronger than escaping and hoping. CSV has no structure to hide behind, so the escape is
+real — including **a leading tab**, which is the one most escapers miss: a tab before an equals
+sign is stripped by the parser and the formula runs anyway.
+
+### Limits and safeguards
+
+- `limit` up to 5000 a page, default 500.
+- Two concurrent requests per client, so one tool with a thread pool cannot turn a shared-hosting
+  database into a queue for everybody else.
+- A per-client rate limit, with `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
+- A 20-second statement timeout, set on the page's own connection — `max_statement_time` is a
+  session variable, so setting it on the pool would change it for the whole application.
+- Each page runs in a `READ ONLY` transaction, so InnoDB's repeatable read gives it a consistent
+  snapshot for free.
+- An optional CIDR allowlist per client.
+- **No CORS.** The header is actively *removed*, not merely not added: `src/server.js` mounts
+  `cors({ origin: '*' })` globally ahead of every route, so a new surface inherits a permissive
+  header. Left alone, any web page on the internet could read this API from the browser of a
+  visitor whose machine held a token.
+
+### The usage log
+
+Every call, including the refused ones, in `api_call_log`, kept 90 days and pruned by a sweep in
+the same shape as every other sweep here. It records **that a pull happened** — which client,
+which dataset, the sanitised query, the status, the row count, the duration, the address.
+
+It never records **the token** (the design keeps exactly one irreversible copy, and a log line
+would undo that for nobody's benefit) or **the data** (a second copy of the studio's data with a
+different retention, a different access rule and no allowlist would route around the field
+allowlist entirely). The query string is rebuilt from the registry's declared filter names, which
+is precisely where a token would be if somebody put one in a URL.
+
+Twenty failed attempts from one address in ten minutes raises an in-app notice to `api.manage`
+holders — a run of failures on a token-authenticated surface is the one signal nobody is sitting
+in front of, and an outside tool with a stale token looks exactly like somebody trying tokens.
+
+### Try it
+
+```bash
+export FORGE_API_URL=https://your-forge-host
+export FORGE_API_TOKEN=frg_rpt_...          # never commit this, never pass it as an argument
+node scripts/api-example.js ping            # proves the token, reads no data
+node scripts/api-example.js assets --updated-since 2026-01-01T00:00:00Z
+```
+
+`scripts/api-example.js` pages through every row with the cursor, reads the token from the
+environment, and backs off on a 429. The Settings panel also gives a curl line and a
+ready-to-paste Power Query snippet that reads the token from a **parameter** rather than from the
+query text, so it never travels inside a shared workbook. There is no real token anywhere in the
+repository, the docs, the panel or any response but the one that issues it.
+
 ## Backups
 
 One command, one file, everything in it:
