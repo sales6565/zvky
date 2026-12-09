@@ -135,8 +135,53 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
     const openSection = async () => {
       await page.waitForSelector('#reportingApiSection .ref-section', { timeout: 45000 });
       await page.evaluate(() => toggleSettingsSection('Reporting API', true));
-      await page.waitForSelector('#reportingApiSection .ref-section',
-        { state: 'visible', timeout: 45000 });
+      /* WAITING ON A CONTROL INSIDE THE SECTION, not on the section itself.
+         Measured rather than assumed: the .ref-section wrapper is
+         display:block whether the accordion is open or shut — what the
+         accordion hides is the CONTENT — so waiting for the wrapper to become
+         "visible" waits for a transition that never happens. The check box (or
+         the note, for a reader who gets no switch) is the thing a case is
+         about to touch, so it is the thing to wait for. */
+      /* AND HELD OPEN ACROSS A RE-RENDER.
+       *
+       * The panel draws itself asynchronously and the accordion re-applies
+       * itself from a MutationObserver on #settingsView, so a section opened
+       * the instant its markup appears can be collapsed again a moment later
+       * by that observer running over the freshly written DOM. The symptom was
+       * precise and confusing: the wait for the check box SUCCEEDED and the
+       * click that followed said "element is not visible".
+       *
+       * So: open, confirm, and confirm again after a pause — twice in
+       * agreement before acting. Not a blanket sleep: it fails in the same
+       * 45 seconds if the section genuinely never opens, and it re-presses the
+       * page's own toggle rather than reaching in and setting a style.
+       *
+       * AND WHY THE CASES CLICK LABELS RATHER THAN CHECK BOXES. The real cause
+       * of the long hunt that produced this helper: a raw
+       * <input type="checkbox"> in this application's markup renders at ZERO
+       * SIZE inside its <label class="rh-day"> — the row is the control a
+       * person sees and clicks. Playwright is right to refuse to click a
+       * zero-size element, and my first diagnosis was wrong because the check I
+       * probed with (`getClientRects().length`) is 1 even for a box with no
+       * dimensions. So every case here clicks the label, which toggles the
+       * input natively: the real interaction, not a way round the accordion. */
+      const visible = () => page.evaluate(() => {
+        const el = document.getElementById('rapiEnabled')
+          || document.querySelector('#reportingApiSection .ref-note');
+        return Boolean(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+      });
+      const deadline = Date.now() + 45000;
+      for (;;) {
+        await page.evaluate(() => toggleSettingsSection('Reporting API', true));
+        if (await visible()) {
+          await page.waitForTimeout(250);
+          if (await visible()) break;
+        }
+        if (Date.now() > deadline) {
+          throw new Error('the Reporting API section never stayed open');
+        }
+        await page.waitForTimeout(150);
+      }
     };
 
     return { page, context, errors, natives, clean, openSection, close: () => context.close() };
@@ -170,9 +215,15 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
       await v.openSection();
       /* THE SWITCH IS OFF, which is where a studio starts. */
       assert.strictEqual(await v.page.isChecked('#rapiEnabled'), false);
+      /* ONE OF IT, which is worth asserting before clicking: a panel that drew
+         itself twice would leave Playwright resolving a stale copy. */
+      assert.strictEqual(await v.page.locator('#rapiEnabled').count(), 1);
 
-      /* TURNED ON through the real check box. */
-      await v.page.check('#rapiEnabled');
+      /* TURNED ON BY CLICKING ITS LABEL, which is what a person clicks — the
+         check box is a 16-pixel square inside a sentence, and the whole row is
+         a <label> wrapping it. Clicking the label toggles the input natively,
+         so this is the real interaction and not a way round the accordion. */
+      await v.page.click('#reportingApiSection label.rh-day');
       await v.page.waitForFunction(
         () => document.querySelector('#rapiEnabled') && document.querySelector('#rapiEnabled').checked,
         null, { timeout: 45000 });
@@ -191,8 +242,15 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
       assert.deepStrictEqual(boxes.slice().sort(), registry.SCOPES,
         'every grantable scope is offered, and nothing else');
 
-      await v.page.check('.rapi-scope[value="projects"]');
-      await v.page.check('.rapi-scope[value="assets"]');
+      /* THE SAME LABEL CLICK AS THE SWITCH, and for the same reason — see the
+         note in openSection(): the raw <input type="checkbox"> in this
+         application's markup renders at zero size inside its <label>, so
+         Playwright correctly refuses to click one and a person clicks the row.
+         :has() picks the label that wraps a particular dataset's box. */
+      await v.page.click('label.rh-day:has(.rapi-scope[value="projects"])');
+      await v.page.click('label.rh-day:has(.rapi-scope[value="assets"])');
+      assert.strictEqual(await v.page.isChecked('.rapi-scope[value="projects"]'), true,
+        'the label click ticked the box');
       await v.page.fill('#rapiExpiry', '30');
 
       /* NO PASSWORD: REFUSED, IN THE PAGE. */
@@ -287,7 +345,7 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
 
       /* THE GRACE WINDOW IS THE ONE DECISION THIS MODAL CARRIES, and it says
          what 0 is for. */
-      const note = await v.page.textContent('#rapiRotateWrap .ref-note');
+      const note = (await v.page.textContent('#rapiRotateWrap .ref-note')).replace(/\s+/g, ' ');
       assert.match(note, /Choose 0/i, `the modal explains the choice: ${note.slice(0, 120)}`);
       await v.page.selectOption('#rapiGrace', '7');
       await v.page.fill('#rapiRotatePass', PASSWORD);
@@ -322,8 +380,12 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
       await v.openSection();
       await v.page.click('[data-rapi-revoke]');
       await v.page.waitForSelector('#rapiRevokeWrap.show', { timeout: 45000 });
-      /* THE MODAL SAYS WHAT IT WILL BREAK, rather than asking "are you sure". */
-      const warning = await v.page.textContent('#rapiRevokeWrap .ref-note');
+      /* THE MODAL SAYS WHAT IT WILL BREAK, rather than asking "are you sure".
+         Whitespace normalised before matching: the sentence is wrapped across
+         lines in the HTML source, so textContent carries the newlines and
+         indentation with it — /at once/ does not match "at\n      once". */
+      const warning = (await v.page.textContent('#rapiRevokeWrap .ref-note'))
+        .replace(/\s+/g, ' ');
       assert.match(warning, /at once/i);
       assert.match(warning, /no undo/i);
 

@@ -421,8 +421,40 @@ test('the Reporting API door, end to end', { skip: cfg ? false : SKIP_REASON }, 
   /* ---- no CORS, no cookies, no cache ----------------------------------- */
 
   await t.test('the response carries no CORS header, and says not to cache it', async () => {
+    /* THE Origin HEADER IS THE WHOLE POINT OF THIS CASE, and leaving it out is
+     * why the first version could not fail.
+     *
+     * src/server.js mounts cors({ origin: CORS_ORIGIN or '*' }) ahead of every
+     * route. tests/helpers.js sets CORS_ORIGIN to the test server's own origin,
+     * so the cors package emits Access-Control-Allow-Origin only for a request
+     * whose Origin MATCHES — and a request with no Origin at all gets nothing
+     * from it either way. A test that sent no Origin therefore asserted an
+     * absence that was already there, and the mutation which deleted the
+     * removeHeader calls passed it.
+     *
+     * So this sends the one Origin the global CORS would allow. That is also
+     * the realistic threat for a server-to-server API: not some unrelated site,
+     * but script running on the studio's OWN origin — where a cross-origin
+     * read would be permitted by that global policy if this surface did not
+     * take the header off. */
+    /* THE ORIGIN THE HARNESS ALLOWS, built the way tests/helpers.js builds it:
+       `http://localhost:<port>`. Not server.base, which spells the same server
+       `http://127.0.0.1:<port>` — and the two are different strings to the
+       cors package, so using the wrong one asserted that a policy was live
+       when it was simply not matching. */
+    const port = new URL(server.base).port;
+    const allowedOrigin = `http://localhost:${port}`;
+
+    /* FIRST, PROOF THAT THE GLOBAL POLICY IS LIVE: an ordinary route does get
+       the header for that Origin. Without this the assertion below could pass
+       because CORS is switched off rather than because this surface removed
+       it. */
+    const ordinary = await raw(server.base, '/health', { headers: { Origin: allowedOrigin } });
+    assert.strictEqual(ordinary.headers['access-control-allow-origin'], allowedOrigin,
+      `the global CORS policy is active for ${allowedOrigin}`);
+
     const res = await raw(server.base, '/v1/ping',
-      { headers: { Authorization: `Bearer ${issued.token}` } });
+      { headers: { Authorization: `Bearer ${issued.token}`, Origin: allowedOrigin } });
     assert.strictEqual(res.status, 200, res.text.slice(0, 200));
     const headers = res.headers || {};
     /* THE ONE THAT WOULD HAVE BEEN SILENTLY WRONG. src/server.js mounts
