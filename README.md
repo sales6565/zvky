@@ -7829,6 +7829,13 @@ sign is stripped by the parser and the formula runs anyway.
 - Each page runs in a `READ ONLY` transaction, so InnoDB's repeatable read gives it a consistent
   snapshot for free.
 - An optional CIDR allowlist per client.
+- **gzip when you ask for it.** Send `Accept-Encoding: gzip` and the page and the OpenAPI document
+  come back compressed; send nothing, or `identity`, and they come back plain. `Vary` names
+  `Accept-Encoding`, so nothing in front can hand compressed bytes to a caller that did not ask.
+  Power Query, curl and every HTTP library ask by default and decompress for you, so there is
+  normally nothing to do. This uses Node's own `zlib` rather than the `compression` middleware,
+  which is not a dependency of this project; the body is still written row by row, so a 5000-row
+  page is never held in memory whole.
 - **No CORS.** The header is actively *removed*, not merely not added: `src/server.js` mounts
   `cors({ origin: '*' })` globally ahead of every route, so a new surface inherits a permissive
   header. Left alone, any web page on the internet could read this API from the browser of a

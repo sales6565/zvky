@@ -253,6 +253,13 @@ function docs(base) {
       + `${clients.MAX_CONCURRENT} requests at a time per client, and whatever per-minute rate `
       + 'the client was given. The response carries RateLimit-Limit, RateLimit-Remaining and '
       + 'RateLimit-Reset.',
+    /* GZIP, SAID OUT LOUD, because a reader looking at the response size wants
+       to know whether asking would help. Most callers already ask without
+       being told, which is why this sits under the limits rather than above
+       them. */
+    compression: 'Send "Accept-Encoding: gzip" and the page comes back compressed; send nothing '
+      + 'and it comes back plain. Power Query, curl and every HTTP library ask by default and '
+      + 'decompress for you, so there is normally nothing to do.',
     endpoints: [
       { path: '/ping', describe: 'Proves the token works. Returns the client name, its scopes, '
         + 'its expiry and its rate-limit headroom. Reads no studio data — point an integration '

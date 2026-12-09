@@ -20901,7 +20901,8 @@ async function renderReportingApi(){
         <div style="margin-bottom:6px"><strong>Paging.</strong> ${escapeHTML(docs.paging||'')}</div>
         <div style="margin-bottom:6px"><strong>Only what changed.</strong> ${escapeHTML(docs.incremental||'')}</div>
         <div style="margin-bottom:6px"><strong>JSON or CSV.</strong> ${escapeHTML(docs.formats||'')}</div>
-        <div style="margin-bottom:10px"><strong>Limits.</strong> ${escapeHTML(docs.limits||'')}</div>
+        <div style="margin-bottom:6px"><strong>Limits.</strong> ${escapeHTML(docs.limits||'')}</div>
+        <div style="margin-bottom:10px"><strong>Compression.</strong> ${escapeHTML(docs.compression||'')}</div>
         ${(docs.endpoints||[]).map(e=>`<div style="margin-bottom:4px"><code>${escapeHTML(e.path)}</code>
           ${escapeHTML(e.describe)}</div>`).join('')}
       </div>

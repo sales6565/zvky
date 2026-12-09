@@ -18,7 +18,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { config, resetSchema, startServer, stopServer, api, raw, openStudio, sql,
-  SKIP_REASON } = require('./helpers');
+  systemClientId, SKIP_REASON } = require('./helpers');
 
 const registry = require('../src/api-registry');
 const apiClients = require('../src/api-clients');
@@ -179,6 +179,12 @@ test('the safeguards and the screen, end to end', { skip: cfg ? false : SKIP_REA
         email: 'lee@al.test', password: PASSWORD } })).body.token;
 
       await as('/admin/reporting-api/settings', { method: 'PUT', body: { enabled: true } });
+
+      /* ONE PROJECT, so the gzip tests have a row to compress. A page with no
+         rows compresses to the same handful of bytes whatever the code does, so
+         an empty dataset would let a broken gzip pass. */
+      const client = await systemClientId(server.base, token.root);
+      await as('/projects', { method: 'POST', body: { name: 'Gzip Test', clientId: client } });
     });
     t.after(async () => { if (server) await stopServer(server); });
 
@@ -323,6 +329,84 @@ test('the safeguards and the screen, end to end', { skip: cfg ? false : SKIP_REA
       assert.match(src, /conn\.release\(\)/, 'and the connection goes back');
       assert.strictEqual(require('../src/api-query').QUERY_TIMEOUT_SECONDS, 20);
     });
+
+    await t.test('a page is gzipped when the caller asks, and identical either way',
+      async () => {
+        /* RAW SOCKETS, NOT fetch(). undici sends its own Accept-Encoding and
+           silently gunzips what comes back, stripping Content-Encoding on the
+           way — so a test written with fetch() cannot tell a compressed
+           response from a plain one, and would pass with the gzip removed.
+           node:http hands over exactly the bytes on the wire. */
+        const http = require('node:http');
+        const zlib = require('node:zlib');
+        const made = await makeClient({ name: 'Gzip', scopes: ['projects'] });
+        const url = new URL(`${server.base}/v1/projects?limit=50`);
+        const wire = (encoding) => new Promise((resolve, reject) => {
+          const req = http.request({
+            hostname: url.hostname, port: url.port, path: url.pathname + url.search,
+            method: 'GET',
+            headers: { Authorization: `Bearer ${made.token}`, 'Accept-Encoding': encoding },
+          }, (res) => {
+            const parts = [];
+            res.on('data', (c) => parts.push(c));
+            res.on('end', () => resolve({
+              status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
+          });
+          req.on('error', reject);
+          req.end();
+        });
+
+        const zipped = await wire('gzip, deflate');
+        assert.strictEqual(zipped.status, 200,
+          `the page itself has to succeed first: ${zipped.body.toString('utf8').slice(0, 200)}`);
+        assert.strictEqual(zipped.headers['content-encoding'], 'gzip');
+        assert.deepStrictEqual([...zipped.body.subarray(0, 2)], [0x1f, 0x8b],
+          'the body really is a gzip stream, not a plain one with a header on it');
+        assert.match(String(zipped.headers.vary || ''), /Accept-Encoding/,
+          'so nothing in front can serve these bytes to a caller that did not ask');
+
+        const plain = await wire('identity');
+        assert.ok(!plain.headers['content-encoding'],
+          'a caller that did not ask for gzip gets none');
+        assert.strictEqual(plain.body[0], 0x7b, 'it starts with {');
+
+        /* THE PROMISE THAT MATTERS: compression changes the bytes and nothing
+           else. Both are parsed, so a truncated or doubly-encoded stream fails
+           here rather than in somebody's report. */
+        const fromZip = JSON.parse(zlib.gunzipSync(zipped.body).toString('utf8'));
+        const fromPlain = JSON.parse(plain.body.toString('utf8'));
+        assert.deepStrictEqual(fromZip.data, fromPlain.data);
+        assert.strictEqual(fromZip.dataset, 'projects');
+        assert.ok(fromZip.data.length > 0, 'and there were rows to compare');
+      });
+
+    await t.test('a gzipped CSV survives the round trip with its BOM intact',
+      async () => {
+        /* CSV CARRIES A BYTE ORDER MARK so Excel opens Indic text correctly.
+           Gzip is applied after it, so the mark has to be the first thing
+           inside the stream — an easy thing to lose by compressing a string
+           that was built without it. */
+        const http = require('node:http');
+        const zlib = require('node:zlib');
+        const made = await makeClient({ name: 'GzipCsv', scopes: ['projects'] });
+        const url = new URL(`${server.base}/v1/projects?format=csv&limit=10`);
+        const got = await new Promise((resolve, reject) => {
+          const req = http.request({
+            hostname: url.hostname, port: url.port, path: url.pathname + url.search,
+            headers: { Authorization: `Bearer ${made.token}`, 'Accept-Encoding': 'gzip' },
+          }, (res) => {
+            const parts = [];
+            res.on('data', (c) => parts.push(c));
+            res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(parts) }));
+          });
+          req.on('error', reject);
+          req.end();
+        });
+        assert.strictEqual(got.headers['content-encoding'], 'gzip');
+        const text = zlib.gunzipSync(got.body).toString('utf8');
+        assert.strictEqual(text.charCodeAt(0), 0xfeff, 'the BOM is still first');
+        assert.match(text.split('\n')[0], /name/, 'and the header row follows it');
+      });
 
     /* ---- the call log --------------------------------------------------- */
 

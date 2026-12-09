@@ -155,7 +155,12 @@ router.get('/openapi.json', async (req, res) => {
     };
   }
 
-  res.json({
+  /* GZIPPED LIKE A DATASET PAGE, and for the same reason: with eleven datasets
+     and their fields this document is the second-largest body the API serves.
+     res.json() would send it plain, so it is written through the sink. */
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const out = serialise.sinkFor(req, res);
+  out.end(JSON.stringify({
     openapi: '3.0.3',
     info: {
       title: 'Forge Reporting API',
@@ -172,7 +177,7 @@ router.get('/openapi.json', async (req, res) => {
     },
     security: [{ bearerAuth: [] }],
     paths,
-  });
+  }));
 });
 
 function commonParameters(dataset) {
@@ -348,24 +353,28 @@ router.get('/:dataset', async (req, res) => {
        put it and a trailing comment line would corrupt the file for every
        parser. Named so a caller paging in CSV can find it. */
     if (nextCursor) res.setHeader('X-Next-Cursor', nextCursor);
-    res.write(serialise.CSV_BOM);
-    res.write(serialise.csvLine(want.fields.map((f) => f.name)));
+    /* EVERY HEADER IS SET BEFORE THE SINK EXISTS, because asking for the sink
+       can add Content-Encoding and the first write sends them all. */
+    const out = serialise.sinkFor(req, res);
+    out.write(serialise.CSV_BOM);
+    out.write(serialise.csvLine(want.fields.map((f) => f.name)));
     for (const row of page) {
       const shaped = serialise.rowFor(want.fields, row);
-      res.write(serialise.csvLine(want.fields.map((f) => shaped[f.name])));
+      out.write(serialise.csvLine(want.fields.map((f) => shaped[f.name])));
     }
-    res.end();
+    out.end();
   } else {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    serialise.startJson(res, { dataset: dataset.name, generatedAt });
+    const out = serialise.sinkFor(req, res);
+    serialise.startJson(out, { dataset: dataset.name, generatedAt });
     let first = true;
     for (const row of page) {
-      if (!first) res.write(',');
+      if (!first) out.write(',');
       first = false;
-      res.write(JSON.stringify(serialise.rowFor(want.fields, row)));
+      out.write(JSON.stringify(serialise.rowFor(want.fields, row)));
     }
-    serialise.endJson(res, { nextCursor, count: page.length });
-    res.end();
+    serialise.endJson(out, { nextCursor, count: page.length });
+    out.end();
   }
 
   noteRows(page.length);

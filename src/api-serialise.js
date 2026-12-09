@@ -35,6 +35,8 @@
  * is written, then the rows one at a time, then the tail.
  */
 
+const zlib = require('node:zlib');
+
 const SCHEMA_VERSION = 1;
 
 /* ===========================================================================
@@ -126,7 +128,39 @@ function endJson(res, { nextCursor = null, count = null }) {
    correctly; every other consumer skips it. */
 const CSV_BOM = '﻿';
 
+/* GZIP, FOR A PAGE THAT CAN BE FIVE THOUSAND ROWS WIDE.
+ *
+ * NOT the `compression` middleware: it is not a dependency of this project and
+ * adding one to gzip two routes is a poor trade on shared hosting. node:zlib is
+ * already here, and a Transform piped into the response gives exactly the same
+ * thing for the routes that need it.
+ *
+ * WHY A SINK RATHER THAN A FLAG. Both bodies this serves are written row by row
+ * so that a large page never sits in memory whole; if gzip were a branch at
+ * every write() the two paths would drift. Instead the caller asks once for
+ * something to write to, and writes to it either way. Ending the gzip stream
+ * ends the response, which is why the caller must end the SINK and not res.
+ *
+ * ONLY WHEN THE CALLER ASKED. Power Query, curl and every HTTP library send
+ * Accept-Encoding; a script written against a socket may not, and it gets plain
+ * bytes. `Vary` is set either way so a cache in front of this cannot serve
+ * compressed bytes to a caller that did not ask for them. */
+const sinkFor = (req, res) => {
+  res.setHeader('Vary', 'Accept-Encoding, Authorization');
+  const accepted = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+  if (!accepted) return res;
+  res.setHeader('Content-Encoding', 'gzip');
+  const gz = zlib.createGzip({ level: 6 });
+  /* A CLIENT THAT HANGS UP MID-PAGE must not leave the Transform writing into a
+     dead socket, which surfaces as an unhandled 'error' and takes the process
+     with it. */
+  gz.on('error', () => { try { res.end(); } catch { /* already gone */ } });
+  gz.pipe(res);
+  return gz;
+};
+
 module.exports = {
   SCHEMA_VERSION, castValue, rowFor, csvCell, csvLine, startJson, endJson, CSV_BOM,
+  sinkFor,
   FORMULA_START,
 };
