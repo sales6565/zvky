@@ -78,6 +78,35 @@ test('the switch is on by default and is its own setting', () => {
   assert.strictEqual(back.value.requireAssetOnProjectWork, true);
 });
 
+test('the audit sentence names the switch, and the sentence is not the record', () => {
+  /* THE CLAUSE, PINNED DIRECTLY. A mutation run deleted it from summarise()
+     and nothing failed: the end-to-end audit case asserts the switch's own
+     short field in `changes`, which is the part that cannot be clipped, so it
+     passed with the sentence silent about the rule. Both halves matter and
+     neither covers the other, so each is now asserted where it lives. */
+  const on = timesheetSettings.summarise(
+    { ...timesheetSettings.DEFAULTS, loggableDays: [1, 2, 3, 4, 5], loggableDayShort: ['Mon'],
+      requireAssetOnProjectWork: true });
+  const off = timesheetSettings.summarise(
+    { ...timesheetSettings.DEFAULTS, loggableDays: [1, 2, 3, 4, 5], loggableDayShort: ['Mon'],
+      requireAssetOnProjectWork: false });
+  assert.match(on, /asset required on project work on/);
+  assert.match(off, /asset required on project work OFF/);
+
+  /* AND IT IS THE LAST CLAUSE, which is a requirement rather than an accident.
+     describeChange() diffs these clauses POSITION BY POSITION and src/activity
+     .js clips every logged value at 200 characters — a sentence this one
+     already exceeds — so a clause inserted in the middle pushes a later one
+     out of the clipped window and the log silently stops recording changes to
+     it. That is not hypothetical: it is what happened when this clause first
+     went in beside the download switch, and tests/timesheet-hours-rule.test.js
+     caught the exact-hours field vanishing from the entry. */
+  assert.ok(on.endsWith('asset required on project work on'),
+    `appended, not inserted: the sentence ends "${on.slice(-60)}"`);
+  assert.ok(on.length > 200,
+    'and the sentence is already past the clip, which is why the short field exists');
+});
+
 /* ---- the form, read off the page ---------------------------------------- */
 
 test('the page asks the server whether an asset is mandatory, and never decides itself', () => {
