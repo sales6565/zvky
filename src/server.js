@@ -279,6 +279,7 @@ app.use('/api/gateway', gatewayRoutes);
    in it behind settings.integrations — which is not grantable to anybody but the Super
    Admin, because issuing a key grants data access no designation limits. */
 app.use('/api/admin/integration', integrationAdminRoutes);
+app.use('/api/admin/reporting-api', require('./routes/api-admin'));
 /* The integration API. Its own address gate, its own rate limit, and a machine
    credential rather than a session — none of it routed through authenticate(),
    requirePermission or any of the person-shaped gates. Mounted after
@@ -324,6 +325,44 @@ app.use('/api/integration/v1',
   idempotency.requireKey,
   idempotency.warnIfUnused(),
   integrationRoutes);
+
+/* ===========================================================================
+ * THE READ-ONLY REPORTING API (Prompt 80).
+ *
+ * MOUNTED AFTER THE INTEGRATION AND BEFORE THE SPA FALLBACK, and the three
+ * things in front of it are the whole of its front door:
+ *
+ *   express.json()   already applied above. This API has no body, but a POST
+ *                    to it must still be answered rather than hang, and the
+ *                    405 comes from the middleware below.
+ *   apiLimiter       a studio-wide floor, keyed per address, in the same shape
+ *                    as the login and integration limiters. The PER-CLIENT
+ *                    limit is in the middleware, where the client is known;
+ *                    this one bounds an unauthenticated flood, which has no
+ *                    client to be limited by.
+ *   apiAuth          the switch, the method, the token, the address list, the
+ *                    concurrency cap and the per-client rate limit.
+ *
+ * NOT BEHIND activityLogger. That middleware records state CHANGES by a PERSON
+ * (and, since the download-audit work, files handed out to one) into
+ * activity_log, keyed by req.user — and there is no req.user on this path by
+ * design. This API keeps its own log, in its own table, with its own retention:
+ * see src/api-log.js. Putting reads by a machine into the studio's activity
+ * feed would also bury a day's real actions under a BI tool's hourly poll.
+ */
+const apiLimiter = rateLimit({
+  windowMs: Number(process.env.REPORTING_API_RATE_WINDOW_MINUTES || 1) * 60 * 1000,
+  max: Number(process.env.REPORTING_API_RATE_MAX || 240),
+  standardHeaders: true,
+  message: { error: 'Too many requests. Slow down and try again shortly.', code: 'rate_limited' },
+});
+/* THE DATABASE HANDLE, REQUIRED HERE. src/server.js does not keep one at the
+   top level — the two places that need it require it inside a function — so the
+   middleware factory is handed one at mount time rather than closing over a
+   name that does not exist in this scope. */
+app.use('/api/v1', apiLimiter,
+  require('./middleware/api-auth').apiAuth(require('./db')),
+  require('./routes/api-v1'));
 
 app.use('/api/outsource', outsourceRoutes);
 app.use('/api/admin/mis-assignments', misAccessRoutes);
@@ -765,6 +804,10 @@ async function start() {
        as the two sweeps above: the pass that runs now is the one that clears
        what expired while this process was not running. */
     idempotency.schedule(db);
+    /* And forget Reporting API log lines older than ninety days. Same shape and
+       same reasoning as the sweep above it: the pass that runs now is the one
+       that clears what expired while this process was not running. */
+    require('./api-log').schedule(db);
     /* And deliver what this application owes the outside world. Inert unless both
        INTEGRATION_OUTBOUND_URL and INTEGRATION_OUTBOUND_SECRET are set, so a
        deployment that has not configured an integration runs exactly as before —

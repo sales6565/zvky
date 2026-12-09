@@ -1,0 +1,269 @@
+/* AUTHENTICATING A REPORTING CLIENT, and the safeguards around it.
+ *
+ * ===========================================================================
+ * NO req.user, NO req.permissions, AND THE SAME ARGUMENT AS service-auth.js.
+ *
+ * That file says it best and the reasoning is unchanged here: a credential is
+ * not an account. Putting one in req.user would make every hasFullAccess(),
+ * canViewAsset() and projectScope check in the codebase start answering
+ * questions about a BI tool, and the answers would be whatever the shape
+ * happened to produce rather than anything anybody chose. A reporting client's
+ * reach is its SCOPES and its PROJECT RESTRICTION, set when the token was
+ * issued, and conflating that with a designation's permissions would let a
+ * change to a role silently widen what an outside tool can read.
+ *
+ * What this leaves behind is `req.apiClient`. The v1 routes read that and
+ * nothing else.
+ *
+ * ===========================================================================
+ * THE ORDER OF THE CHECKS, AND WHY.
+ *
+ *   1. THE SWITCH          404 for everything. Ahead of all of it, so a
+ *                          switched-off deployment does no database work for an
+ *                          unauthenticated flood, and so that turning the
+ *                          switch off is an instant total revocation.
+ *   2. THE METHOD          405 for anything but GET. Ahead of authentication
+ *                          deliberately: a POST to a read-only API is a
+ *                          mistake worth naming even to a caller with no
+ *                          token, and answering 401 first would send somebody
+ *                          hunting for a credential problem they do not have.
+ *   3. THE HEADER          Authorization: Bearer <token>, and nowhere else. A
+ *                          token in the query string is refused, loudly — see
+ *                          src/api-query.js for why.
+ *   4. FAILED-AUTH THROTTLE per address, before the lookup, so guessing costs
+ *                          the guesser rather than the database.
+ *   5. THE TOKEN           one indexed read on a hash; expiry, revocation,
+ *                          rotation window and IP allowlist.
+ *   6. CONCURRENCY         at most two in flight per client.
+ *   7. THE RATE LIMIT      per client, with RateLimit headers.
+ *
+ * ===========================================================================
+ * ONE 401 BODY FOR EVERY AUTHENTICATION FAILURE. Missing, malformed, unknown,
+ * expired, revoked, out-of-grace and wrong-address all return the same bytes.
+ * Distinguishing them tells somebody holding a stolen token which of six things
+ * to work around, and tells somebody holding none that a given token string
+ * exists. The reason is written to the call log, where the studio can see it and
+ * the caller cannot.
+ */
+const apiSettings = require('../api-settings');
+const clients = require('../api-clients');
+const log = require('../api-log');
+
+/* THE ONE 401. Spelled once so six code paths cannot word it five ways. */
+const UNAUTHORISED = {
+  error: 'That token is not usable. Check it is the current token for an active client, that it '
+    + 'has not expired, and that this address is allowed.',
+  code: 'unauthorised',
+};
+
+/* ===========================================================================
+ * FAILED ATTEMPTS, PER ADDRESS, IN MEMORY.
+ *
+ * In memory and not in the database on purpose: this is a throttle, not a
+ * record. The record is the call log, which is written for every failure. A
+ * throttle that costs a database write per guess is a throttle that helps the
+ * guesser.
+ *
+ * ONE PROCESS'S VIEW, and under Passenger there may be more than one worker, so
+ * a determined guesser gets N times the budget. That is acknowledged rather
+ * than papered over: the budget is low enough that N times it is still slow,
+ * the real defence is that a token is 256 bits of entropy, and the notice to
+ * api.manage holders fires on the aggregate in the log rather than on this
+ * counter.
+ */
+const FAIL_WINDOW_MS = 10 * 60 * 1000;
+const FAIL_MAX = 20;
+const failures = new Map();
+
+function noteFailure(ip) {
+  const now = Date.now();
+  const key = String(ip || 'unknown');
+  const seen = (failures.get(key) || []).filter((t) => now - t < FAIL_WINDOW_MS);
+  seen.push(now);
+  failures.set(key, seen);
+  /* A bounded map: an attacker rotating source addresses must not be able to
+     grow this without limit. Oldest-first eviction when it gets silly. */
+  if (failures.size > 5000) {
+    const oldest = [...failures.keys()].slice(0, 1000);
+    for (const k of oldest) failures.delete(k);
+  }
+  return seen.length;
+}
+
+function throttled(ip) {
+  const now = Date.now();
+  const seen = (failures.get(String(ip || 'unknown')) || []).filter((t) => now - t < FAIL_WINDOW_MS);
+  return seen.length >= FAIL_MAX;
+}
+
+const resetFailures = () => failures.clear();
+
+/* ===========================================================================
+ * PER-CLIENT RATE LIMIT AND CONCURRENCY, both in memory for the same reason.
+ */
+const buckets = new Map();
+const inFlight = new Map();
+
+function rateCheck(clientId, perMin) {
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  const bucket = (buckets.get(clientId) || []).filter((t) => now - t < windowMs);
+  const limit = Number(perMin) || clients.DEFAULT_RATE_PER_MIN;
+  if (bucket.length >= limit) {
+    const oldest = bucket[0];
+    return {
+      ok: false,
+      limit,
+      remaining: 0,
+      resetSeconds: Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000)),
+    };
+  }
+  bucket.push(now);
+  buckets.set(clientId, bucket);
+  return { ok: true, limit, remaining: Math.max(0, limit - bucket.length), resetSeconds: 60 };
+}
+
+const resetLimits = () => { buckets.clear(); inFlight.clear(); };
+
+/* ===========================================================================
+ * THE MIDDLEWARE.
+ */
+function apiAuth(db) {
+  return async function middleware(req, res, next) {
+    /* NO COOKIES, NO SESSION, NO CORS, NO CACHE — set before anything can
+     * fail, so even a 401 carries them.
+     *
+     * THE CORS HEADER IS REMOVED RATHER THAN NOT ADDED, and that is the whole
+     * reason this block exists: src/server.js mounts cors({ origin: '*' })
+     * globally, ahead of every route, so a new surface INHERITS a permissive
+     * header unless it takes it off. Left in place, any web page on the
+     * internet could read this API from a visitor's browser if that visitor's
+     * machine held a token. This is a server-to-server API; a browser has no
+     * business calling it. */
+    res.removeHeader('Access-Control-Allow-Origin');
+    res.removeHeader('Access-Control-Allow-Credentials');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Vary', 'Authorization');
+
+    const started = Date.now();
+    const ip = req.ip || (req.connection && req.connection.remoteAddress) || null;
+    const record = (status, extra = {}) => log.write(db, {
+      status, ip, duration_ms: Date.now() - started, ...extra,
+    });
+
+    /* 1. THE SWITCH. 404, as if the surface were not deployed. */
+    if (!apiSettings.enabled()) {
+      return res.status(404).json({ error: 'Not found.', code: 'not_found' });
+    }
+
+    /* 2. THE METHOD. Read-only means read-only, and a 405 names it. */
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'GET');
+      record(405, { dataset: null, query: null });
+      return res.status(405).json({
+        error: 'This API is read-only. Only GET is allowed.',
+        code: 'method_not_allowed',
+      });
+    }
+
+    /* 3. THE HEADER. */
+    const header = String(req.get('authorization') || '');
+    const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
+    const token = match ? match[1] : null;
+
+    /* 4. THE THROTTLE, before the lookup. */
+    if (throttled(ip)) {
+      record(429, { dataset: null, query: 'auth' });
+      res.setHeader('Retry-After', '600');
+      return res.status(429).json({
+        error: 'Too many failed attempts from this address. Try again later.',
+        code: 'too_many_attempts',
+      });
+    }
+
+    if (!token) {
+      noteFailure(ip);
+      record(401, { dataset: null, query: 'no-token' });
+      return res.status(401).json(UNAUTHORISED);
+    }
+
+    /* 5. THE TOKEN. */
+    const verdict = await clients.verify(db, token, { ip });
+    if (!verdict.ok) {
+      const count = noteFailure(ip);
+      /* THE REASON GOES TO THE LOG, NOT THE RESPONSE. */
+      record(401, {
+        client_id: verdict.clientId || null,
+        client_name: verdict.name || null,
+        dataset: null,
+        query: `auth:${verdict.reason}`,
+      });
+      /* AND A NOTICE TO WHOEVER LOOKS AFTER THIS, once a run of failures looks
+         like somebody trying rather than somebody misconfigured. Fire-and-
+         forget: a notification must never delay or fail a refusal. */
+      if (count === FAIL_MAX) {
+        log.raiseFailureNotice(db, { ip, count, window: FAIL_WINDOW_MS }).catch(() => {});
+      }
+      return res.status(401).json(UNAUTHORISED);
+    }
+
+    const client = verdict.client;
+
+    /* 6. CONCURRENCY. Two at a time; the third waits for nothing and is told so
+          rather than queued, because a queued request on shared hosting holds a
+          worker that somebody else's page needs. */
+    const running = inFlight.get(client.id) || 0;
+    if (running >= clients.MAX_CONCURRENT) {
+      record(429, { client_id: client.id, client_name: client.name, dataset: null, query: 'concurrency' });
+      res.setHeader('Retry-After', '2');
+      return res.status(429).json({
+        error: `At most ${clients.MAX_CONCURRENT} requests at a time for one client. Wait for the `
+          + 'one in flight to finish.',
+        code: 'too_many_concurrent',
+      });
+    }
+
+    /* 7. THE RATE LIMIT, with the headers a well-behaved caller backs off on. */
+    const rate = rateCheck(client.id, client.ratePerMin);
+    res.setHeader('RateLimit-Limit', String(rate.limit));
+    res.setHeader('RateLimit-Remaining', String(rate.remaining));
+    res.setHeader('RateLimit-Reset', String(rate.resetSeconds));
+    if (!rate.ok) {
+      record(429, { client_id: client.id, client_name: client.name, dataset: null, query: 'rate' });
+      res.setHeader('Retry-After', String(rate.resetSeconds));
+      return res.status(429).json({
+        error: `This client may make ${rate.limit} requests a minute. Try again in `
+          + `${rate.resetSeconds} seconds.`,
+        code: 'rate_limited',
+      });
+    }
+
+    req.apiClient = { ...client, usedPreviousToken: Boolean(verdict.usedPrevious) };
+    req.apiStarted = started;
+    req.apiRateHeadroom = rate;
+
+    inFlight.set(client.id, running + 1);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      const n = (inFlight.get(client.id) || 1) - 1;
+      if (n <= 0) inFlight.delete(client.id);
+      else inFlight.set(client.id, n);
+    };
+    res.on('finish', release);
+    res.on('close', release);
+
+    /* THE COUNTER AND THE TIMESTAMP, not awaited: a running total must never
+       delay a read or fail one. */
+    clients.touch(db, client.id).catch(() => {});
+
+    return next();
+  };
+}
+
+module.exports = {
+  apiAuth, UNAUTHORISED, FAIL_MAX, FAIL_WINDOW_MS,
+  resetFailures, resetLimits, noteFailure, throttled, rateCheck,
+};

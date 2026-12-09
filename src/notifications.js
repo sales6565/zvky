@@ -233,6 +233,14 @@ const KINDS = {
      this schema holds one — there is deliberately no table of files. */
   server_delete_request: 'server_delete_request',
   server_delete_resolved: 'server_delete_resolved',
+  /* REPEATED FAILED ATTEMPTS ON THE REPORTING API (Prompt 80).
+   *
+   * Raised to holders of api.manage, because a run of failures on a
+   * token-authenticated read surface is the one signal that nobody is sitting
+   * in front of: an outside tool with a stale token looks exactly like
+   * somebody trying tokens, and the difference matters. The detail names the
+   * address and the count and never the token or what was attempted. */
+  api_auth_failures: 'api_auth_failures',
 };
 
 const unavailable = (err) => err && (err.code === 'ER_NO_SUCH_TABLE' || /doesn't exist/i.test(err.message || ''));
@@ -272,6 +280,9 @@ function describe(row) {
   }
   if (row.kind === KINDS.server_delete_resolved) {
     return row.detail || 'Your deletion request on the office server was answered.';
+  }
+  if (row.kind === KINDS.api_auth_failures) {
+    return row.detail || 'Several Reporting API calls were refused. Check the usage log.';
   }
   if (row.kind === KINDS.project_review) {
     const project = row.project_name || 'A project';

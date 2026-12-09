@@ -2813,6 +2813,68 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
   </div>
 </div>
 
+<!-- REPORTING API: ISSUE A TOKEN.
+     The body is drawn by rapiRenderCreate() because the dataset check boxes
+     come from the server's own registry — the page holds no list of datasets,
+     so a dataset added in a later prompt appears here with nothing to edit. -->
+<div class="modal-wrap" id="rapiCreateWrap">
+  <div class="modal" style="width:620px;max-height:88vh;overflow:auto;">
+    <h2>Issue a Reporting API token</h2>
+    <div id="rapiCreateBody"></div>
+    <div class="ref-err" id="rapiCreateErr"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rapiCreateCancel" type="button">Cancel</button>
+      <button class="btn btn-brand" id="rapiCreateGo" type="button">Issue the token</button>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTING API: ROTATE, AND THE GRACE WINDOW.
+     Its own modal rather than a confirm, because the one decision it carries —
+     how long the old token keeps working — is the difference between breaking
+     every running report and leaving a possibly-compromised token alive. -->
+<div class="modal-wrap" id="rapiRotateWrap">
+  <div class="modal" style="width:520px;">
+    <h2>Rotate <span id="rapiRotateName"></span></h2>
+    <div class="ref-note">A new token is issued now. Choose how long the OLD one keeps working,
+      so a report that has not been updated yet does not stop in the middle of a pull.
+      <strong>Choose 0 if the old token may have been seen by somebody it should not have
+      been</strong> — then it stops the moment you press Rotate.</div>
+    <label for="rapiGrace">The old token keeps working for</label>
+    <select id="rapiGrace">
+      <option value="0">0 days — it stops immediately</option>
+      <option value="1" selected>1 day</option>
+      <option value="3">3 days</option>
+      <option value="7">7 days</option>
+    </select>
+    <label for="rapiRotatePass">Your own password, to confirm it is you</label>
+    <input type="password" id="rapiRotatePass" autocomplete="current-password">
+    <div class="ref-err" id="rapiRotateErr"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rapiRotateCancel" type="button">Cancel</button>
+      <button class="btn btn-brand" id="rapiRotateGo" type="button">Rotate</button>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTING API: REVOKE. Immediate and final, so it asks for a password like
+     the other two and says what it will break. -->
+<div class="modal-wrap" id="rapiRevokeWrap">
+  <div class="modal" style="width:500px;">
+    <h2>Revoke <span id="rapiRevokeName"></span></h2>
+    <div class="ref-note" style="border-left:3px solid var(--brand-accent)">This takes effect at
+      once. Anything using this token stops working immediately, including a token still inside a
+      rotation window. There is no undo — issue a new client if you need one again.</div>
+    <label for="rapiRevokePass">Your own password, to confirm it is you</label>
+    <input type="password" id="rapiRevokePass" autocomplete="current-password">
+    <div class="ref-err" id="rapiRevokeErr"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rapiRevokeCancel" type="button">Cancel</button>
+      <button class="btn btn-brand" id="rapiRevokeGo" type="button">Revoke it</button>
+    </div>
+  </div>
+</div>
+
 <!-- DOWNLOAD TIMESHEETS. The body is drawn by tsExportRender() because every
      control in it depends on the mode chosen and on who the viewer may see;
      the wrapper is here so the markup exists before the Timesheet tab is ever
@@ -4783,6 +4845,12 @@ const SETTINGS_SECTIONS = [
      scope, so whoever can issue one can reach data their own designation does not give
      them. The note says the one thing somebody opening this needs to know first. */
   { permission:'settings.integrations', label:'Dev & QA Integration', heading:'Dev & QA Integration', note:'API keys for the Dev & QA tool, which addresses may use them, and what has been sent. A key is shown once.' },
+  /* BESIDE THE DEV & QA INTEGRATION because they are the studio's two external
+     surfaces, and deliberately not merged with it: that one is a signed,
+     writing integration for one tool, and this one is a read-only token for
+     reporting. See src/migrate.js for the full argument against one table for
+     both. Its own key, Super Admin only by default and marked danger. */
+  { permission:'api.manage', label:'Reporting API', heading:'Reporting API', note:'Read-only tokens that let Power BI, Excel or a script pull this studio\'s data. A token is shown once.' },
   /* Not a settings.* key. The rate card is the price list the Profit & Loss
      report is costed against, so it belongs to whoever manages the money rather
      than to whoever manages the application — and it is listed here so that a
@@ -16263,6 +16331,12 @@ async function renderSettings(){
     ${can('settings.ip_blocklist') ? '<div id="ipBlocklistSection"></div>' : ''}
     ${can('settings.email_config') ? '<div id="emailConfigSection"></div>' : ''}
     ${can('settings.integrations') ? '<div id="integrationSection"></div>' : ''}
+    ${/* EITHER KEY DRAWS IT, and they show different things: api.manage gets
+           the switch, the client list and the three buttons, while api.view_log
+           gets the usage log and the docs and no way to issue anything. Two
+           jobs, one section — see the permission catalogue for why they are
+           separate keys. */''}
+    ${(can('api.manage') || can('api.view_log')) ? '<div id="reportingApiSection"></div>' : ''}
     ${can('pnl.manage') ? '<div id="roleRatesSection"></div>' : ''}
     ${can('settings.permissions') ? '<div id="rolePermissionsSection"></div>' : ''}
     ${can('settings.role_groups') ? '<div id="roleGroupsSection"></div>' : ''}
@@ -16318,6 +16392,7 @@ async function renderSettings(){
   /* Super Admin only by default, like the two IP lists above it and for a
      related reason: this screen holds a live password for another system. */
   if(can('settings.email_config')) await renderEmailConfig();
+  if(can('api.manage') || can('api.view_log')) await renderReportingApi();
   /* Super Admin alone, and the only section whose permission cannot be granted to
      anybody else — issuing a key reaches data no designation limits. */
   if(can('settings.integrations')) await renderIntegrationSettings();
@@ -20653,6 +20728,446 @@ async function renderIntegrationSettings(){
     body:{ address:(document.getElementById('intAddrValue').value||'').trim(),
       label:(document.getElementById('intAddrLabel').value||'').trim() },
   }));
+}
+
+/* ---------- the Reporting API ----------
+ *
+ * READ-ONLY TOKENS THAT LET AN OUTSIDE TOOL PULL THIS STUDIO'S DATA.
+ *
+ * THE PAGE HOLDS NO LIST OF DATASETS, and that is the point of the whole
+ * design. The datasets, their fields, which of them can be narrowed to a
+ * project, which need the contact scope, the filters, the curl example and the
+ * Power Query snippet all arrive in one payload generated from
+ * src/api-registry.js. A dataset added in a later prompt appears on this screen
+ * with nothing here to edit — and, more to the point, this screen can never
+ * offer a scope the routes do not serve.
+ *
+ * TWO KEYS DRAW IT AND THEY SEE DIFFERENT THINGS. api.manage gets the switch,
+ * the client list and the three buttons; api.view_log gets the usage log and
+ * the documentation and no way to issue anything. The server decides which —
+ * `mayManage` comes down with the payload — rather than the page deciding and
+ * the server trusting it.
+ */
+let rapiState = { data:null, log:null, fresh:null, busy:'', error:'', rotate:null, revoke:null };
+
+async function renderReportingApi(){
+  const el = document.getElementById('reportingApiSection');
+  if(!el) return;
+
+  if(!rapiState.data){
+    try{
+      rapiState.data = await api('/admin/reporting-api');
+      rapiState.log = await api('/admin/reporting-api/log?limit=25').catch(()=>({ entries:[] }));
+    }catch(err){
+      el.innerHTML = `<div class="ref-section" data-section="reporting-api">
+        <div class="ref-head"><h3>Reporting API</h3></div>
+        <div class="ref-err">${escapeHTML(err.message)}</div></div>`;
+      return;
+    }
+  }
+  const d = rapiState.data;
+  const when = (v)=> v ? new Date(v).toLocaleString('en-IN') : '—';
+  const day = (v)=> v ? new Date(v).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }) : '—';
+
+  /* THE ONE-TIME TOKEN, at the top where it cannot be scrolled past. Shown only
+     for the client just created or rotated, and gone from memory the moment it
+     is dismissed — this page never stores it and never asks for it again. */
+  const freshBlock = rapiState.fresh ? `
+    <div class="ref-note" style="border-left:3px solid var(--series-6);background:var(--series-6-t08)">
+      <strong>Copy this token now — it will not be shown again.</strong>
+      <div style="margin:8px 0 6px">Only a one-way hash of it is stored, so nobody can look it up
+        later, including you. If it is lost, rotate the client and configure the new token.
+        ${rapiState.fresh.graceDays !== undefined ? `The previous token keeps working for
+        ${escapeHTML(String(rapiState.fresh.graceDays))} day(s).` : ''}</div>
+      <code style="display:block;padding:9px 11px;background:var(--code-bg);border-radius:7px;
+        word-break:break-all;user-select:all">${escapeHTML(rapiState.fresh.token)}</code>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="muted">for <strong>${escapeHTML(rapiState.fresh.name)}</strong></span>
+        <button class="btn-sm link-copy" data-copy="${escapeHTML(rapiState.fresh.token)}"
+          data-copy-label="Token copied.">Copy</button>
+        <button class="btn-sm" id="rapiDismissToken">I have copied it</button>
+      </div>
+    </div>` : '';
+
+  const rows = (d.clients||[]).map((c)=>`
+    <tr>
+      <td>${escapeHTML(c.name)}
+        <div class="muted" style="font-size:12px;font-family:monospace">${escapeHTML(c.tokenPrefix||'')}…</div>
+        ${c.rotating ? `<div class="muted" style="font-size:12px">previous token works until
+          ${escapeHTML(when(c.rotationEndsAt))}</div>` : ''}</td>
+      <td>${c.status === 'active' ? 'Active'
+    : (c.status === 'expired' ? '<span class="muted">Expired</span>'
+      : '<span class="muted">Revoked</span>')}</td>
+      <td>${(c.scopes||[]).map(sc=>`<span class="chip">${escapeHTML(sc)}</span>`).join(' ')}</td>
+      <td class="muted">${c.projectIds && c.projectIds.length
+    ? `${c.projectIds.length} project(s)` : 'every project'}</td>
+      <td class="muted">${escapeHTML(day(c.expiresAt))}</td>
+      <td class="muted">${escapeHTML(when(c.lastUsedAt))}</td>
+      <td class="muted">${escapeHTML(String(c.callsLast30Days === null ? '—' : c.callsLast30Days))}</td>
+      <td style="white-space:nowrap">
+        ${c.status === 'revoked' ? '' : `
+          <button class="btn-sm" data-rapi-rotate="${escapeHTML(c.id)}"
+            data-name="${escapeHTML(c.name)}">Rotate</button>
+          <button class="btn-sm danger" data-rapi-revoke="${escapeHTML(c.id)}"
+            data-name="${escapeHTML(c.name)}">Revoke</button>`}
+      </td>
+    </tr>`).join('') || `<tr><td colspan="8" class="muted">No clients yet. Nothing outside this
+      studio can read anything until one is issued.</td></tr>`;
+
+  const logRows = ((rapiState.log||{}).entries||[]).map((e)=>`
+    <tr>
+      <td class="muted">${escapeHTML(when(e.at))}</td>
+      <td>${escapeHTML(e.clientName || '—')}</td>
+      <td>${escapeHTML(e.dataset || '—')}</td>
+      <td class="muted" style="font-family:monospace;font-size:11.5px">${escapeHTML(e.query||'')}</td>
+      <td>${e.status === 200 ? '200' : `<strong>${escapeHTML(String(e.status))}</strong>`}</td>
+      <td class="muted">${e.rows === null ? '—' : escapeHTML(String(e.rows))}</td>
+      <td class="muted">${e.durationMs === null ? '—' : `${escapeHTML(String(e.durationMs))} ms`}</td>
+      <td class="muted" style="font-family:monospace;font-size:11.5px">${escapeHTML(e.ip||'')}</td>
+    </tr>`).join('') || '<tr><td colspan="8" class="muted">Nothing has called it yet.</td></tr>';
+
+  const docs = d.docs || {};
+  const dsRows = (docs.datasets||[]).map((ds)=>`
+    <details style="margin:6px 0;padding:8px 10px;border:1px solid var(--border);border-radius:7px">
+      <summary><strong>${escapeHTML(ds.name)}</strong>
+        <span class="muted"> — ${escapeHTML(ds.describe)}</span></summary>
+      <div class="muted" style="margin:6px 0;font-size:12px">
+        scope <code>${escapeHTML(ds.scope)}</code>
+        · ${ds.restrictable ? 'can be limited to projects' : '<strong>cannot</strong> be limited to projects'}
+        ${ds.updatedSince ? `· incremental pulls read <code>${escapeHTML(ds.updatedFrom||'')}</code>` : '· no incremental pulls'}
+        ${ds.dateRange ? '· takes from/to' : ''}
+      </div>
+      ${(ds.shared||[]).length ? `<div class="muted" style="font-size:12px;margin-bottom:6px">
+        Its numbers come from the same code the screens use: ${ds.shared.map(x=>escapeHTML(x)).join('; ')}.</div>` : ''}
+      ${(ds.filters||[]).length ? `<div style="font-size:12px;margin-bottom:6px">
+        <strong>Filters:</strong> ${ds.filters.map(fl=>`<code>${escapeHTML(fl.name)}</code> ${escapeHTML(fl.describe)}`).join(' · ')}</div>` : ''}
+      <table class="ref-table" style="font-size:12px"><thead><tr><th>Field</th><th>Type</th><th>What it is</th></tr></thead><tbody>
+        ${ds.fields.map(fd=>`<tr><td style="font-family:monospace">${escapeHTML(fd.name)}</td>
+          <td class="muted">${escapeHTML(fd.type)}</td>
+          <td>${escapeHTML(fd.describe)}${fd.scope ? ` <span class="chip">needs ${escapeHTML(fd.scope)}</span>` : ''}</td></tr>`).join('')}
+      </tbody></table>
+    </details>`).join('');
+
+  el.innerHTML = `
+    <div class="ref-section" data-section="reporting-api">
+      <div class="ref-head"><h3>Reporting API</h3></div>
+      <div class="ref-note">
+        A <strong>read-only</strong> way for an outside tool — Power BI, Excel, a script — to pull
+        this studio's own data. It is separate from signing in: each client holds its own token,
+        sees only the datasets it was given, and can write nothing. Nothing is reachable until the
+        switch below is on <em>and</em> a token has been issued.
+      </div>
+      ${freshBlock}
+
+      ${d.mayManage ? `
+      <label class="rh-day" style="margin:10px 0">
+        <input type="checkbox" id="rapiEnabled"${d.enabled?' checked':''}>
+        <span><strong>Enable the Reporting API.</strong> Off by default. While it is off every
+          address gets "not found" and no token works at all — which also makes this the one
+          switch that revokes every client at once.</span>
+      </label>
+      <div class="muted" style="font-size:12px;margin-bottom:14px">
+        ${d.settings && d.settings.updatedAt
+    ? `Last changed ${escapeHTML(when(d.settings.updatedAt))}${d.settings.updatedByName ? ` by ${escapeHTML(d.settings.updatedByName)}` : ''}.`
+    : 'Never changed.'}
+      </div>
+
+      <div class="ref-head" style="margin-top:6px"><h4>Clients</h4>
+        <button class="btn btn-brand btn-sm" id="rapiCreate">Create client</button></div>
+      <table class="ref-table"><thead><tr>
+        <th>Name</th><th>Status</th><th>Datasets</th><th>Projects</th>
+        <th>Expires</th><th>Last used</th><th>Calls (30 days)</th><th></th>
+      </tr></thead><tbody>${rows}</tbody></table>` : `
+      <div class="muted" style="margin:10px 0">The API is currently
+        <strong>${d.enabled ? 'on' : 'off'}</strong>. Issuing and revoking tokens needs the
+        <em>Manage Reporting API Clients</em> permission.</div>`}
+
+      <div class="ref-head" style="margin-top:22px"><h4>Usage</h4></div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Every call, including the refused
+        ones. Kept for ${escapeHTML(String((rapiState.log||{}).retentionDays||90))} days. This log
+        records that a pull happened — never the token, and never any of the data that was
+        pulled.</div>
+      <table class="ref-table"><thead><tr>
+        <th>When</th><th>Client</th><th>Dataset</th><th>Query</th><th>Status</th>
+        <th>Rows</th><th>Took</th><th>From</th>
+      </tr></thead><tbody>${logRows}</tbody></table>
+
+      <div class="ref-head" style="margin-top:22px"><h4>How to connect</h4></div>
+      <div style="font-size:12px;line-height:1.6;max-width:760px">
+        <div style="margin-bottom:6px"><strong>Base URL</strong>
+          <code>${escapeHTML(docs.baseUrl||'')}</code></div>
+        <div style="margin-bottom:6px"><strong>Authentication.</strong> ${escapeHTML(docs.auth||'')}</div>
+        <div style="margin-bottom:6px"><strong>Dates.</strong> ${escapeHTML(docs.dates||'')}</div>
+        <div style="margin-bottom:6px"><strong>Paging.</strong> ${escapeHTML(docs.paging||'')}</div>
+        <div style="margin-bottom:6px"><strong>Only what changed.</strong> ${escapeHTML(docs.incremental||'')}</div>
+        <div style="margin-bottom:6px"><strong>JSON or CSV.</strong> ${escapeHTML(docs.formats||'')}</div>
+        <div style="margin-bottom:10px"><strong>Limits.</strong> ${escapeHTML(docs.limits||'')}</div>
+        ${(docs.endpoints||[]).map(e=>`<div style="margin-bottom:4px"><code>${escapeHTML(e.path)}</code>
+          ${escapeHTML(e.describe)}</div>`).join('')}
+      </div>
+
+      <div style="margin-top:14px">
+        <strong style="font-size:12px">Try it with curl</strong>
+        <pre style="background:var(--code-bg);padding:10px;border-radius:7px;overflow:auto;
+          font-size:11.5px;margin:6px 0">${escapeHTML(docs.curl||'')}</pre>
+        <button class="btn-sm link-copy" data-copy="${escapeHTML(docs.curl||'')}"
+          data-copy-label="Copied.">Copy</button>
+      </div>
+
+      <div style="margin-top:14px">
+        <strong style="font-size:12px">Excel and Power BI</strong>
+        <div class="muted" style="font-size:12px;margin:4px 0">Paste this into a blank query. It
+          reads the token from a <em>parameter</em> you add yourself, so the token is never in the
+          query text and never travels with a shared workbook. It pages through every row.</div>
+        <pre style="background:var(--code-bg);padding:10px;border-radius:7px;overflow:auto;
+          font-size:11.5px;margin:6px 0;max-height:280px">${escapeHTML(docs.powerQuery||'')}</pre>
+        <button class="btn-sm link-copy" data-copy="${escapeHTML(docs.powerQuery||'')}"
+          data-copy-label="Copied.">Copy</button>
+      </div>
+
+      <div class="ref-head" style="margin-top:22px"><h4>The datasets</h4></div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Generated from the server's own
+        registry, so this list is exactly what the API serves — it cannot promise a field that
+        is not there.</div>
+      ${dsRows}
+      <div class="ref-err" id="rapiErr">${escapeHTML(rapiState.error||'')}</div>
+    </div>`;
+
+  /* ---- wiring ---- */
+  const reload = async ()=>{
+    rapiState.data = null;
+    rapiState.log = null;
+    await renderReportingApi();
+  };
+  const act = async (fn)=>{
+    rapiState.error = '';
+    try{ await fn(); }catch(err){ rapiState.error = err.message || String(err); }
+    await reload();
+  };
+
+  const dismiss = document.getElementById('rapiDismissToken');
+  if(dismiss) dismiss.onclick = ()=>{ rapiState.fresh = null; renderReportingApi(); };
+
+  const sw = document.getElementById('rapiEnabled');
+  if(sw) sw.onchange = ()=> act(()=> api('/admin/reporting-api/settings',
+    { method:'PUT', body:{ enabled: sw.checked } }));
+
+  const create = document.getElementById('rapiCreate');
+  if(create) create.onclick = ()=> rapiOpenCreate();
+
+  el.querySelectorAll('[data-rapi-rotate]').forEach((b)=>{ b.onclick = ()=>{
+    rapiState.rotate = { id:b.dataset.rapiRotate, name:b.dataset.name };
+    document.getElementById('rapiRotateName').textContent = b.dataset.name;
+    document.getElementById('rapiRotatePass').value = '';
+    document.getElementById('rapiRotateErr').textContent = '';
+    document.getElementById('rapiRotateWrap').classList.add('show');
+  }; });
+  el.querySelectorAll('[data-rapi-revoke]').forEach((b)=>{ b.onclick = ()=>{
+    rapiState.revoke = { id:b.dataset.rapiRevoke, name:b.dataset.name };
+    document.getElementById('rapiRevokeName').textContent = b.dataset.name;
+    document.getElementById('rapiRevokePass').value = '';
+    document.getElementById('rapiRevokeErr').textContent = '';
+    document.getElementById('rapiRevokeWrap').classList.add('show');
+  }; });
+}
+
+/* THE CREATE FORM, DRAWN FROM THE SERVER'S SCOPE LIST.
+ *
+ * Each dataset is a check box with the server's own one-line description beside
+ * it, and the contact scope is drawn apart from the datasets because it is not
+ * one: it unlocks a FIELD inside several of them. A client ticking only that
+ * would authenticate and then be refused everything, which is why the server
+ * refuses to create one.
+ */
+/* THE THREE MODALS' BUTTONS, WIRED ONCE AT LOAD rather than on every render.
+ *
+ * The modal markup is in the page from the start, like every other modal here,
+ * so its handlers can be attached once. The panel re-renders on every change
+ * and attaching them there would stack a new handler on each pass — which is
+ * how a Rotate button comes to fire three times.
+ */
+function rapiWireModals(){
+  const close = (id)=>{
+    const w = document.getElementById(id);
+    if(w) w.classList.remove('show');
+  };
+  for(const [wrapId, cancelId] of [
+    ['rapiCreateWrap','rapiCreateCancel'],
+    ['rapiRotateWrap','rapiRotateCancel'],
+    ['rapiRevokeWrap','rapiRevokeCancel'],
+  ]){
+    const wrap = document.getElementById(wrapId);
+    const cancel = document.getElementById(cancelId);
+    if(!wrap || !cancel) continue;
+    cancel.onclick = ()=> close(wrapId);
+    /* CLICKING THE BACKDROP CLOSES IT, which is how every other modal on this
+       page behaves. The target check matters: a click inside the modal bubbles
+       up to the wrapper too. */
+    wrap.onclick = (e)=>{ if(e.target === wrap) close(wrapId); };
+  }
+
+  /* EVERY ONE OF THE THREE CLEARS THE PASSWORD FIELD ON ITS WAY OUT, whether
+     it succeeded, failed or was cancelled. A password left in a field is a
+     password sitting in the DOM for the rest of the session. */
+  const clearPass = (id)=>{ const f = document.getElementById(id); if(f) f.value = ''; };
+
+  const createGo = document.getElementById('rapiCreateGo');
+  if(createGo) createGo.onclick = async ()=>{
+    const err = document.getElementById('rapiCreateErr');
+    err.textContent = '';
+    const scopes = [...document.querySelectorAll('.rapi-scope:checked')].map(i=>i.value);
+    const projectIds = [...document.getElementById('rapiProjects').selectedOptions].map(o=>o.value);
+    const body = {
+      name: (document.getElementById('rapiName').value||'').trim(),
+      scopes,
+      projectIds,
+      expiryDays: Number(document.getElementById('rapiExpiry').value),
+      ratePerMin: Number(document.getElementById('rapiRate').value),
+      ipAllowlist: (document.getElementById('rapiIps').value||'').split(',')
+        .map(x=>x.trim()).filter(Boolean),
+      password: document.getElementById('rapiPass').value,
+    };
+    createGo.disabled = true;
+    try{
+      const r = await api('/admin/reporting-api/clients', { method:'POST', body });
+      rapiState.fresh = { token:r.token, name:r.client.name };
+      close('rapiCreateWrap');
+      rapiState.data = null; rapiState.log = null;
+      await renderReportingApi();
+    }catch(e){
+      /* THE SERVER'S OWN WORDS, including the field-by-field validation errors,
+         rather than a generic failure: every message it sends names what to
+         change. */
+      err.textContent = (e.body && e.body.errors)
+        ? e.body.errors.map(x=>x.message).join(' ')
+        : (e.message || 'Could not issue the token.');
+    }finally{
+      createGo.disabled = false;
+      clearPass('rapiPass');
+    }
+  };
+
+  const rotateGo = document.getElementById('rapiRotateGo');
+  if(rotateGo) rotateGo.onclick = async ()=>{
+    const err = document.getElementById('rapiRotateErr');
+    err.textContent = '';
+    if(!rapiState.rotate) return;
+    rotateGo.disabled = true;
+    try{
+      const r = await api(`/admin/reporting-api/clients/${rapiState.rotate.id}/rotate`, {
+        method:'POST',
+        body: {
+          graceDays: Number(document.getElementById('rapiGrace').value),
+          password: document.getElementById('rapiRotatePass').value,
+        },
+      });
+      rapiState.fresh = { token:r.token, name:r.client.name, graceDays:r.graceDays };
+      close('rapiRotateWrap');
+      rapiState.rotate = null;
+      rapiState.data = null; rapiState.log = null;
+      await renderReportingApi();
+    }catch(e){
+      err.textContent = (e.body && e.body.errors)
+        ? e.body.errors.map(x=>x.message).join(' ')
+        : (e.message || 'Could not rotate it.');
+    }finally{
+      rotateGo.disabled = false;
+      clearPass('rapiRotatePass');
+    }
+  };
+
+  const revokeGo = document.getElementById('rapiRevokeGo');
+  if(revokeGo) revokeGo.onclick = async ()=>{
+    const err = document.getElementById('rapiRevokeErr');
+    err.textContent = '';
+    if(!rapiState.revoke) return;
+    revokeGo.disabled = true;
+    try{
+      await api(`/admin/reporting-api/clients/${rapiState.revoke.id}/revoke`, {
+        method:'POST',
+        body: { password: document.getElementById('rapiRevokePass').value },
+      });
+      close('rapiRevokeWrap');
+      rapiState.revoke = null;
+      rapiState.data = null; rapiState.log = null;
+      await renderReportingApi();
+      showToast('Revoked. Anything using that token has stopped working.');
+    }catch(e){
+      err.textContent = e.message || 'Could not revoke it.';
+    }finally{
+      revokeGo.disabled = false;
+      clearPass('rapiRevokePass');
+    }
+  };
+}
+rapiWireModals();
+
+function rapiOpenCreate(){
+  const d = rapiState.data || {};
+  const limits = d.limits || {};
+  const scopes = d.scopes || [];
+  const datasets = scopes.filter(s=>s.dataset);
+  const contact = scopes.find(s=>!s.dataset);
+  const projects = (state.projects||[]);
+
+  document.getElementById('rapiCreateBody').innerHTML = `
+    <label for="rapiName">What is this token for?</label>
+    <input id="rapiName" maxlength="120" placeholder="e.g. Finance Power BI dashboard">
+    <div class="muted" style="font-size:12px;margin:2px 0 12px">A name somebody can recognise in
+      six months, when they are deciding whether it is still needed.</div>
+
+    <label>Which datasets may it read?</label>
+    <div style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:7px;padding:8px">
+      ${datasets.map(sc=>`
+        <label class="rh-day" style="align-items:flex-start;margin:4px 0">
+          <input type="checkbox" class="rapi-scope" value="${escapeHTML(sc.key)}"
+            data-restrictable="${sc.restrictable?'1':'0'}">
+          <span><strong>${escapeHTML(sc.dataset)}</strong> — ${escapeHTML(sc.describe)}
+          ${sc.restrictable ? '' : '<br><span class="muted" style="font-size:11.5px">Cannot be limited to particular projects.</span>'}</span>
+        </label>`).join('')}
+    </div>
+
+    ${contact ? `
+    <label class="rh-day" style="align-items:flex-start;margin:12px 0 4px">
+      <input type="checkbox" class="rapi-scope" value="${escapeHTML(contact.key)}" data-restrictable="1">
+      <span><strong>Email addresses</strong> — ${escapeHTML(contact.describe)}
+        <br><span class="muted" style="font-size:11.5px">Leave this off unless a report genuinely
+        needs to mail people. Without it every email field is simply absent.</span></span>
+    </label>` : ''}
+
+    <label for="rapiProjects" style="margin-top:12px">Limit it to particular projects (optional)</label>
+    <select id="rapiProjects" multiple size="5" style="width:100%">
+      ${projects.map(pr=>`<option value="${escapeHTML(pr.id)}">${escapeHTML(pr.name)}</option>`).join('')}
+    </select>
+    <div class="muted" style="font-size:12px;margin:2px 0 12px">Leave nothing selected for the
+      whole studio. A limited client is <strong>refused</strong> the datasets that belong to people
+      rather than to work — submitted days, leave, holidays and the staff list — rather than
+      being handed a filtered version of them.</div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:150px">
+        <label for="rapiExpiry">Expires in (days)</label>
+        <input id="rapiExpiry" type="number" min="1" max="${escapeHTML(String(limits.maxExpiryDays||365))}"
+          value="${escapeHTML(String(limits.defaultExpiryDays||90))}">
+      </div>
+      <div style="flex:1;min-width:150px">
+        <label for="rapiRate">Requests a minute</label>
+        <input id="rapiRate" type="number" min="1" max="${escapeHTML(String(limits.maxRatePerMin||600))}"
+          value="${escapeHTML(String(limits.defaultRatePerMin||60))}">
+      </div>
+    </div>
+
+    <label for="rapiIps" style="margin-top:10px">Only from these addresses (optional)</label>
+    <input id="rapiIps" placeholder="203.0.113.4, 198.51.100.0/24">
+    <div class="muted" style="font-size:12px;margin:2px 0 12px">Addresses or ranges, separated by
+      commas. Leave it empty if the tool runs in the cloud and its address changes.</div>
+
+    <hr style="margin:14px 0;border:none;border-top:1px solid var(--border);">
+    <label for="rapiPass">Your own password, to confirm it is you</label>
+    <input type="password" id="rapiPass" autocomplete="current-password">`;
+
+  document.getElementById('rapiCreateErr').textContent = '';
+  document.getElementById('rapiCreateWrap').classList.add('show');
 }
 
 async function renderEmailConfig(){
