@@ -16,6 +16,7 @@ const workLog = require('../work-log');
 const artistReport = require('../artist-report');
 const artistXlsx = require('../artist-report-xlsx');
 const assetDiscipline = require('../asset-discipline');
+const efficiencyRows = require('../efficiency-rows');
 
 router.use(authenticate);
 
@@ -49,98 +50,19 @@ async function buildReport(req) {
   }
   const projectIds = projects.map((p) => p.id);
 
-  const where = ['a.project_id IN ($1)'];
-  const params = [projectIds];
-  const add = (clause, value) => { params.push(value); where.push(clause.replace('?', `$${params.length}`)); };
-
-  if (req.query.projectId) add('a.project_id = ?', req.query.projectId);
-  if (req.query.clientId) add('p.client_id = ?', req.query.clientId);
-  if (req.query.assigneeId) add('a.assignee_id = ?', req.query.assigneeId);
-  if (req.query.category) add('a.category = ?', req.query.category);
-  if (req.query.scope) add('a.`type` = ?', req.query.scope);
-
-  /* The date range applies to when the work FINISHED, not when the asset was
-     created — "how did we do in October" is a question about work that landed
-     in October. An asset created in September and delivered in October belongs
-     to October. */
-  /* When the work landed. Delivery if it got there — assets carry no
-     delivered_at column, so that date comes from the deliver event — otherwise
-     the last submission, which is the bar for being in this report at all. */
-  const finishedAt = `COALESCE(
-      (SELECT MAX(e.created_at) FROM asset_events e WHERE e.asset_id = a.id AND e.action = 'deliver'),
-      (SELECT MAX(v.created_at) FROM asset_versions v WHERE v.asset_id = a.id))`;
-  if (req.query.from) add(`${finishedAt} >= ?`, `${req.query.from} 00:00:00`);
-  if (req.query.to) add(`${finishedAt} <= ?`, `${req.query.to} 23:59:59`);
-
-  /* One row per asset.
+  /* THE QUERY IS IN src/efficiency-rows.js, and moved there by Prompt 80.
    *
-   * The two time numbers come from work_sessions, which records one row per
-   * stretch of work with the round it belonged to. `round` is set at start to
-   * (submissions so far + 1), so round 1 is everything done before the first
-   * submission — the first pass, without having to guess from timestamps.
+   * It is the same SELECT with the same filters and the same bindings; nothing
+   * about this route's answer changes. What changed is that it is now reachable
+   * by a second caller — the read-only Reporting API — which must not have a
+   * copy of it.
    *
-   * `contributors` counts the people who have held the asset, so a By User row
-   * can say how much of its work was somebody else's. */
-  const { rows } = await db.query(
-    `SELECT a.id, a.code, a.\`name\`, a.\`type\`, a.category, a.man_hours AS manHours,
-            a.status, a.assignee_id AS assigneeId, u.\`name\` AS assigneeName,
-            a.project_id AS projectId, p.\`name\` AS projectName,
-            p.client_id AS clientId, c.\`name\` AS clientName,
-            ${finishedAt} AS finishedAt,
-            (a.status = 'delivered') AS delivered,
-            (SELECT COUNT(*) FROM asset_versions v WHERE v.asset_id = a.id) AS rounds,
-            /* Is this task out with a freelancer, or was it? The Efficiency
-               report excludes it either way — there is no measured time on work
-               the studio does not run its clock on — and this is what lets the
-               Excluded list say THAT rather than "never submitted", which reads
-               as somebody having forgotten. Cancelled assignments do not count:
-               taking the work back makes the task the studio's again. */
-            EXISTS (SELECT 1 FROM outsource_assignments oa
-                     WHERE oa.asset_id = a.id AND oa.status <> 'cancelled') AS outsourced,
-            (SELECT COUNT(DISTINCT x.user_id) FROM asset_assignments x WHERE x.asset_id = a.id) AS contributors,
-            /* Did a team lead take the Creative Director out of the loop?
-             *
-             * Read from the event rather than from the status, because status
-             * cannot answer it: both routes to Approved for Client end in the
-             * same state, which is exactly why the action was made distinct
-             * when Send to Client was built. EXISTS rather than a count — a
-             * skip can only happen once per asset, since it is only reachable
-             * from TL Review and there is no way back into that queue. */
-            EXISTS(SELECT 1 FROM asset_events e
-                    WHERE e.asset_id = a.id AND e.action = 'tl_send_to_client') AS skippedCd,
-            COALESCE((SELECT SUM(COALESCE(w.seconds, 0)) FROM work_sessions w
-                       WHERE w.asset_id = a.id), 0) AS totalSeconds,
-            COALESCE((SELECT SUM(COALESCE(w.seconds, 0)) FROM work_sessions w
-                       WHERE w.asset_id = a.id AND w.round = 1), 0) AS firstPassSeconds,
-            /* Was any of this asset's time declared as a hold?
-             *
-             * Time Spent is a SUM over session rows, so a held stretch is
-             * already absent from it — nothing has to subtract anything. What
-             * this flag buys is honesty about WHICH assets that happened to:
-             * two assets showing eight hours mean different things if one of
-             * them had a day of holds taken out and the other did not, and a
-             * report that cannot say so invites a comparison it cannot support.
-             *
-             * EXISTS rather than a total, because the held time itself is not
-             * recorded anywhere — it is the gap BETWEEN rows, which is exactly
-             * why it costs nothing to exclude. */
-            EXISTS(SELECT 1 FROM work_sessions w
-                    WHERE w.asset_id = a.id AND w.ended_reason = 'held') AS wasHeld
-       FROM assets a
-       JOIN projects p ON p.id = a.project_id
-       LEFT JOIN clients c ON c.id = p.client_id
-       LEFT JOIN users u ON u.id = a.assignee_id
-      WHERE ${where.join(' AND ')}`,
-    params
-  );
-  /* Deliberately NOT caught.
-     
-     This used to swallow a missing table into an empty report, on the reasoning
-     that a deployment without the timer tables has no time data to show. It
-     does not: a report that says "0 assets, no efficiency" when the truth is
-     "this database is missing asset_assignments" is a wrong answer delivered
-     confidently, which is worse than the error. A schema fault belongs in the
-     error handler, which names the missing piece and points at /api/health. */
+   * The comment above this function already made the argument for why: "a
+   * download that says something different from the screen it was taken from is
+   * worse than no download, and the only way to be sure they agree is for there
+   * to be one query and one set of filters rather than a copy per format." The
+   * API is a fourth format. See src/efficiency-rows.js. */
+  const rows = await efficiencyRows.rowsFor(db, { projectIds, query: req.query });
 
   /* Labels, so the report reads in the studio's own words rather than in keys.
    *
