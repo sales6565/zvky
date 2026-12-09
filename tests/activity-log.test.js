@@ -20,7 +20,8 @@ const activity = require('../src/activity');
 const catalog = require('../src/permission-catalog');
 const rolePermissions = require('../src/role-permissions');
 const { ROLES } = require('../src/reference-defaults');
-const { config, resetSchema, startServer, stopServer, api, sql, pdfText, SKIP_REASON } = require('./helpers');
+const { config, resetSchema, startServer, stopServer, api, sql, pdfText, SKIP_REASON,
+  assetRuleOff } = require('./helpers');
 
 const cfg = config('activity');
 
@@ -247,6 +248,15 @@ test('the activity log', { skip: cfg ? false : SKIP_REASON }, async (t) => {
       people[who] = made.body.user.id;
       token[who] = await login(`${who}@zvky.test`);
     }
+    /* PROMPT 79's ASSET RULE OFF. This suite files a project-work line with no
+       asset as its ordinary timesheet action — what it is asserting is that
+       filing one writes an Activity Log row and a timesheet_events row, and
+       any line would do. With the rule on that POST is a 422, so Ana's entry
+       was never created, her log held one row instead of two modules, and
+       timesheet_events stayed empty: two failures, one cause, neither about
+       the Activity Log. See assetRuleOff in tests/helpers.js for the whole of
+       that reasoning. */
+    await assetRuleOff(server.base, token.root);
   });
   t.after(() => stopServer(server));
 
