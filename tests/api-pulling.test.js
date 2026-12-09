@@ -586,8 +586,22 @@ test('pulling, end to end', { skip: cfg ? false : SKIP_REASON }, async (t) => {
   await t.test('efficiency matches the Reports tab for the same data', async () => {
     /* MEASURED TIME ON TWO ASSETS, so there is something to be efficient
        with. */
+    /* AWKWARD SECONDS, DELIBERATELY, and this is the second time a fixture of
+     * mine has been too clean to see the thing it was testing.
+     *
+     * The promise src/routes/reports.js makes for its Every Asset tab is that
+     * the row's percentage is worked out from THE HOURS THE ROW SHOWS — the
+     * operands rounded first — so that a reader dividing the two numbers in
+     * front of them gets the third. With 7200 seconds that promise is
+     * untestable: 7200s is exactly 2.00h, so rounding changes nothing and a
+     * version computing from raw seconds gives an identical answer. A mutation
+     * doing exactly that duly survived.
+     *
+     * 7205 and 6137 seconds are not round numbers of hours, so the two
+     * approaches differ in the last digit — 200 against 199.9, 176.5 against
+     * 176 — and the row-by-row comparison with the screen can see it. */
     const [a, b] = [ids.assets[10], ids.assets[11]];
-    for (const [asset, seconds] of [[a, 7200], [b, 14400]]) {
+    for (const [asset, seconds] of [[a, 7205], [b, 6137]]) {
       await sql(cfg,
         `INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, seconds, ended_reason)
          VALUES (UUID(), ?, ?, 1, NOW() - INTERVAL 2 HOUR, NOW(), ?, 'submitted')`,
