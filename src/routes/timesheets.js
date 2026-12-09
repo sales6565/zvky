@@ -1130,9 +1130,11 @@ async function hoursFor(userId, { assetId, hours, date }, { exceptId = null } = 
  * would be accepted from a crafted request) or narrower (an asset on screen
  * would be refused on save), and the brief forbids the first in so many words.
  *
- * tests/asset-required.test.js proves the equivalence the hard way: it fetches
- * the dropdown, then tries EVERY asset in the project and asserts that offered
- * and accepted are the same set.
+ * tests/asset-required.test.js proves the equivalence the hard way, and over
+ * HTTP rather than by importing either side: it fetches the dropdown, then
+ * tries EVERY asset in the project through this route and asserts that offered
+ * and accepted are the same set. Exporting the function for the test to call
+ * directly would have proved that the function agrees with itself.
  */
 const assetIsRequiredOn = (line) => {
   if (!policy().requireAssetOnProjectWork) return false;
@@ -2261,10 +2263,4 @@ router.get('/export.pdf', requirePermission('timesheet.own'), async (req, res) =
 
 module.exports = router;
 module.exports.readableUserIds = readableUserIds;
-/* FOR THE EQUIVALENCE TEST. tests/asset-required.test.js compares the set of
-   assets the dropdown offers with the set this function accepts, so the two
-   cannot drift apart; exporting it is how that comparison reaches the real
-   rule rather than a copy of it. */
-module.exports.loggableAsset = loggableAsset;
-module.exports.assetIsRequiredOn = assetIsRequiredOn;
 module.exports.mayRead = mayRead;

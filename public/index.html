@@ -2311,6 +2311,10 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 .ts-lines{width:100%;border-collapse:collapse;}
 .ts-lines td{padding:5px 0;border-top:1px solid var(--border);vertical-align:top;font-size:12px;}
 .ts-lines tr:first-child td{border-top:none;}
+/* THE LEGACY MARKER. Faint and small on purpose: it is a note about a line
+   somebody already filed correctly under the old rule, not a fault of
+   theirs to be shouted at in the accent colour. */
+.ts-noasset{font-size:10.5px;color:var(--ink-faint);font-style:italic;margin-top:1px;}
 .ts-what{color:var(--ink);line-height:1.35;}
 .ts-client{color:var(--ink-faint);}
 .ts-asset{font-family:'IBM Plex Mono';font-size:10.5px;color:var(--ink-muted);margin-top:2px;}
@@ -4317,13 +4321,20 @@ const TOUR_STEPS = [
     target: '#timesheetTabBtn',
     gate: 'timesheetTabBtn',
     title: 'Time Sheet',
-    /* Rewritten twice: once when the Time Sheet moved to a single Hours field
-       and lost its approval step, and again when the weekend rows went and the
-       figure stopped being something anybody types. */
-    body: 'Your own hours, Monday to Friday. Pick an asset and its hours are worked out from '
-        + 'what the timer recorded; leave, training and time with no asset are typed in. If a '
-        + 'worked-out figure looks wrong, flag it rather than editing it. Submit each day when '
-        + 'it is done — nobody approves it, and you can reopen a day yourself.',
+    /* Rewritten three times: once when the Time Sheet moved to a single Hours
+       field and lost its approval step, again when the weekend rows went and
+       the figure stopped being something anybody types, and again for Prompt
+       79, which made the asset mandatory on project work and so made the old
+       sentence's "time with no asset" a thing the server refuses.
+
+       THE TOUR CANNOT READ THE SWITCH — it is one static string shown before
+       the Timesheet tab has fetched anything — so it says what is true on
+       either setting rather than naming the rule. */
+    body: 'Your own hours, Monday to Friday. Project work is logged against an asset, and its '
+        + 'hours are worked out from what the timer recorded; leave, training and the other '
+        + 'non-project categories are typed in. If a worked-out figure looks wrong, flag it '
+        + 'rather than editing it. Submit each day when it is done — nobody approves it, and '
+        + 'you can reopen a day yourself.',
   },
   /* RIGHT AFTER THE TIME SHEET'S STEP, because it is the other view of the same
      days and the tour walks the tabs in the order they appear.
@@ -8321,7 +8332,21 @@ async function renderTimesheet(){
                        one it was filed against, and hiding it because the line
                        carries a TL label would take information off somebody's
                        own timesheet. */
-                    e.assetCode ? `<div class="ts-asset">${escapeHTML(e.assetCode)} ${escapeHTML(e.assetName||'')}</div>` : ''}`}
+                    e.assetCode ? `<div class="ts-asset">${escapeHTML(e.assetCode)} ${escapeHTML(e.assetName||'')}</div>` : ''}${
+                    /* AND "NO ASSET" ON A LEGACY LINE (Prompt 79). A
+                       project-work line with no asset is a line that cannot be
+                       filed any more, so somebody reading their own week should
+                       be told which of their lines those are rather than find
+                       out when they try to copy one.
+
+                       ONLY WHILE AN ASSET IS MANDATORY, and only on a line
+                       that would need one: with the switch off an asset-less
+                       project line is ordinary, and a TL Action or a Project
+                       Meeting has none by design — a marker on either would be
+                       calling correct lines defective. */
+                    (!e.assetCode && !e.tlActionLabel
+                      && ((tsState.week||{}).workingDay||{}).requireAsset !== false)
+                      ? `<div class="ts-noasset">No asset</div>` : ''}`}
                 ${e.notes ? `<div class="ts-notes">${escapeHTML(e.notes)}</div>` : ''}
                 ${e.flagNote ? `<div class="ts-flagged">\u26a0 Flagged: ${escapeHTML(e.flagNote)}</div>` : ''}
               </td>
