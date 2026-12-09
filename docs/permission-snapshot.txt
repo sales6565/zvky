@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 318
+# roles: 60   routes: 327
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -59,13 +59,14 @@ section settings.ip_allowlist := IP Allowlist
 section settings.ip_blocklist := IP Blocklist
 section settings.email_config := Email Configuration
 section settings.integrations := Dev & QA Integration
+section api.manage := Reporting API
 section pnl.manage := Rate Card
 section settings.activity_log := Activity Log
 section settings.chat_activity := Chat Activity
 section mobile.distribute := Mobile Apps
 
 ## ROLE super_admin
-keys(155): asset.add asset.assign asset.assign_any asset.bulk_assign asset.bulk_upload asset.delete asset.edit asset.hold asset.hold_any asset.lead_notes asset.override_stage assets.rename backup.download backup.manage chat.group_create chat.group_manage_any chat.message_protected chat.open_inbox chat.settings chat.settings_view chat.use client.add client.close client.delete client.edit client.view followup.mark_idle followup.mark_leave followup.mark_onsight followup.mark_past_dates history.view history.view_others integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.approve leave.manage_all leave.request leave.view_team mobile.distribute outsource.deliver outsource.manage outsource.rates outsource.reopen outsource.view pending.view pnl.actual pnl.fixed pnl.manage project.add project.close project.delete project.edit project.milestones project.review_mine project.review_queue project.review_respond project.review_send project.view report.admin_dashboard report.artist_report report.follow_up report.idle report.remind report.view review.approve_client review.cd review.client_deliver review.client_return review.client_send review.client_view review.deliver review.tl review.tl_feedback review.tl_send_client server.browse_all server.download server.manage_requests server.request_delete server.submit_upload server.upload server.view server.view_audit settings.activity_log settings.asset_rename settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.chat_activity settings.chat_retention settings.chat_retention_view settings.default_password settings.email_config settings.email_config_view settings.email_delivery settings.email_delivery_view settings.holidays settings.holidays_view settings.integrations settings.integrations_view settings.ip_allowlist settings.ip_allowlist_view settings.ip_blocklist settings.ip_blocklist_view settings.leave.manage settings.leave.view settings.milestone_types settings.mis_access settings.mis_access_view settings.nudges settings.nudges_view settings.permissions settings.permissions_view settings.priorities settings.project_categories settings.recording_hours settings.recording_hours_view settings.reference_view settings.role_groups settings.role_groups_view settings.roles settings.roles_view settings.server.manage settings.server.view settings.theme settings.theme_view settings.working_hours settings.working_hours_view timesheet.all timesheet.backdate timesheet.export timesheet.min_hours_exempt timesheet.options timesheet.options_view timesheet.own timesheet.project_meeting timesheet.sub_options timesheet.team timesheet.tl_action timesheet.unlock_day user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.deactivate user.delete user.edit user.idle_view user.reset_password user.view user.view_team
+keys(157): api.manage api.view_log asset.add asset.assign asset.assign_any asset.bulk_assign asset.bulk_upload asset.delete asset.edit asset.hold asset.hold_any asset.lead_notes asset.override_stage assets.rename backup.download backup.manage chat.group_create chat.group_manage_any chat.message_protected chat.open_inbox chat.settings chat.settings_view chat.use client.add client.close client.delete client.edit client.view followup.mark_idle followup.mark_leave followup.mark_onsight followup.mark_past_dates history.view history.view_others integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.approve leave.manage_all leave.request leave.view_team mobile.distribute outsource.deliver outsource.manage outsource.rates outsource.reopen outsource.view pending.view pnl.actual pnl.fixed pnl.manage project.add project.close project.delete project.edit project.milestones project.review_mine project.review_queue project.review_respond project.review_send project.view report.admin_dashboard report.artist_report report.follow_up report.idle report.remind report.view review.approve_client review.cd review.client_deliver review.client_return review.client_send review.client_view review.deliver review.tl review.tl_feedback review.tl_send_client server.browse_all server.download server.manage_requests server.request_delete server.submit_upload server.upload server.view server.view_audit settings.activity_log settings.asset_rename settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.chat_activity settings.chat_retention settings.chat_retention_view settings.default_password settings.email_config settings.email_config_view settings.email_delivery settings.email_delivery_view settings.holidays settings.holidays_view settings.integrations settings.integrations_view settings.ip_allowlist settings.ip_allowlist_view settings.ip_blocklist settings.ip_blocklist_view settings.leave.manage settings.leave.view settings.milestone_types settings.mis_access settings.mis_access_view settings.nudges settings.nudges_view settings.permissions settings.permissions_view settings.priorities settings.project_categories settings.recording_hours settings.recording_hours_view settings.reference_view settings.role_groups settings.role_groups_view settings.roles settings.roles_view settings.server.manage settings.server.view settings.theme settings.theme_view settings.working_hours settings.working_hours_view timesheet.all timesheet.backdate timesheet.export timesheet.min_hours_exempt timesheet.options timesheet.options_view timesheet.own timesheet.project_meeting timesheet.sub_options timesheet.team timesheet.tl_action timesheet.unlock_day user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.deactivate user.delete user.edit user.idle_view user.reset_password user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -114,6 +115,7 @@ settings sections:
   settings.ip_blocklist=yes
   settings.email_config=yes
   settings.integrations=yes
+  api.manage=yes
   pnl.manage=yes
   settings.activity_log=yes
   settings.chat_activity=yes
@@ -157,6 +159,9 @@ write routes:
   PATCH /api/role-groups/:id = yes
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = yes
+  POST (not mounted: api-admin)/clients/:id/revoke = yes
+  POST (not mounted: api-admin)/clients/:id/rotate = yes
   POST /api/admin-dashboard/follow-up/day-status = yes
   POST /api/admin-dashboard/follow-up/day-status/clear = yes
   POST /api/admin-dashboard/follow-up/day-status/end-range = yes
@@ -275,6 +280,7 @@ write routes:
   POST /api/users/:id/reactivate = yes
   POST /api/users/:id/reset-password = yes
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = yes
   PUT /api/admin/mis-assignments/:userId = yes
   PUT /api/admin/settings/asset-names = yes
   PUT /api/admin/settings/chat-group-limit = yes
@@ -352,6 +358,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -395,6 +402,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -513,6 +523,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -590,6 +601,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -633,6 +645,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -751,6 +766,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -828,6 +844,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -871,6 +888,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -989,6 +1009,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -1066,6 +1087,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -1109,6 +1131,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1227,6 +1252,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -1304,6 +1330,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -1347,6 +1374,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1465,6 +1495,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -1542,6 +1573,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -1585,6 +1617,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1703,6 +1738,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -1780,6 +1816,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -1823,6 +1860,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1941,6 +1981,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -2018,6 +2059,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -2061,6 +2103,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2179,6 +2224,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -2256,6 +2302,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -2299,6 +2346,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2417,6 +2467,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -2494,6 +2545,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -2537,6 +2589,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2655,6 +2710,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -2732,6 +2788,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -2775,6 +2832,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2893,6 +2953,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -2970,6 +3031,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -3013,6 +3075,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3131,6 +3196,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -3208,6 +3274,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -3251,6 +3318,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3369,6 +3439,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -3446,6 +3517,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -3489,6 +3561,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3607,6 +3682,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -3684,6 +3760,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -3727,6 +3804,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3845,6 +3925,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -3922,6 +4003,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -3965,6 +4047,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4083,6 +4168,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -4160,6 +4246,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -4203,6 +4290,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4321,6 +4411,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -4398,6 +4489,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -4441,6 +4533,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4559,6 +4654,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -4636,6 +4732,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -4679,6 +4776,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4797,6 +4897,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -4874,6 +4975,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -4917,6 +5019,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5035,6 +5140,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -5112,6 +5218,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -5155,6 +5262,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5273,6 +5383,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -5350,6 +5461,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -5393,6 +5505,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5511,6 +5626,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -5588,6 +5704,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -5631,6 +5748,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5749,6 +5869,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -5826,6 +5947,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -5869,6 +5991,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5987,6 +6112,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -6064,6 +6190,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -6107,6 +6234,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6225,6 +6355,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -6302,6 +6433,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=yes
   settings.chat_activity=no
@@ -6345,6 +6477,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6463,6 +6598,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -6540,6 +6676,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=yes
   settings.chat_activity=no
@@ -6583,6 +6720,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6701,6 +6841,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -6778,6 +6919,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=yes
   settings.chat_activity=no
@@ -6821,6 +6963,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6939,6 +7084,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -7016,6 +7162,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=yes
   settings.chat_activity=no
@@ -7059,6 +7206,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7177,6 +7327,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -7254,6 +7405,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=yes
   settings.chat_activity=no
@@ -7297,6 +7449,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7415,6 +7570,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -7492,6 +7648,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -7535,6 +7692,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7653,6 +7813,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -7730,6 +7891,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -7773,6 +7935,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7891,6 +8056,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -7968,6 +8134,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -8011,6 +8178,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8129,6 +8299,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -8206,6 +8377,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -8249,6 +8421,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8367,6 +8542,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -8444,6 +8620,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -8487,6 +8664,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8605,6 +8785,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -8682,6 +8863,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -8725,6 +8907,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8843,6 +9028,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -8920,6 +9106,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -8963,6 +9150,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9081,6 +9271,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -9158,6 +9349,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -9201,6 +9393,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9319,6 +9514,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -9396,6 +9592,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -9439,6 +9636,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9557,6 +9757,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -9634,6 +9835,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -9677,6 +9879,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9795,6 +10000,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -9872,6 +10078,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -9915,6 +10122,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10033,6 +10243,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -10110,6 +10321,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -10153,6 +10365,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10271,6 +10486,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -10348,6 +10564,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -10391,6 +10608,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10509,6 +10729,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -10586,6 +10807,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -10629,6 +10851,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10747,6 +10972,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -10824,6 +11050,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -10867,6 +11094,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10985,6 +11215,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -11062,6 +11293,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -11105,6 +11337,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11223,6 +11458,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -11300,6 +11536,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -11343,6 +11580,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11461,6 +11701,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -11538,6 +11779,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -11581,6 +11823,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11699,6 +11944,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -11776,6 +12022,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -11819,6 +12066,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11937,6 +12187,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -12014,6 +12265,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -12057,6 +12309,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12175,6 +12430,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -12252,6 +12508,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -12295,6 +12552,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12413,6 +12673,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -12490,6 +12751,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -12533,6 +12795,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12651,6 +12916,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -12728,6 +12994,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -12771,6 +13038,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12889,6 +13159,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -12966,6 +13237,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=yes
   settings.chat_activity=no
@@ -13009,6 +13281,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13127,6 +13402,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = yes
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -13204,6 +13480,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -13247,6 +13524,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13365,6 +13645,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -13442,6 +13723,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -13485,6 +13767,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13603,6 +13888,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -13680,6 +13966,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -13723,6 +14010,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13841,6 +14131,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -13918,6 +14209,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -13961,6 +14253,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14079,6 +14374,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
@@ -14156,6 +14452,7 @@ settings sections:
   settings.ip_blocklist=no
   settings.email_config=no
   settings.integrations=no
+  api.manage=no
   pnl.manage=no
   settings.activity_log=no
   settings.chat_activity=no
@@ -14199,6 +14496,9 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
+  POST (not mounted: api-admin)/clients = no
+  POST (not mounted: api-admin)/clients/:id/revoke = no
+  POST (not mounted: api-admin)/clients/:id/rotate = no
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14317,6 +14617,7 @@ write routes:
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
   POST /api/users/bulk = no
+  PUT (not mounted: api-admin)/settings = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
