@@ -8990,7 +8990,23 @@ function openTimesheetLine(day){
        before the first request lands would otherwise fill the second form with
        the first day's clients. */
     if(!tsState.draft || tsState.draft.day !== day) return;
-    if(Array.isArray(clients) && clients.length) tlClientSel.innerHTML = tlClientOptions(clients);
+    if(!Array.isArray(clients) || !clients.length) return;
+    /* AND NOT OVER A CHOICE SOMEBODY HAS ALREADY MADE, which the first version
+       of this did — a defect a flaky browser test turned up rather than
+       reasoning: replacing innerHTML clears the select's value, so a person
+       quick enough to pick a client before this reply landed had their choice
+       silently thrown away. The project and asset selects kept theirs, so the
+       form then looked complete and saved with no client at all.
+       
+       Rebuilt only when nothing is chosen; otherwise the chosen value is put
+       back, and if this list no longer contains it the old options stay, since
+       a list that cannot represent the current choice is not an improvement on
+       one that can. */
+    const chosen = tlClientSel.value;
+    if(!chosen){ tlClientSel.innerHTML = tlClientOptions(clients); return; }
+    if(!clients.some(c=>c.id === chosen)) return;
+    tlClientSel.innerHTML = tlClientOptions(clients);
+    tlClientSel.value = chosen;
   }).catch(()=>{});
   document.getElementById('tl_project').innerHTML = '<option value="">Choose a client first…</option>';
   document.getElementById('tl_asset').innerHTML = tlAssetBlank();
@@ -9774,8 +9790,31 @@ document.getElementById('tl_client').addEventListener('change', async e=>{
 /* The project's assets, as the Asset field's ordinary contents. Its own
    function because two paths need it: choosing a project, and un-ticking TL
    Action, which has to put back the list it replaced. */
+let tlAssetsTicket = 0;
 async function tlLoadAssets(projectId){
   const sel = document.getElementById('tl_asset');
+  /* A TICKET, LIKE tlSuggest'S, AND FOR THE SAME REASON — found by a browser
+     test that failed about one run in four.
+     
+     THE RACE. This function is called from two places: changing the project,
+     which awaits it, and tlRestoreAssetField(), which does NOT. So two fills
+     can be in flight at once, and the project-change handler itself runs
+     tlSyncAction() -> tlClearAction() -> tlRestoreAssetField() AFTER awaiting
+     the first one. The second reply then rebuilds the options, which clears the
+     select's value — and if somebody has chosen an asset in between, their
+     choice is silently thrown away. tlSuggest() sees `askedAbout !==
+     tl_asset.value`, correctly drops its own answer as stale, and the locked
+     Hours field stays empty for ever with no error anywhere.
+     
+     It is not a race this prompt introduced; tlRestoreAssetField has always
+     called this without awaiting it. What this prompt did was make the window
+     wide enough to lose a quarter of the time.
+     
+     TWO GUARDS. A newer call wins outright, and a selection that survives in
+     the new list is put back — because rebuilding the options of a select is
+     not supposed to be a way of unchoosing something. */
+  const ticket = ++tlAssetsTicket;
+  const chosen = sel.value;
   sel.innerHTML = tlAssetBlank();
   if(!projectId){ tlSyncSaveState(); return; }
   try{
@@ -9790,8 +9829,12 @@ async function tlLoadAssets(projectId){
     const { assets } = await api('/timesheets/assets?projectId='
       + encodeURIComponent(projectId) + '&date='
       + encodeURIComponent((tsState.draft||{}).day || ''));
+    if(ticket !== tlAssetsTicket) return;
     sel.innerHTML = tlAssetBlank() +
       assets.map(a=>`<option value="${a.id}">${escapeHTML(a.code)} — ${escapeHTML(a.name)}</option>`).join('');
+    /* THE CHOICE PUT BACK, if this list still holds it. Without this, the
+       second fill above clears a selection made while it was in flight. */
+    if(chosen && assets.some(a=>String(a.id) === String(chosen))) sel.value = chosen;
   }catch{
     /* A PROJECT WHOSE ASSETS DID NOT LOAD now reads as a project with none,
        which it has to: with an asset mandatory there is nothing to file
