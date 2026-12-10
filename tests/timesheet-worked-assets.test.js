@@ -371,6 +371,76 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
         `and the server refuses it for that day too — ${JSON.stringify(filed.body)}`);
     });
 
+    await t.test('a stretch that counted for nothing does not put the asset on offer',
+      async () => {
+        /* THE CASE THE MODULE'S OWN COMMENT CLAIMS TO HANDLE, and which no test
+           of mine exercised until a surviving mutation said so.
+           
+           assetsWorkedOn() narrows in SQL and then CONFIRMS each candidate with
+           dayTotalFor() — the helper that knows the studio's recording hours,
+           its breaks, the days it is shut and the person's LEAVE. The
+           confirmation is the whole point: a session can overlap the day and be
+           worth nothing at all, and offering such an asset would put something
+           in the dropdown that the save then refuses for having no hours — the
+           asymmetry this prompt exists to remove, in the other direction.
+           
+           LEAVE IS THE EXCLUSION USED HERE, and the first draft tried the lunch
+           break instead and proved nothing: this fixture's recording window is
+           00:00–24:00 across all seven days with no breaks at all, so a session
+           at 13:05 counted in full and deleting the confirmation changed no
+           answer. The guard I wrote for exactly that possibility is what said
+           so. Leave does not depend on the window: windowsForSpan() subtracts
+           the marked hours whatever the schedule is.
+           
+           ITS OWN DAY, so marking A away cannot disturb the other tests. */
+        const LEAVE_DAY = '2026-10-05';   // the Monday of the same week
+        const asset = await as('root', `/assets/project/${id.qf}`, { method: 'POST',
+          body: { name: 'Duck_WILD_09', type: 'character', assigneeId: who.b } });
+        assert.strictEqual(asset.status, 201, JSON.stringify(asset.body));
+        const duck = asset.body.asset.id;
+        await record(duck, who.a, LEAVE_DAY, '10:00:00', '12:00:00', 7200);
+
+        /* OFFERED BEFORE THE LEAVE MARK, which proves the fixture reaches the
+           rule at all rather than failing for some unrelated reason. */
+        const warmUp = await dropdown('a', id.qf, LEAVE_DAY);
+        assert.ok(warmUp.ids.includes(duck),
+          'before the leave mark, the recorded stretch puts it on offer');
+
+        /* THE COLUMN NAMES ARE BACKTICKED, as src/day-status.js backticks them:
+           `date` and `portion` are both reserved in MariaDB — PORTION by the
+           FOR PORTION OF syntax — and a plain column list is a parse error. */
+        await q('INSERT INTO user_day_status '
+          + '(id, user_id, `date`, kind, `portion`, set_by, set_at) '
+          + "VALUES (UUID(), ?, ?, 'leave', 'full', ?, NOW())",
+        [who.a, LEAVE_DAY, who.root]);
+
+        /* THE CLOCK AGREES IT IS NOW WORTH NOTHING — asserted first, so a
+           change to how leave is counted gives a clear failure here rather than
+           a confusing one below. */
+        const direct = await as('root',
+          `/timesheets/suggest?assetId=${duck}&date=${LEAVE_DAY}&userId=${who.a}`);
+        if (direct.status === 200 && direct.body.onThisDay > 0) {
+          assert.fail('a full day\'s leave no longer zeroes the clock, so this test proves '
+            + `nothing: ${JSON.stringify(direct.body)}`);
+        }
+
+        const list = await dropdown('a', id.qf, LEAVE_DAY);
+        assert.ok(!list.ids.includes(duck),
+          'a stretch worth no counted time does not put the asset on offer');
+
+        /* AND THE TWO ENDS AGREE ABOUT IT, which is the property that matters:
+           not offered, and refused. */
+        await wipeDay('a', LEAVE_DAY);
+        const filed = await fileLine('a', { date: LEAVE_DAY, hours: 1, clientId: id.client,
+          projectId: id.qf, assetId: duck });
+        assert.ok(filed.status >= 400,
+          `and the save refuses it too: ${filed.status} ${JSON.stringify(filed.body)}`);
+
+        // Tidied up, so no later test sees A on leave.
+        await q('DELETE FROM user_day_status WHERE user_id = ? AND `date` = ?',
+          [who.a, LEAVE_DAY]);
+      });
+
     await t.test('an asset he never worked is still refused, dropdown and server alike',
       async () => {
         const list = await dropdown('a', id.qf);
