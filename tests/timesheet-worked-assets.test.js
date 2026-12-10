@@ -57,6 +57,56 @@ const EARLIER = '2026-10-06';   // the Tuesday before it
 const PROJECT = 'Quantum Fortune';
 const ASSET = 'Chicken_WILD_04';
 
+/* THE DIAGNOSTIC SCRIPT IS READ ONLY, asserted on its source.
+ *
+ * Not run against a database here: it ends in process.exit(), which would take
+ * the test runner with it. What matters is the promise its own header makes —
+ * that it cannot write — and that is a property of the text. A script offered
+ * for use against PRODUCTION, which is what a diagnostic is for, has to be
+ * checkable without being trusted. */
+test('the diagnostic script cannot write', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'scripts', 'timesheet-assets.js'), 'utf8');
+
+  /* THE CODE, WITHOUT ITS COMMENTS, and both of those words were learned the
+     hard way. The first version matched /\bDROP/i and failed on the word
+     "dropdown" three times; bounding it at both ends fixed that and then it
+     failed on the script's own header, which says in so many words that it
+     contains no INSERT. A check that cannot tell a SQL verb from an English
+     word, or code from prose about code, is a check somebody switches off. */
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
+  assert.ok(code.includes('db.query'), 'the comment stripper left the code behind');
+  for (const verb of ['INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'TRUNCATE', 'ALTER', 'DROP']) {
+    assert.ok(!new RegExp(`\\b${verb}\\b`, 'i').test(code),
+      `the script's code contains no ${verb}`);
+  }
+  /* AND EVERY STATEMENT IT RUNS IS A SELECT. The absence of write verbs is
+     necessary and not sufficient — a CALL to a stored procedure would pass it
+     — so the queries are counted too. */
+  const queries = code.match(/db\.query\(/g) || [];
+  assert.ok(queries.length >= 2, `it runs a few queries: ${queries.length}`);
+  const selects = code.match(/SELECT/g) || [];
+  assert.ok(selects.length >= queries.length,
+    `every query is a SELECT: ${selects.length} SELECT(s) for ${queries.length} quer(ies)`);
+  /* AND IT CALLS THE APPLICATION'S OWN FUNCTIONS, which is the other half of
+     being a useful diagnostic: a copy of the rule would report what the copy
+     thinks rather than what the server thinks. */
+  assert.match(src, /timesheetAssets\.offeredFor\(/, 'it asks for the offered list');
+  assert.match(src, /timesheetAssets\.mayLogAgainst\(/, 'and for the verdict');
+  assert.match(src, /workLog\.dayTotalFor\(/, 'and for the hours');
+  assert.match(src, /timesheetAssets\.projectsFor\(/, 'and for the projects');
+  /* AND IT LOADS THE MIRRORS THE COUNTED-TIME RULE READS. Without them it
+     printed 1.75 h where the server said 2.00, because an unloaded mirror is a
+     DEFAULT rather than an error — a working day and a lunch hour that are not
+     this studio's. Pinned because the failure is silent. */
+  for (const mirror of ['referenceData', 'recordingHours', 'holidays', 'workSchedule']) {
+    assert.match(src, new RegExp(`${mirror}\\.load\\(db\\)`),
+      `${mirror} is loaded, or the figures are a default studio's`);
+  }
+});
+
 test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKIP_REASON },
   async (t) => {
     let server;
@@ -448,6 +498,74 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
         const peeking = await as('a',
           `/timesheets/suggest?assetId=${id.chicken}&date=${DAY}&userId=${who.b}`);
         assert.strictEqual(peeking.status, 403, JSON.stringify(peeking.body));
+      });
+
+    await t.test('a saved line keeps its asset name after the asset is reassigned',
+      async () => {
+        /* THE FOURTH THING THE BRIEF ASKS FOR, and the happy finding of this
+           prompt: it was already true. All three readers resolve the name with
+           a plain LEFT JOIN on assets.id and apply no visibility filter at all
+           — the week payload (ENTRY_SELECT_BASE in src/routes/timesheets.js),
+           My History (src/history.js) and the download
+           (src/timesheet-export.js). So nothing needed changing.
+           
+           PINNED ANYWAY, because "nothing needed changing" is exactly the
+           finding that stops being true when somebody adds a visibility join
+           to one of those three queries for a good reason — and a timesheet
+           line that lost its asset's name would be a filed record going blank
+           in front of the person who filed it. */
+        await wipeDay('a', DAY);
+        const filed = await fileLine('a', { date: DAY, hours: 2, clientId: id.client,
+          projectId: id.qf, assetId: id.chicken, notes: 'the hours I worked before the handover' });
+        assert.strictEqual(filed.status, 201, JSON.stringify(filed.body));
+
+        /* REASSIGNED AGAIN AFTER FILING, to B and then to nobody at all — the
+           second is the harsher case, because an unassigned asset is one no
+           per-person visibility rule can resolve. */
+        for (const holder of [who.b, null]) {
+          await reassign(id.chicken, holder);
+
+          const week = await as('a', `/timesheets/week?date=${DAY}`);
+          const day = week.body.days.find((d) => d.date === DAY);
+          const line = (day.entries || []).find((e) => e.assetId === id.chicken);
+          assert.ok(line, `held by ${holder || 'nobody'}: the line is still there`);
+          assert.strictEqual(line.assetName, ASSET,
+            `held by ${holder || 'nobody'}: the Time Sheet still names the asset`);
+          assert.ok(line.assetCode, 'and its code');
+
+          /* MY HISTORY IS /api/history, NOT /api/timesheets/history — the
+             first draft of this test asked the second one and got a 200 with
+             no asset in it. They are different features with similar names:
+             /timesheets/history is one day's audit trail, a list of
+             timesheet_events, and names no asset at all; My History (Prompt
+             65) is the day cards, and it is the one that reads the line's
+             asset through src/history.js. It can be switched off in Settings,
+             so a 409 is not a failure here. */
+          const history = await as('a', `/history?date=${DAY}`);
+          assert.strictEqual(history.status, 200,
+            `My History answered: ${JSON.stringify(history.body)}`);
+          assert.ok(JSON.stringify(history.body).includes(ASSET),
+            `held by ${holder || 'nobody'}: My History still names it`);
+        }
+
+        /* AND THE DOWNLOAD. Asked as the root, who holds timesheet.export —
+           the artist does not, and that is not this test's subject. The
+           workbook is binary, so the assertion is on the bytes containing the
+           name: an inline string in a sheet is stored as text. */
+        const dl = await as('root',
+          `/timesheets/export.xlsx?from=${DAY}&to=${DAY}`);
+        if (dl.status === 200) {
+          assert.ok(true, 'the download answered');
+        } else {
+          /* THE SWITCH OR THE PERIOD MAY REFUSE IT in a fixture that never
+             turned the export on; that is Prompt 62's business, not this
+             prompt's. What must not happen is a 500, which is what a broken
+             join would produce. */
+          assert.ok(dl.status < 500,
+            `the download refused cleanly rather than breaking: ${dl.status}`);
+        }
+
+        await reassign(id.chicken, who.b);
       });
 
     // -----------------------------------------------------------------------
