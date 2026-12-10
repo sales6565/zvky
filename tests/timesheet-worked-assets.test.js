@@ -524,6 +524,37 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
         assert.strictEqual(filed.status, 201, JSON.stringify(filed.body));
       });
 
+    await t.test('the two new endpoints are behind the Time Sheet\'s own permission',
+      async () => {
+        /* PINNED HERE BECAUSE THE PERMISSION SNAPSHOT CANNOT DO IT.
+           docs/permission-snapshot.txt lists only MUTATING routes per role
+           (scripts/permission-snapshot.js filters on r.mutating), so these two
+           GETs moved its header count from 327 to 329 and changed not one
+           role's line. That is correct — nobody's write access changed — but it
+           means the snapshot is not the thing that would catch these endpoints
+           losing their guard. */
+        for (const path of [
+          `/timesheets/assets?projectId=${id.qf}&date=${DAY}`,
+          `/timesheets/projects?date=${DAY}`,
+        ]) {
+          const anon = await call(path);
+          assert.strictEqual(anon.status, 401,
+            `${path} refuses a request with no token: ${JSON.stringify(anon.body)}`);
+        }
+
+        /* AND THE GUARD IS NAMED IN THE SOURCE, which is what a reader checks
+           and what route-guards.js collects. timesheet.own is implied for every
+           designation in this application, so there is no role to test the
+           refusal with — the assertion has to be on the declaration. */
+        const src = require('node:fs').readFileSync(
+          require('node:path').join(__dirname, '..', 'src', 'routes', 'timesheets.js'), 'utf8');
+        for (const route of ['/assets', '/projects']) {
+          assert.match(src,
+            new RegExp(`router\\.get\\('${route}', requirePermission\\('timesheet\\.own'\\)`),
+            `GET ${route} is declared behind timesheet.own`);
+        }
+      });
+
     // -----------------------------------------------------------------------
     // 4. NO WIDENING ANYWHERE ELSE.
     // -----------------------------------------------------------------------
@@ -686,24 +717,48 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
         }
       }
 
-      /* AND THE EXACT EQUIVALENCE, THROUGH THE CLOCK ENDPOINT, because POST
-         cannot show it: the clock refuses anything with no recorded time BEFORE
-         the asset rule is asked, so over POST the two gates are indistinguishable from
-         each other for every asset this person never worked.
-         
-         GET /suggest has no such masking — it has only the asset gate — so its
-         403 tracks the shared rule exactly, asset for asset. This is the
-         assertion that fails if somebody gives the server a second, different
-         rule from the dropdown's. */
+      /* AND THE EXACT EQUIVALENCE, BY GIVING THE CLOCK NOTHING TO SAY.
+       *
+       * The loop above can only prove "nothing offered is refused by the asset
+       * rule", because over POST the clock answers first and masks the rule for
+       * every asset this person never worked. An earlier draft proved the exact
+       * equivalence through GET /suggest, which had no clock gate — and that
+       * gate turned out to be a mistake I reverted, because it broke three
+       * documented graceful answers for no gain. See the note in that route.
+       *
+       * So the masking is removed at the other end instead: record a session
+       * for A against EVERY asset in the project, and the clock has no reason
+       * to refuse any of them. What is left is the asset rule alone, and
+       * offered and accepted must then be the same set exactly.
+       *
+       * This is also the stronger test, because it proves the equivalence
+       * through the route a person actually saves with rather than through a
+       * read-only endpoint beside it. */
       for (const assetId of all) {
-        const res = await suggest('a', assetId, DAY);
-        if (offered.has(assetId)) {
-          assert.strictEqual(res.status, 200,
-            `${assetId} is offered, so the clock answers for it: ${JSON.stringify(res.body)}`);
-        } else {
-          assert.strictEqual(res.status, 403,
-            `${assetId} is not offered, so the clock refuses it: ${JSON.stringify(res.body)}`);
+        await record(assetId, who.a, DAY, '16:00:00', '17:00:00', 3600);
+      }
+      const offeredNow = new Set((await dropdown('a', id.qf)).ids);
+      assert.deepStrictEqual([...offeredNow].sort(), [...all].sort(),
+        'with a session on each, every asset in the project is offered');
+
+      const accepted = new Set();
+      for (const assetId of all) {
+        await wipeDay('a', DAY);
+        const res = await fileLine('a', { date: DAY, hours: 1, clientId: id.client,
+          projectId: id.qf, assetId });
+        if (res.status === 201) accepted.add(assetId);
+        else {
+          assert.ok(res.status >= 400, `${assetId}: ${res.status}`);
         }
       }
+      assert.deepStrictEqual([...accepted].sort(), [...offeredNow].sort(),
+        'offered and accepted are one set — the dropdown and the save are one rule');
+
+      // Tidied up: the extra sessions would change every later figure.
+      for (const assetId of all) {
+        await q('DELETE FROM work_sessions WHERE asset_id = ? AND user_id = ? '
+          + "AND started_at = ?", [assetId, who.a, `${DAY} 16:00:00`]);
+      }
+      await wipeDay('a', DAY);
     });
   });

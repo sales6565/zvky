@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 327
+# roles: 60   routes: 329
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 

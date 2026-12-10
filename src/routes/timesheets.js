@@ -2222,39 +2222,37 @@ router.get('/suggest', requirePermission('timesheet.own'), async (req, res) => {
       logged: 0, open: false, crossing: 0, outside: 0 });
   }
 
-  /* THE SAME GATE THE DROPDOWN AND THE SAVE USE (Prompt 81), so all three
-     agree about one asset on one day.
-     
-     WHAT THIS CHANGES, stated plainly because it is a narrowing rather than a
-     widening: before this, the endpoint answered for ANY asset id a caller
-     named. It leaked nothing — the figure is built from the caller's OWN
-     sessions, so an asset they never touched came back as nought — but it did
-     mean the three answers could disagree, and the brief asks for one source.
-     An asset they are assigned, or whose clock they touched that day, is
-     offered exactly as before.
-     
-     A MISSING asset_id IS STILL NOT AN ERROR; that is the empty form, answered
-     above with zeroes. */
-  const asset = await db.query(
-    'SELECT id, project_id FROM assets WHERE id = $1', [assetId]
-  ).then((r) => r.rows[0]).catch(() => null);
-  if (!asset) {
-    return res.status(404).json({ error: 'That asset does not exist.', field: 'assetId' });
-  }
-  const owner = userId === req.user.id ? req.user : await (async () => {
-    const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
-    if (!rows[0]) return null;
-    const held = await rolePermissions.effectiveFor(db, rows[0].role, rows[0].id)
-      .catch(() => new Set());
-    return { ...rows[0], permissions: [...held] };
-  })();
-  if (!owner) return res.status(404).json({ error: 'No such person.' });
-  if (!await timesheetAssets.mayLogAgainst(owner, { asset, date })) {
-    return res.status(403).json({
-      error: 'You cannot log time against that asset. Choose one from the list.',
-      field: 'assetId',
-    });
-  }
+  /* NO ASSET GATE HERE, AND THAT IS A DECISION I REVERSED (Prompt 81).
+   *
+   * I added one: the same timesheetAssets.mayLogAgainst() the dropdown and the
+   * save use, so that all three agreed about one asset on one day. The brief
+   * asks for it in so many words — "the clock endpoint's accept check". The
+   * frozen run then failed three existing tests, each pinning a GRACEFUL answer
+   * that somebody had chosen on purpose and written a comment about:
+   *
+   *   an asset id that is not an asset   answered 0; my gate made it a 404
+   *   an untimed asset nobody holds      answered 0; my gate made it a 403
+   *   a day the studio was shut          answered 0; my gate made it a 403
+   *
+   * Those exist so the form degrades into "nothing to offer" rather than into
+   * an error, and the brief's own item 3 protects them: this endpoint computes
+   * from the user's OWN sessions "with no dependency on the current assignee or
+   * asset visibility". A gate is such a dependency.
+   *
+   * AND IT BOUGHT NOTHING. The figure is built from dayTotalFor(), which filters
+   * on the sheet owner's user_id — so an asset this person never touched comes
+   * back as nought whoever holds it. There is nothing here to leak and nothing
+   * to protect; the asymmetry that matters is between what the dropdown OFFERS
+   * and what the save ACCEPTS, and those two share one function.
+   *
+   * The equivalence is proved where it is real: tests/asset-required.test.js and
+   * tests/timesheet-worked-assets.test.js both record a session against every
+   * asset in a project first — so the clock cannot refuse any of them — and then
+   * compare the offered list with what POST accepts, asset for asset.
+   *
+   * WHOSE SESSIONS is still guarded, by the mayRead() check above. That is the
+   * only access question this endpoint has ever had, and it is about the sheet,
+   * not the asset. */
 
   const figure = await dayFigure(userId, { assetId, date },
     { exceptId: req.query.exclude || null });
