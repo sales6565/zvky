@@ -289,31 +289,33 @@ test('an asset handed on is still in the artist\'s Time Sheet', { skip: SKIP }, 
   });
 
   await t.test('and A still cannot open the asset on the board', async () => {
-    /* THE NO-WIDENING ASSERTION, IN THE BROWSER. The asset is in his timesheet;
-       the Assets board must not show it, and the routes behind the asset detail
-       must still refuse him. */
-    const v = await visit('a@wb.test');
-    try {
-      const board = await as('a', `/assets/project/${id.project}`);
-      /* 403 HERE, AND THAT IS STRONGER THAN THE 200-WITHOUT-THE-ASSET I first
-         asserted: A has no membership row and no longer holds anything in
-         Quantum Fortune, so canAccessProject refuses him the board entirely.
-         Both answers satisfy "the board does not show him this asset", and
-         which one it is depends on the fixture rather than on this change, so
-         the assertion accepts either and checks the list when there is one.
-         The important half is the second: being offered an asset in a
-         timesheet must not put it on a board. */
-      assert.ok(board.status === 403 || board.status === 200,
-        `the board answered cleanly: ${board.status}`);
-      if (board.status === 200) {
-        assert.ok(!(board.body.assets || []).map((x) => x.id).includes(id.asset),
-          'the board does not list an asset he no longer holds');
-      }
-      for (const path of [`/assets/${id.asset}/tasks`, `/assets/${id.asset}/worklog`]) {
-        const res = await as('a', path);
-        assert.strictEqual(res.status, 403, `${path}: ${JSON.stringify(res.body)}`);
-      }
-      v.clean();
-    } finally { await v.close(); }
+    /* NO BROWSER IN THIS ONE, DELIBERATELY — and it used to launch one.
+     *
+     * Every assertion here is an HTTP call: the board's JSON, and the two
+     * routes behind the asset detail. The page was never part of the claim, so
+     * the browser round trip bought nothing and cost a 45-second selector wait
+     * — which is exactly what it spent, timing out under the full suite while
+     * passing alone. A browser that asserts nothing about the browser is a
+     * flake with no upside.
+     *
+     * The claim itself is worth keeping here, beside the two cases that prove
+     * the asset IS reachable in the Time Sheet: being offered one in a
+     * timesheet must not put it on a board. */
+    const board = await as('a', `/assets/project/${id.project}`);
+    /* 403 OR 200-WITHOUT-IT. A has no membership row and no longer holds
+       anything in Quantum Fortune, so canAccessProject refuses him the board
+       outright; which of the two answers it is depends on the fixture rather
+       than on this change, so both are accepted and the list is checked when
+       there is one. */
+    assert.ok(board.status === 403 || board.status === 200,
+      `the board answered cleanly: ${board.status}`);
+    if (board.status === 200) {
+      assert.ok(!(board.body.assets || []).map((x) => x.id).includes(id.asset),
+        'the board does not list an asset he no longer holds');
+    }
+    for (const path of [`/assets/${id.asset}/tasks`, `/assets/${id.asset}/worklog`]) {
+      const res = await as('a', path);
+      assert.strictEqual(res.status, 403, `${path}: ${JSON.stringify(res.body)}`);
+    }
   });
 });
