@@ -16,6 +16,11 @@ const dayWindow = require('../timesheet-day-window');
 const holidays = require('../holidays');
 // For the Hours suggestion: what this person's own work sessions say about one day.
 const workLog = require('../work-log');
+/* THE ONE RULE FOR "WHICH ASSETS MAY THIS PERSON FILE AGAINST, ON THIS DAY"
+   (Prompt 81). Shared with the dropdown endpoint and the clock endpoint on
+   purpose — see the note at the top of that file. */
+const timesheetAssets = require('../timesheet-assets');
+const rolePermissions = require('../role-permissions');
 /* "Thursday 9 Oct" — the same formatter the previous-working-day refusal uses,
    because two date formatters is two ways to write the same day. */
 const { label: dayLabel } = require('../timesheet-gate');
@@ -1169,7 +1174,7 @@ const ASSET_REQUIRED = {
 
 /* The asset, if this person may log time against it in this project. Returns
    the row so the caller need not read it twice. */
-async function loggableAsset(user, { assetId, projectId }) {
+async function loggableAsset(user, { assetId, projectId, date }) {
   const { rows } = await db.query(
     'SELECT id, project_id, assignee_id, `code`, `name` FROM assets WHERE id = $1', [assetId]
   ).catch(() => ({ rows: [] }));
@@ -1184,7 +1189,27 @@ async function loggableAsset(user, { assetId, projectId }) {
     return { ok: false, status: 400, field: 'assetId',
       error: 'That asset is not in the project you chose.' };
   }
-  if (!await permissions.canViewAsset(user, asset)) {
+  /* AND "MAY THIS PERSON LOG TIME AGAINST IT" IS NOW A TIMESHEET QUESTION
+     RATHER THAN A VISIBILITY ONE (Prompt 81).
+     
+     It used to be permissions.canViewAsset, which for a contributor means
+     "assigned to you". That was wrong in exactly one case, and it was the
+     owner's: a person who worked an asset, submitted it, and watched it be
+     handed on could no longer file the hours his own clock had recorded. The
+     asset was gone from his dropdown AND refused on save, so there was no way
+     through at all.
+     
+     timesheetAssets.mayLogAgainst() asks the question the timesheet actually
+     cares about — are you assigned it today, OR did your clock touch it on the
+     day this line is for — and it answers by building the dropdown's own list
+     and looking in it. That is deliberately the same call the dropdown
+     endpoint makes, so the two cannot drift; see the note at the top of
+     src/timesheet-assets.js.
+     
+     THE DAY IS line.date AND NOT TODAY. A line filed on Friday for Wednesday
+     is judged on Wednesday's clock, which is the whole point of a backdated
+     entry window. */
+  if (!await timesheetAssets.mayLogAgainst(user, { asset, date })) {
     /* 403 AND NOT 404. They know the asset exists — they named it — and a
        timesheet is not a place where hiding that helps anybody. */
     return { ok: false, status: 403, field: 'assetId',
@@ -2043,6 +2068,129 @@ router.post('/reopen', requirePermission('timesheet.own'), async (req, res) => {
  * the field was locked: where a line names an asset this figure is what gets
  * filed, and hoursFor() works it out again on save.
  */
+/* GET /api/timesheets/assets?projectId=&date= — THE ASSET DROPDOWN (Prompt 81).
+ *
+ * ===========================================================================
+ * ITS OWN ENDPOINT, AND NOT A date PARAMETER ON THE BOARD, which is the whole
+ * of "this widens nothing outside the Time Sheet".
+ *
+ * The obvious change was to teach GET /api/assets/project/:id about a day. It
+ * would have been fewer lines and it would have been wrong: that route is the
+ * BOARD and the Assets List, it returns the full asset row with tasks, notes
+ * and thumbnails attached, and the widening would then have been one query
+ * parameter away from every screen that uses it. Whether the board stayed
+ * narrow would have depended on every future caller remembering not to pass a
+ * date.
+ *
+ * Here it depends on nothing. The board route is untouched; this endpoint
+ * exists only for the Time Sheet, returns only what a dropdown prints, and is
+ * behind timesheet.own like the rest of this file.
+ *
+ * WHOSE LIST. The sheet's owner, as /suggest and /week already do, with the
+ * same mayRead guard — so a lead reading a report's sheet is offered that
+ * person's assets rather than their own.
+ */
+router.get('/assets', requirePermission('timesheet.own'), async (req, res) => {
+  const userId = String(req.query.userId || '') || req.user.id;
+  let owner = req.user;
+  if (userId !== req.user.id) {
+    const verdict = await mayRead(req.user, userId);
+    if (!verdict.ok) return res.status(403).json({ error: 'That is not your timesheet.' });
+    /* THE OWNER'S OWN ROLE DECIDES WHAT THEY MAY LOG AGAINST, not the reader's.
+       Loaded rather than assumed: seesWholeProject() reads the role, and
+       passing the lead's user through would offer the lead's reach as though it
+       were the artist's. */
+    const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
+    if (!rows[0]) return res.status(404).json({ error: 'No such person.' });
+    owner = rows[0];
+    /* THE PERMISSION SET IS LOADED TOO, the same way authenticate() does it
+       (src/middleware/auth.js). Without it the row carries no `permissions`
+       array and every holds() check against this person silently answers no —
+       which refuses nothing here, but would quietly narrow a lead-read sheet
+       in a way nobody would notice until a studio used it. */
+    const held = await rolePermissions.effectiveFor(db, owner.role, owner.id)
+      .catch(() => new Set());
+    owner.permissions = [...held];
+  }
+
+  const projectId = String(req.query.projectId || '').trim();
+  if (!projectId) return res.status(400).json({ error: 'Which project?', field: 'projectId' });
+  const date = sheets.toISO(req.query.date);
+  if (!date || !sheets.isRealDate(date)) {
+    return res.status(400).json({ error: 'Which day?', field: 'date' });
+  }
+
+  /* THE PROJECT GATE IS THE TIME SHEET'S OWN, for the reason the module's
+     header gives: a project reaches this list either because the person can
+     already see it or because they worked in it that day. Asking
+     canAccessProject here instead would have refused exactly the case this
+     prompt is about — the project whose only link was the asset he handed on. */
+  const projects = await timesheetAssets.projectsFor(owner, { date });
+  if (!projects.some((p) => String(p.id) === projectId)) {
+    return res.status(403).json({ error: 'No access to this project' });
+  }
+
+  const assets = await timesheetAssets.offeredFor(owner, { projectId, date });
+  res.json({
+    date,
+    projectId,
+    /* ONLY WHAT THE DROPDOWN PRINTS. See COLUMNS in src/timesheet-assets.js:
+       a wider row here would be the widening this endpoint exists to avoid. */
+    assets: assets.map((a) => ({ id: a.id, code: a.code, name: a.name })),
+  });
+});
+
+/* GET /api/timesheets/projects?date= — THE CLIENT AND PROJECT DROPDOWNS.
+ *
+ * The other half of the same bug. When the asset was reassigned, the project
+ * left the person's list with it — visibleProjects()'s 'own_work' scope is
+ * "assets you are assigned" OR project_members — so even a perfect asset
+ * dropdown would have had no project to be reached through.
+ *
+ * THE CLIENTS COME BACK TOO, because the form asks for a client first and a
+ * client with no selectable project is a dead end. They are derived from the
+ * projects rather than read separately, so the two lists cannot disagree.
+ */
+router.get('/projects', requirePermission('timesheet.own'), async (req, res) => {
+  const userId = String(req.query.userId || '') || req.user.id;
+  let owner = req.user;
+  if (userId !== req.user.id) {
+    const verdict = await mayRead(req.user, userId);
+    if (!verdict.ok) return res.status(403).json({ error: 'That is not your timesheet.' });
+    const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
+    if (!rows[0]) return res.status(404).json({ error: 'No such person.' });
+    owner = rows[0];
+    /* THE PERMISSION SET IS LOADED TOO, the same way authenticate() does it
+       (src/middleware/auth.js). Without it the row carries no `permissions`
+       array and every holds() check against this person silently answers no —
+       which refuses nothing here, but would quietly narrow a lead-read sheet
+       in a way nobody would notice until a studio used it. */
+    const held = await rolePermissions.effectiveFor(db, owner.role, owner.id)
+      .catch(() => new Set());
+    owner.permissions = [...held];
+  }
+  const date = sheets.toISO(req.query.date);
+  if (!date || !sheets.isRealDate(date)) {
+    return res.status(400).json({ error: 'Which day?', field: 'date' });
+  }
+
+  const projects = await timesheetAssets.projectsFor(owner, { date });
+  const clientIds = [...new Set(projects.map((p) => p.client_id).filter(Boolean))];
+  let clients = [];
+  if (clientIds.length) {
+    const places = clientIds.map((_, i) => `$${i + 1}`).join(', ');
+    const { rows } = await db.query(
+      `SELECT id, name FROM clients WHERE id IN (${places}) ORDER BY name`, clientIds
+    ).catch(() => ({ rows: [] }));
+    clients = rows;
+  }
+  res.json({
+    date,
+    clients,
+    projects: projects.map((p) => ({ id: p.id, name: p.name, client_id: p.client_id })),
+  });
+});
+
 router.get('/suggest', requirePermission('timesheet.own'), async (req, res) => {
   /* WHOSE TIME, and it is the SHEET'S OWNER rather than whoever is looking.
    *
@@ -2072,6 +2220,40 @@ router.get('/suggest', requirePermission('timesheet.own'), async (req, res) => {
   if (!assetId) {
     return res.json({ date, hours: null, onThisDay: 0, onThisDayLabel: '0 m',
       logged: 0, open: false, crossing: 0, outside: 0 });
+  }
+
+  /* THE SAME GATE THE DROPDOWN AND THE SAVE USE (Prompt 81), so all three
+     agree about one asset on one day.
+     
+     WHAT THIS CHANGES, stated plainly because it is a narrowing rather than a
+     widening: before this, the endpoint answered for ANY asset id a caller
+     named. It leaked nothing — the figure is built from the caller's OWN
+     sessions, so an asset they never touched came back as nought — but it did
+     mean the three answers could disagree, and the brief asks for one source.
+     An asset they are assigned, or whose clock they touched that day, is
+     offered exactly as before.
+     
+     A MISSING asset_id IS STILL NOT AN ERROR; that is the empty form, answered
+     above with zeroes. */
+  const asset = await db.query(
+    'SELECT id, project_id FROM assets WHERE id = $1', [assetId]
+  ).then((r) => r.rows[0]).catch(() => null);
+  if (!asset) {
+    return res.status(404).json({ error: 'That asset does not exist.', field: 'assetId' });
+  }
+  const owner = userId === req.user.id ? req.user : await (async () => {
+    const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
+    if (!rows[0]) return null;
+    const held = await rolePermissions.effectiveFor(db, rows[0].role, rows[0].id)
+      .catch(() => new Set());
+    return { ...rows[0], permissions: [...held] };
+  })();
+  if (!owner) return res.status(404).json({ error: 'No such person.' });
+  if (!await timesheetAssets.mayLogAgainst(owner, { asset, date })) {
+    return res.status(403).json({
+      error: 'You cannot log time against that asset. Choose one from the list.',
+      field: 'assetId',
+    });
   }
 
   const figure = await dayFigure(userId, { assetId, date },

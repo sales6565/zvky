@@ -1,0 +1,455 @@
+/* PROMPT 81 — AN ASSET YOU WORKED ON STAYS IN YOUR TIMESHEET.
+ *
+ * ===========================================================================
+ * THE BUG, in the owner's own words: a user worked COL-002 Chicken_WILD_04 in
+ * Quantum Fortune, submitted it as round 1, the asset was handed to somebody
+ * else, and he could no longer pick it in Timesheet > Add a line — so the time
+ * he had actually recorded could not be filed.
+ *
+ * THE REPRODUCTION IS THE FIRST TEST IN THIS FILE and it is written against
+ * HTTP, with the owner's names, so what it proves is what a person sees rather
+ * than what a function returns.
+ *
+ * ===========================================================================
+ * WHY THE FIX IS NOT "SHOW HIM MORE ASSETS".
+ *
+ * Three separate things decided whether that asset could be filed, and they
+ * disagreed with each other for different reasons:
+ *
+ *   the Asset dropdown     GET /api/assets/project/:id — the BOARD query,
+ *                          narrowed to `assignee_id = you` for anybody who
+ *                          does not see the whole project.
+ *   the accepted-asset     permissions.canViewAsset(), which for a contributor
+ *   rule on POST/PATCH     is also "assigned to you".
+ *   the project list       visibleProjects(), whose 'own_work' scope is
+ *                          "assets you are assigned" OR project_members.
+ *
+ * All three keyed on WHO HOLDS IT NOW. None of them asked the only question
+ * that matters to a timesheet: did this person record time on it on this day.
+ *
+ * So the fix adds one shared function — sheets.timesheetAssetsFor() — and
+ * points the dropdown, the clock endpoint and the server's rule at it, which is
+ * what stops them drifting apart again. The last test in this file is the one
+ * that holds them to it: it asks the dropdown over HTTP, then tries every asset
+ * in the project through POST, and asserts offered and accepted are one set.
+ *
+ * ===========================================================================
+ * AND IT WIDENS NOTHING ELSE, which is the risk in a change of this shape.
+ * Every test that proves the asset is selectable has a sibling asserting that
+ * the same person still cannot open it on the board, read it through the asset
+ * route, or see another person's hours on it.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+
+const { config, resetSchema, startServer, stopServer, api, openStudio, sql,
+  systemClientId, SKIP_REASON } = require('./helpers');
+
+const cfg = config('tsworked');
+const PASSWORD = 'Worked-Assets-1!';
+
+/* THE OWNER'S OWN CASE, named as he named it. A fixed Wednesday, never "today":
+   the timesheet window and the loggable-days rule are both about the calendar,
+   and a suite that computed its day from the clock would pass or fail by the
+   hour it ran at. 2026-10-07 is a Wednesday. */
+const DAY = '2026-10-07';
+const EARLIER = '2026-10-06';   // the Tuesday before it
+const PROJECT = 'Quantum Fortune';
+const ASSET = 'Chicken_WILD_04';
+
+test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKIP_REASON },
+  async (t) => {
+    let server;
+    const token = {};
+    const who = {};
+    const id = {};
+    const call = (p, opts = {}) => api(server.base, p, opts);
+    const as = (name, p, opts = {}) => api(server.base, p, { ...opts, token: token[name] });
+    const q = (text, params) => sql(cfg, text, params);
+
+    /* A RECORDED STRETCH, written straight to work_sessions.
+       10:00–12:00 on a Wednesday is inside any plausible working day, so the
+       counted-time helper pays it out in full and the figure under test is the
+       one the clock would really offer. */
+    const record = (asset, userId, day, from = '10:00:00', to = '12:00:00', seconds = 7200,
+      round = 1) =>
+      q(`INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, seconds,
+           ended_reason)
+         VALUES (UUID(), ?, ?, ?, ?, ?, ?, 'submitted')`,
+      [asset, userId, round, `${day} ${from}`, `${day} ${to}`, seconds]);
+
+    const reassign = (assetId, to) =>
+      as('root', `/assets/${assetId}`, { method: 'PATCH', body: { assigneeId: to } });
+
+    /* THE TIME SHEET'S OWN ASSET LIST, which is what the Add-a-line form asks.
+       Deliberately NOT /assets/project/:id — that is the board, it is not
+       widened by this change, and the no-widening test below asks it directly
+       to prove so. */
+    const dropdown = async (name, projectId, date = DAY) => {
+      const res = await as(name,
+        `/timesheets/assets?projectId=${projectId}&date=${date}`);
+      return { status: res.status, ids: (res.body.assets || []).map((a) => a.id) };
+    };
+
+    const suggest = (name, assetId, date) =>
+      as(name, `/timesheets/suggest?assetId=${assetId}&date=${date}`);
+
+    const fileLine = (name, body) =>
+      as(name, '/timesheets/entries', { method: 'POST', body });
+
+    const wipeDay = async (name, date) => {
+      const week = await as(name, `/timesheets/week?date=${date}`);
+      const day = (week.body.days || []).find((d) => d.date === date);
+      if (!day) return;
+      if (day.locked) await as(name, '/timesheets/reopen', { method: 'POST', body: { date } });
+      const again = await as(name, `/timesheets/week?date=${date}`);
+      for (const e of (again.body.days.find((d) => d.date === date) || {}).entries || []) {
+        await as(name, `/timesheets/entries/${e.id}`, { method: 'DELETE' });
+      }
+    };
+
+    t.before(async () => {
+      await resetSchema(cfg);
+      server = await startServer(cfg, {
+        BOOTSTRAP_TOKEN: 'worked-assets-token',
+        WORK_HOURS_SWEEP_MINUTES: '0', EMAIL_SWEEP_MS: '0', EMAIL_BATCH_MS: '0',
+      });
+      await call('/auth/bootstrap', { method: 'POST', body: {
+        token: 'worked-assets-token', name: 'Root', email: 'root@wa.test', password: PASSWORD } });
+      const login = async (email) => (await call('/auth/login', {
+        method: 'POST', body: { email, password: PASSWORD } })).body.token;
+      token.root = await login('root@wa.test');
+      who.root = (await as('root', '/auth/me')).body.user.id;
+      await openStudio(server.base, token.root);
+      id.client = await systemClientId(server.base, token.root);
+
+      /* A (the artist the bug is about), B (who it was handed to), C (a third
+         artist who never touched it, so "never worked" is a real person rather
+         than an invented id), and a lead. */
+      for (const [name, role] of [['a', 'game_artist'], ['b', 'game_artist'],
+        ['c', 'game_artist'], ['lee', 'team_lead']]) {
+        const made = await as('root', '/users', { method: 'POST', body: {
+          name: `Artist ${name.toUpperCase()}`, email: `${name}@wa.test`, role,
+          password: PASSWORD } });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        who[name] = made.body.user.id;
+        token[name] = await login(`${name}@wa.test`);
+      }
+
+      const mkProject = async (key, name) => {
+        const r = await as('root', '/projects', { method: 'POST',
+          body: { name, clientId: id.client, teamLeadIds: [who.lee] } });
+        assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+        id[key] = r.body.project.id;
+      };
+      await mkProject('qf', PROJECT);
+      await mkProject('other', 'Side Quest');
+
+      /* MEMBERSHIP IS DELIBERATELY NOT GRANTED TO A IN Quantum Fortune.
+         That is the owner's case: his only link to the project was the asset he
+         held. Granting project_members here would hide half the bug — the
+         project would stay in his list through membership and only the asset
+         would vanish. C is a member of the project and holds nothing, which is
+         how "a member who never worked it" is tested. */
+      await q('INSERT IGNORE INTO project_members (project_id, user_id) VALUES (?,?)',
+        [id.other, who.a]);
+      await q('INSERT IGNORE INTO project_members (project_id, user_id) VALUES (?,?)',
+        [id.qf, who.c]);
+
+      const mkAsset = async (key, project, name, assignee) => {
+        const r = await as('root', `/assets/project/${project}`, { method: 'POST',
+          body: { name, type: 'character', assigneeId: assignee } });
+        assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+        id[key] = r.body.asset.id;
+        id[`${key}Code`] = r.body.asset.code;
+      };
+      // The asset from the report, starting out as A's.
+      await mkAsset('chicken', id.qf, ASSET, who.a);
+      // Held by B from the start and never touched by A: the refusal case.
+      await mkAsset('nevermine', id.qf, 'Pig_WILD_01', who.b);
+      // A's own, kept by A throughout: the unchanged-today case.
+      await mkAsset('stillmine', id.qf, 'Cow_WILD_02', who.a);
+      // In the other project, for "an asset from another project".
+      await mkAsset('elsewhere', id.other, 'Side_Asset_01', who.a);
+    });
+    t.after(async () => { if (server) await stopServer(server); });
+
+    // -----------------------------------------------------------------------
+    // 1. THE REPRODUCTION.
+    // -----------------------------------------------------------------------
+
+    await t.test('REPRODUCTION: A works it, submits round 1, it is handed to B', async () => {
+      await record(id.chicken, who.a, DAY);
+
+      /* BEFORE THE HANDOVER, everything works — stated as an assertion rather
+         than assumed, because a reproduction that cannot show the healthy state
+         first has not isolated anything. */
+      const before = await dropdown('a', id.qf);
+      assert.strictEqual(before.status, 200);
+      assert.ok(before.ids.includes(id.chicken), 'while he holds it, it is offered');
+
+      const hoursBefore = await suggest('a', id.chicken, DAY);
+      assert.strictEqual(hoursBefore.status, 200);
+      assert.strictEqual(hoursBefore.body.onThisDay, 2, 'and the clock says two hours');
+
+      /* THE HANDOVER. Over HTTP, through the route a lead really uses, so the
+         reassignment is the application's own rather than an UPDATE of mine. */
+      const moved = await reassign(id.chicken, who.b);
+      assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
+
+      /* AND NOW THE BUG — or, after the fix, its absence. All four are asserted
+         because they are four separate mechanisms and the owner's report only
+         names the first. */
+      const after = await dropdown('a', id.qf);
+      assert.ok(after.ids.includes(id.chicken),
+        'THE BUG: the asset he recorded two hours against is gone from his dropdown');
+
+      const projects = await as('a', `/timesheets/projects?date=${DAY}`);
+      assert.ok(projects.body.projects.some((p) => p.id === id.qf),
+        'THE BUG: and the project went with it, because his only link was the asset');
+      assert.ok((projects.body.clients || []).some((c) => c.id === id.client),
+        'and its client too, which the form asks for first');
+
+      const hours = await suggest('a', id.chicken, DAY);
+      assert.strictEqual(hours.body.onThisDay, 2,
+        'his recorded time survives the handover — it is only the selection that broke');
+
+      await wipeDay('a', DAY);
+      const filed = await fileLine('a', { date: DAY, hours: 2, clientId: id.client,
+        projectId: id.qf, assetId: id.chicken });
+      assert.strictEqual(filed.status, 201,
+        `THE BUG: he cannot file the time he worked — ${JSON.stringify(filed.body)}`);
+    });
+
+    // -----------------------------------------------------------------------
+    // 2. THE ADDENDUM: every way an asset can move on.
+    // -----------------------------------------------------------------------
+
+    await t.test('ADDENDUM: handover, send-back, delivered, final and three later rounds',
+      async () => {
+        /* THE REQUIREMENT IS PERMANENCE. Each step below moves the asset
+           further from A — a new holder, a new status, other people's rounds on
+           top of his — and after every one of them his day is still fileable.
+           Asserted after each step rather than only at the end, so a failure
+           names which transition broke it. */
+        /* EVERY STATUS THE WORKFLOW HAS, not the four the brief names.
+           
+           The addendum asks for "reassigned, sent back, delivered, final". Two
+           of those are the studio's words rather than the schema's: there is no
+           `final` status — the pipeline ends at `delivered` — and "sent back"
+           is `tl_changes_requested`. Rather than guess which four rows to
+           write, this walks the workflow's own STATE_IDS, so a studio that adds
+           a stage gets it covered here with nothing to edit. "On hold" is in
+           the list below rather than among these because a hold is not a status
+           at all: it CLOSES a session row and a resume opens a new one, so a
+           held asset is a shape of work_sessions, not of assets.status. */
+        const workflow = require('../src/asset-workflow');
+        const statuses = workflow.STATE_IDS
+          || workflow.STATES.map((x) => x.id || x.key);
+        assert.ok(statuses.length >= 10, `the workflow has its stages: ${statuses.length}`);
+
+        const stages = [
+          ['reassigned to B', async () => reassign(id.chicken, who.b)],
+          ...statuses.map((status) => [`status ${status}`, async () => q(
+            'UPDATE assets SET status = ? WHERE id = ?', [status, id.chicken])]),
+          ['three later rounds, all worked by B', async () => {
+            for (const round of [2, 3, 4]) {
+              await record(id.chicken, who.b, DAY, '13:00:00', '14:00:00', 3600, round);
+            }
+          }],
+        ];
+
+        for (const [what, go] of stages) {
+          await go();
+          const list = await dropdown('a', id.qf);
+          assert.ok(list.ids.includes(id.chicken), `${what}: still in A's dropdown`);
+          const projects = await as('a', `/timesheets/projects?date=${DAY}`);
+          assert.ok(projects.body.projects.some((p) => p.id === id.qf),
+            `${what}: still in A's project list`);
+          const hours = await suggest('a', id.chicken, DAY);
+          assert.strictEqual(hours.body.onThisDay, 2,
+            `${what}: and his own two hours are unchanged by it`);
+          await wipeDay('a', DAY);
+          const filed = await fileLine('a', { date: DAY, hours: 2, clientId: id.client,
+            projectId: id.qf, assetId: id.chicken });
+          assert.strictEqual(filed.status, 201,
+            `${what}: and he can still file them — ${JSON.stringify(filed.body)}`);
+        }
+
+        /* AND B'S OWN ROUNDS ARE B'S. The three rounds above are an hour each
+           on the same day, and they must not reach A's figure — which is the
+           double-counting mutation in one assertion. */
+        const bHours = await suggest('b', id.chicken, DAY);
+        assert.strictEqual(bHours.body.onThisDay, 3, 'B gets his own three hours');
+        const aHours = await suggest('a', id.chicken, DAY);
+        assert.strictEqual(aHours.body.onThisDay, 2, 'and A still gets his own two');
+      });
+
+    // -----------------------------------------------------------------------
+    // 3. THE DAY MATTERS, AND SO DOES NEVER HAVING WORKED IT.
+    // -----------------------------------------------------------------------
+
+    await t.test('offered on the day he worked it, and not on a day he did not', async () => {
+      /* THE SESSION IS ON THE WEDNESDAY. The Tuesday before it has none, so the
+         asset must not be offered for the Tuesday — which is the "ignore the
+         selected day" mutation. */
+      const onDay = await dropdown('a', id.qf, DAY);
+      assert.ok(onDay.ids.includes(id.chicken), 'the day he worked it offers it');
+
+      const earlier = await dropdown('a', id.qf, EARLIER);
+      assert.strictEqual(earlier.status, 200);
+      assert.ok(!earlier.ids.includes(id.chicken),
+        'a day he did not work it does not offer it');
+
+      await wipeDay('a', EARLIER);
+      const filed = await fileLine('a', { date: EARLIER, hours: 2, clientId: id.client,
+        projectId: id.qf, assetId: id.chicken });
+      assert.ok(filed.status >= 400,
+        `and the server refuses it for that day too — ${JSON.stringify(filed.body)}`);
+    });
+
+    await t.test('an asset he never worked is still refused, dropdown and server alike',
+      async () => {
+        const list = await dropdown('a', id.qf);
+        assert.ok(!list.ids.includes(id.nevermine),
+          'B\'s asset, which A never touched, is not offered');
+
+        await wipeDay('a', DAY);
+        const filed = await fileLine('a', { date: DAY, hours: 2, clientId: id.client,
+          projectId: id.qf, assetId: id.nevermine });
+        /* REFUSED, AND BY THE CLOCK RATHER THAN BY THE VISIBILITY RULE — which
+           is worth pinning rather than discovering again, and is a consequence
+           of this fix worth stating plainly.
+
+           hoursFor() runs before the asset rule, because every hours limit
+           applies to the figure that actually gets filed. An asset this person
+           never worked has no recorded time, so it is refused for that first,
+           at 400. The 403 from the visibility rule is now a BACKSTOP on this
+           path rather than the live answer: after this change, "he recorded
+           time on it that day" is itself what grants the asset, so an asset
+           that reaches the visibility check at all has already passed the
+           clock. The ordering was the same before this change; what changed is
+           that the 403 is no longer reachable here.
+
+           Pinned at 400 with the clock's own wording, so a later change that
+           reordered the two would fail here instead of passing quietly. */
+        assert.strictEqual(filed.status, 400, JSON.stringify(filed.body));
+        assert.match(filed.body.error, /Nothing was recorded against that asset by you/,
+          'the clock answered, which is the only rule this asset can reach');
+      });
+
+    // -----------------------------------------------------------------------
+    // 4. NO WIDENING ANYWHERE ELSE.
+    // -----------------------------------------------------------------------
+
+    await t.test('NO WIDENING: he still cannot open the asset or the project elsewhere',
+      async () => {
+        /* THE WHOLE RISK OF THIS CHANGE IN ONE TEST. The asset is in his
+           timesheet dropdown; it must not thereby be readable as an asset.
+
+           THESE TWO ROUTES AND NOT `GET /assets/:id`, which does not exist —
+           the first draft of this test asked for it, got 200, and was reading
+           the single-page app's own HTML through a JSON helper that turns an
+           unparseable body into {}. An assertion that cannot fail is worse than
+           no assertion. Both routes below really do call canViewAsset, which is
+           this application's one definition of "may this person see this
+           asset", so they are what "elsewhere" means. */
+        for (const [path, what] of [
+          [`/assets/${id.chicken}/tasks`, 'the asset\'s task list'],
+          [`/assets/${id.chicken}/worklog`, 'the asset\'s work log'],
+        ]) {
+          const res = await as('a', path);
+          assert.strictEqual(res.status, 403,
+            `${what} still refuses him — ${JSON.stringify(res.body)}`);
+        }
+
+        /* THE BOARD, asked the way every other screen asks it — WITHOUT the
+           timesheet's date parameter. The widening is supposed to be reachable
+           only by naming a day, so the plain call must answer as it always
+           did: his own assignments, and not the asset he handed on. */
+        const plain = await as('a', `/assets/project/${id.qf}`);
+        assert.strictEqual(plain.status, 200);
+        const onBoard = (plain.body.assets || []).map((x) => x.id);
+        assert.ok(!onBoard.includes(id.chicken),
+          'the board does not show him the asset he no longer holds');
+        assert.ok(onBoard.includes(id.stillmine),
+          'and still shows him the one he does');
+
+        /* AND HE CANNOT READ ANOTHER PERSON'S HOURS THROUGH THIS PATH. The
+           clock endpoint takes a userId, and asking for B's is refused by the
+           same check /week uses — pinned here because this change makes the
+           asset reachable and a reader might assume the hours came with it. */
+        const peeking = await as('a',
+          `/timesheets/suggest?assetId=${id.chicken}&date=${DAY}&userId=${who.b}`);
+        assert.strictEqual(peeking.status, 403, JSON.stringify(peeking.body));
+      });
+
+    // -----------------------------------------------------------------------
+    // 5. ONE FUNCTION, NOT TWO.
+    // -----------------------------------------------------------------------
+
+    await t.test('the dropdown and the server are the same rule, asset for asset', async () => {
+      /* PROVED OVER HTTP AND ACROSS EVERY ASSET IN THE PROJECT, not by
+         importing the function and watching it agree with itself.
+         
+         AND THE TWO GATES ARE TOLD APART, which the first draft of this test
+         did not do — it asserted "offered === accepted" and failed on an asset
+         that is perfectly correct: one A is assigned but has not worked yet.
+         That is offered (he may start its timer any minute) and refused on save
+         (there are no hours to file). Two different rules, in a fixed order:
+         
+           the clock       hoursFor(): is there recorded time for this person on
+                           this day — 400, "Nothing was recorded against that
+                           asset by you on …". Asked FIRST, because every hours
+                           limit applies to the figure that actually gets filed.
+           the asset rule  may this person log against it at all — 403, "You
+                           cannot log time against that asset".
+         
+         So the property that actually matters, and the one a drifting server
+         rule would break, is: NOTHING OFFERED IS EVER REFUSED BY THE ASSET
+         RULE, and everything not offered is. A test that demanded 201 for
+         everything offered would be measuring the clock. */
+      const everything = await as('root', `/assets/project/${id.qf}`);
+      assert.strictEqual(everything.status, 200);
+      const all = (everything.body.assets || []).map((a) => a.id);
+      assert.ok(all.length >= 3, `the root sees them all: ${all.length}`);
+
+      const offered = new Set((await dropdown('a', id.qf)).ids);
+      assert.ok(offered.size >= 2, `and A is offered more than one: ${offered.size}`);
+
+      for (const assetId of all) {
+        await wipeDay('a', DAY);
+        const res = await fileLine('a', { date: DAY, hours: 2, clientId: id.client,
+          projectId: id.qf, assetId });
+        const refusedByAssetRule = res.status === 403
+          && /cannot log time against that asset/.test(res.body.error || '');
+        assert.ok(!(offered.has(assetId) && refusedByAssetRule),
+          `${assetId} is offered, so the asset rule must not refuse it: `
+          + `${res.status} ${JSON.stringify(res.body)}`);
+        if (!offered.has(assetId)) {
+          assert.ok(res.status >= 400,
+            `${assetId} is not offered, so it must be refused: ${res.status}`);
+        }
+      }
+
+      /* AND THE EXACT EQUIVALENCE, THROUGH THE CLOCK ENDPOINT, because POST
+         cannot show it: the clock refuses anything with no recorded time BEFORE
+         the asset rule is asked, so over POST the two gates are indistinguishable from
+         each other for every asset this person never worked.
+         
+         GET /suggest has no such masking — it has only the asset gate — so its
+         403 tracks the shared rule exactly, asset for asset. This is the
+         assertion that fails if somebody gives the server a second, different
+         rule from the dropdown's. */
+      for (const assetId of all) {
+        const res = await suggest('a', assetId, DAY);
+        if (offered.has(assetId)) {
+          assert.strictEqual(res.status, 200,
+            `${assetId} is offered, so the clock answers for it: ${JSON.stringify(res.body)}`);
+        } else {
+          assert.strictEqual(res.status, 403,
+            `${assetId} is not offered, so the clock refuses it: ${JSON.stringify(res.body)}`);
+        }
+      }
+    });
+  });

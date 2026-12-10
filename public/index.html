@@ -8969,9 +8969,29 @@ function openTimesheetLine(day){
      here as well as on every change, or opening the form on Idle would show no
      remark picker until somebody touched the category. */
   tlSyncSubOptions();
-  document.getElementById('tl_client').innerHTML =
-    '<option value="">Select a client…</option>' +
-    state.clients.map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+  /* THE CLIENTS, FROM THE TIME SHEET'S OWN ENDPOINT (Prompt 81).
+     
+     state.clients is the Clients tab's list, scoped the way that tab is scoped.
+     It was the third place the owner's bug could have survived a fix: a project
+     this person worked in that day is of no use if its CLIENT is not offered
+     first, because the form asks for the client before the project. The
+     endpoint derives the clients from the very projects it is about to offer,
+     so the two lists cannot disagree.
+     
+     DRAWN FROM state.clients FIRST and replaced when the request lands, so the
+     field is never empty while the form is opening — and so a failed request
+     leaves the old behaviour rather than a dead form. */
+  const tlClientSel = document.getElementById('tl_client');
+  const tlClientOptions = (list) => '<option value="">Select a client…</option>' +
+    list.map(c=>`<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+  tlClientSel.innerHTML = tlClientOptions(state.clients || []);
+  api('/timesheets/projects?date=' + encodeURIComponent(day || '')).then(({ clients })=>{
+    /* ONLY IF THE FORM IS STILL ON THIS DAY. Opening one day and then another
+       before the first request lands would otherwise fill the second form with
+       the first day's clients. */
+    if(!tsState.draft || tsState.draft.day !== day) return;
+    if(Array.isArray(clients) && clients.length) tlClientSel.innerHTML = tlClientOptions(clients);
+  }).catch(()=>{});
   document.getElementById('tl_project').innerHTML = '<option value="">Choose a client first…</option>';
   document.getElementById('tl_asset').innerHTML = tlAssetBlank();
   // A FRESH FORM EVERY TIME, both boxes included.
@@ -9737,7 +9757,13 @@ document.getElementById('tl_client').addEventListener('change', async e=>{
   document.getElementById('tl_asset').innerHTML = tlAssetBlank();
   if(!e.target.value){ sel.innerHTML = '<option value="">Choose a client first…</option>'; return; }
   try{
-    const { projects } = await api('/projects');
+    /* AND THE PROJECTS COME FROM THE TIME SHEET'S OWN ENDPOINT TOO, for the
+       other half of the same bug: when the asset was reassigned the project
+       went with it — visibleProjects()'s narrowest scope is "assets you hold"
+       or explicit membership — so a perfect asset list would have had no
+       project to be reached through. */
+    const { projects } = await api('/timesheets/projects?date='
+      + encodeURIComponent((tsState.draft||{}).day || ''));
     const mine = projects.filter(p=>p.client_id === e.target.value);
     sel.innerHTML = '<option value="">Select a project…</option>' +
       mine.map(p=>`<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
@@ -9753,7 +9779,17 @@ async function tlLoadAssets(projectId){
   sel.innerHTML = tlAssetBlank();
   if(!projectId){ tlSyncSaveState(); return; }
   try{
-    const { assets } = await api('/assets/project/'+projectId);
+    /* THE TIME SHEET'S OWN ENDPOINT, NOT THE BOARD'S (Prompt 81).
+       
+       This used to be /assets/project/<id>, which is the board query — so it
+       offered only what you are assigned RIGHT NOW. A person who worked an
+       asset and watched it be handed on lost it from this list, and with it any
+       way of filing the hours his own clock had recorded. The timesheet
+       endpoint adds the assets his clock touched on THIS DAY, which is why the
+       day travels with the request. */
+    const { assets } = await api('/timesheets/assets?projectId='
+      + encodeURIComponent(projectId) + '&date='
+      + encodeURIComponent((tsState.draft||{}).day || ''));
     sel.innerHTML = tlAssetBlank() +
       assets.map(a=>`<option value="${a.id}">${escapeHTML(a.code)} — ${escapeHTML(a.name)}</option>`).join('');
   }catch{

@@ -1201,6 +1201,85 @@ async function dayTotalFor(db, { assetId, userId, day, now = Date.now() }) {
   return { ms, seconds: ms / 1000, sessions, crossing, openCapped, outside, open, future: false };
 }
 
+/* WHICH ASSETS THIS PERSON RECORDED TIME ON, ON ONE DAY (Prompt 81).
+ *
+ * ===========================================================================
+ * WHY THIS LIVES HERE, beside dayTotalFor() rather than in the timesheet.
+ *
+ * The Time Sheet has to offer exactly the assets whose clock figure it is about
+ * to show. If this function said "you worked on it" and dayTotalFor() then said
+ * "nought hours", the person would be offered an asset the save refuses — which
+ * is the asymmetry the asset rule's own comment warns about, in the other
+ * direction. So the two share one day window, one age convention, and in the
+ * end one definition of counted time: the SQL below only NARROWS, and every
+ * candidate it finds is confirmed by calling dayTotalFor() itself.
+ *
+ * ===========================================================================
+ * THE NARROWING IS IN AGES, not in dates, and that is deliberate.
+ *
+ * dayTotalFor reads session stamps as TIMESTAMPDIFF(SECOND, col, NOW()) and
+ * does its arithmetic on instants in JS, so it never depends on how the
+ * database renders a timezone. A WHERE clause written against started_at as a
+ * date would have introduced a second convention — and the one place the two
+ * could disagree is the midnight boundary, which is precisely the case a
+ * studio working past midnight hits every night.
+ *
+ * An age is seconds BEFORE now, so a larger age is earlier:
+ *
+ *   the session began before the day ended   start_t < dayEnd
+ *                                         <=> start_age > age(dayEnd)
+ *   the session ended after the day began    end_t > dayStart
+ *                                         <=> end_age < age(dayStart)
+ *
+ * An open session has no end: it is still running, so it reaches now and the
+ * second test is satisfied by being open.
+ *
+ * COST. One indexed read of one person's sessions in a four-way-bounded window
+ * (idx_ws_user_started covers user_id, started_at), then one dayTotalFor per
+ * candidate asset — which is a handful on any real day, because it is the
+ * number of different things one person touched between two midnights.
+ */
+async function assetsWorkedOn(db, { userId, day, now = Date.now() }) {
+  if (!userId || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return [];
+  const dayStart = Date.parse(`${day}T00:00:00Z`) - IST_OFFSET_MS_LOG;
+  if (!Number.isFinite(dayStart)) return [];
+  const dayEnd = dayStart + MS_PER_DAY_LOG;
+  // Not yet begun in the studio's own day: nothing can have been recorded on it.
+  if (dayStart > now) return [];
+
+  const ageOf = (instant) => (now - instant) / 1000;
+  const { rows } = await db.query(
+    `SELECT DISTINCT asset_id
+       FROM work_sessions
+      WHERE user_id = $1
+        AND asset_id IS NOT NULL
+        AND ${AGE('started_at')} > $2
+        AND (ended_at IS NULL OR ${AGE('ended_at')} < $3)`,
+    [userId, ageOf(dayEnd), ageOf(dayStart)]
+  ).catch((err) => {
+    /* No table, no answer — and an empty list is the right failure. It leaves
+       the Time Sheet offering what it always offered (the assets you hold)
+       rather than refusing to draw the form because time recording is
+       unavailable. */
+    if (!unavailable(err)) throw err;
+    return { rows: [] };
+  });
+
+  /* AND NOW THE CONFIRMATION, which is the half that makes this honest. A
+     session can overlap the day and still be worth nothing — outside the
+     studio's hours, inside the lunch blackout, on a day the studio is shut, or
+     wholly inside a leave window. dayTotalFor() is the function that knows all
+     four, so it is asked rather than approximated. */
+  const worked = [];
+  for (const row of rows) {
+    const assetId = row.asset_id;
+    // eslint-disable-next-line no-await-in-loop
+    const figure = await dayTotalFor(db, { assetId, userId, day, now });
+    if (figure && figure.seconds > 0) worked.push(assetId);
+  }
+  return worked;
+}
+
 /* Everything THIS PERSON has recorded against ONE asset, whenever it happened.
  *
  * What the Time Sheet's Hours field is filled from, together with what they
@@ -1604,6 +1683,10 @@ module.exports = {
   heldAnyFor,
   summary, totalsFor, roundsFor, pauseOverdue, resumeOverdue, scheduleAutoPause, nextOpening,
   openSession, openForUser, currentRound, available, cutover, dayTotalFor, recordedFor,
+  /* Prompt 81: which assets a person's clock touched on one day. The Time
+     Sheet's asset list is built from it, so it is deliberately defined beside
+     dayTotalFor() and confirmed by it. */
+  assetsWorkedOn,
   // Exported so every reader of a submit stamp uses the same expression. There
   // are three, and the third was found by a test rather than by reading.
   submitStamp, askStamped,
