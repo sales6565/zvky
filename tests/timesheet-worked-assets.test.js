@@ -144,6 +144,17 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
       };
       await mkProject('qf', PROJECT);
       await mkProject('other', 'Side Quest');
+      /* A THIRD PROJECT WHERE THE REASSIGNED ASSET IS A'S ONLY LINK.
+         
+         Quantum Fortune cannot prove the project half of this bug, and finding
+         that out was the diagnostic script's doing: its output showed the
+         project listed WITHOUT the "only because work was recorded here"
+         marker, because A also holds Cow_WILD_02 there. So the project
+         assertion in the reproduction above would have passed with the project
+         fix reverted. This project has exactly one asset of A's and no
+         membership row, so when that asset is handed on there is nothing else
+         keeping the project in his list. */
+      await mkProject('solo', 'Lone Star');
 
       /* MEMBERSHIP IS DELIBERATELY NOT GRANTED TO A IN Quantum Fortune.
          That is the owner's case: his only link to the project was the asset he
@@ -171,6 +182,8 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
       await mkAsset('stillmine', id.qf, 'Cow_WILD_02', who.a);
       // In the other project, for "an asset from another project".
       await mkAsset('elsewhere', id.other, 'Side_Asset_01', who.a);
+      // And the only thing tying A to Lone Star.
+      await mkAsset('lone', id.solo, 'Lone_Asset_01', who.a);
     });
     t.after(async () => { if (server) await stopServer(server); });
 
@@ -336,6 +349,59 @@ test('an asset you worked on stays in your timesheet', { skip: cfg ? false : SKI
         assert.strictEqual(filed.status, 400, JSON.stringify(filed.body));
         assert.match(filed.body.error, /Nothing was recorded against that asset by you/,
           'the clock answered, which is the only rule this asset can reach');
+      });
+
+    await t.test('a project whose only link was the reassigned asset stays in the list',
+      async () => {
+        /* THE OTHER HALF OF THE BUG, ON ITS OWN FIXTURE.
+           
+           Lone Star holds exactly one asset of A's and no membership row for
+           him, so his whole claim on the project is that asset. Reassigning it
+           takes the project out of visibleProjects() — its 'own_work' scope is
+           "assets you are assigned" OR project_members — and an asset dropdown
+           cannot help with a project the form cannot reach, because the client
+           and project are chosen first.
+           
+           This is the test the reproduction above could NOT be: Quantum
+           Fortune also holds an asset A still owns, so its project assertion
+           would pass with this fix reverted. The diagnostic script is what
+           showed that, by printing the project without its "only because work
+           was recorded here" marker. */
+        await record(id.lone, who.a, DAY, '15:00:00', '16:00:00', 3600);
+
+        const before = await as('a', '/projects');
+        assert.ok(before.body.projects.some((p) => p.id === id.solo),
+          'while he holds the asset, the ordinary project list has it');
+
+        const moved = await reassign(id.lone, who.b);
+        assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
+
+        /* GONE FROM THE ORDINARY LIST — asserted, not assumed, because it is
+           what makes the timesheet's own list necessary. This is also the
+           no-widening half: the project did NOT become visible everywhere. */
+        const plain = await as('a', '/projects');
+        assert.ok(!plain.body.projects.some((p) => p.id === id.solo),
+          'and once it is reassigned the ordinary project list drops it');
+
+        // AND PRESENT IN THE TIME SHEET'S, for the day he worked there.
+        const sheet = await as('a', `/timesheets/projects?date=${DAY}`);
+        assert.ok(sheet.body.projects.some((p) => p.id === id.solo),
+          'but the Time Sheet still offers it for the day he worked in it');
+        assert.ok((sheet.body.clients || []).some((c) => c.id === id.client),
+          'with its client, which the form asks for first');
+
+        // AND NOT ON A DAY HE DID NOT WORK THERE.
+        const earlier = await as('a', `/timesheets/projects?date=${EARLIER}`);
+        assert.ok(!earlier.body.projects.some((p) => p.id === id.solo),
+          'and not on a day he worked nothing there');
+
+        // AND THE ASSET IS FILEABLE, which is the point of the project being there.
+        const list = await dropdown('a', id.solo);
+        assert.ok(list.ids.includes(id.lone), 'the asset is offered inside it');
+        await wipeDay('a', DAY);
+        const filed = await fileLine('a', { date: DAY, hours: 1, clientId: id.client,
+          projectId: id.solo, assetId: id.lone });
+        assert.strictEqual(filed.status, 201, JSON.stringify(filed.body));
       });
 
     // -----------------------------------------------------------------------
