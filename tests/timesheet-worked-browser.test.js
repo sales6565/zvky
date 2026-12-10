@@ -173,7 +173,23 @@ test('an asset handed on is still in the artist\'s Time Sheet', { skip: SKIP }, 
     await page.waitForFunction('typeof state !== "undefined" && !!state.token',
       null, { timeout: 45000 });
     await page.click('#timesheetTabBtn');
-    await page.waitForSelector(`.ts-add[data-day="${DAY}"]`, { timeout: 45000 });
+    /* NINETY SECONDS FOR THE WEEK TO RENDER, not the 45 every other wait in
+       this file uses, and the reason is measured rather than guessed.
+       
+       This wait timed out in two consecutive frozen full-suite runs — in a
+       DIFFERENT subtest each time — while the suite passed nine times in a row
+       on its own and tests/asset-required-browser.test.js, which waits for the
+       same selector with the same 45 seconds, passed in both of those runs.
+       A failure that moves between subtests and disappears when the machine is
+       idle is the suite competing with itself for a CPU, not a fault in the
+       page.
+       
+       This suite is the most expensive in the set at this: two full sign-ins,
+       each followed by a week render. Raising one wait costs nothing when the
+       machine is free and removes a known intermittent failure when it is not.
+       It masks nothing — the selector still has to appear, just with more
+       patience. */
+    await page.waitForSelector(`.ts-add[data-day="${DAY}"]`, { timeout: 90000 });
     await page.click(`.ts-add[data-day="${DAY}"]`);
     await page.waitForSelector('#tl_asset', { state: 'visible', timeout: 45000 });
 
