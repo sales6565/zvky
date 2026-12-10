@@ -322,6 +322,14 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
       await mkAsset('anaAsset', id.alpha, 'River Spirit', people.ana);
       await mkAsset('boAsset', id.alpha, 'Stone Golem', people.bo);
       await mkAsset('betaAsset', id.beta, 'Night Heron', people.ana);
+      /* A FOURTH, ADDED BY PROMPT 81 and never worked by Ana.
+         
+         It is what "an asset this person may not log against" needs now. The
+         three above all have her recorded time on them — the loop below records
+         against each — and since Prompt 81 recorded time on a day is ITSELF
+         what grants an asset for that day, so none of them can be the refusal
+         case any more. This one has no session of hers, ever. */
+      await mkAsset('untouchedAsset', id.alpha, 'Clay Sentinel', people.bo);
 
       await setSwitch(true);
     });
@@ -395,9 +403,43 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
         ['an asset from another project',
           { hours: 2, clientId: id.client, projectId: id.alpha, assetId: () => id.betaAsset },
           400, 201],
-        ['an asset this person may not log against',
+        /* WORKED BY ANA, HELD BY BO — AND NOW ACCEPTED (Prompt 81).
+           
+           THIS ROW READ 403 UNTIL PROMPT 81, AND IT WAS THE BUG. The comment
+           above the record() loop already said that Ana having hours on an
+           asset now assigned to Bo "is what a reassignment leaves behind" —
+           and this row then asserted that she could not file them. That is
+           precisely the owner's report: a person who worked an asset,
+           submitted it and watched it be handed on could not file the time his
+           own clock had recorded.
+           
+           So the expectation is 201 on both settings now. Time she recorded on
+           that day is hers to file, whoever holds the asset today. */
+        ['an asset she worked but no longer holds',
           { hours: 2, clientId: id.client, projectId: id.alpha, assetId: () => id.boAsset },
-          403, 201],
+          201, 201],
+        /* AND THE REFUSAL CASE, which needs an asset she never touched.
+           
+           REFUSED AT 400 BY THE CLOCK rather than 403 by the visibility rule,
+           and the ordering is the point: hoursFor() runs before the asset rule,
+           so an asset with no recorded time is refused for having no hours
+           before it is ever asked who may log against it. That was true before
+           Prompt 81 too; what changed is that the 403 is no longer reachable
+           through this route at all, because "recorded time on the day" is now
+           itself what grants an asset. The visibility refusal is proved
+           directly against GET /suggest instead, which has no clock gate —
+           see tests/timesheet-worked-assets.test.js. */
+        ['an asset she never worked',
+          { hours: 2, clientId: id.client, projectId: id.alpha,
+            assetId: () => id.untouchedAsset },
+          /* 400 ON BOTH SETTINGS, and the second one is worth a word because I
+             expected 201 and was wrong. The clock's zero-hours refusal does NOT
+             branch on the switch — only the ADVICE at the end of its sentence
+             does (hoursFor(): with the rule on it says to start the timer, with
+             it off it says to file the hours without naming an asset). So an
+             asset with no recorded time is refused either way, which is the
+             behaviour that predates all of this. */
+          400, 400],
         /* AND AN ASSET THAT DOES NOT EXIST IS REFUSED BY THE CLOCK, not by
            the asset rule, on either setting — because it cannot have recorded
            time and hoursFor() asks about recorded time first. loggableAsset()
@@ -455,8 +497,9 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
             assert.match(res.body.error, /not in the project you chose/,
               'the asset rule answered, not the clock');
           }
-          if (on && what === 'an asset this person may not log against') {
-            assert.match(res.body.error, /cannot log time against that asset/);
+          if (on && what === 'an asset she never worked') {
+            assert.match(res.body.error, /Nothing was recorded against that asset by you/,
+              'the clock answered, which is the only rule this asset can reach');
           }
           if (what === 'an asset that does not exist') {
             assert.match(res.body.error, /Nothing was recorded against that asset/,
@@ -481,9 +524,20 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
         .map(([what]) => what).sort();
       assert.deepStrictEqual(differs, [
         'an asset from another project',
-        'an asset this person may not log against',
         'project work, with no asset',
       ], 'off changes nothing else about what can be filed');
+      /* TWO ROWS NOW, NOT THREE — PROMPT 81 TOOK ONE OUT OF THIS LIST and the
+         reason is the fix rather than a loosening.
+         
+         "an asset this person may not log against" used to differ between the
+         columns: 403 with the rule on, 201 with it off. There is no such row
+         any longer, because the two assets that could play the part now have
+         different answers that are the SAME on both settings — one she worked
+         (201 either way: her recorded time is hers to file) and one she never
+         worked (400 either way: the clock refuses it before the rule is
+         asked). The switch still governs whether an asset is REQUIRED and
+         whether its project is checked, which is what the two remaining rows
+         are. */
     });
 
     await t.test('a non-project line can never carry a project, which is what exempts it',
@@ -529,35 +583,64 @@ test('an asset is mandatory on project work, end to end', { skip: cfg ? false : 
       const day = DAY();
       await setSwitch(true);
 
-      /* THE OFFERED SET, as the form builds it. */
-      const board = await as('ana', `/assets/project/${id.alpha}`);
-      assert.strictEqual(board.status, 200, JSON.stringify(board.body));
-      const offered = board.body.assets.map((a) => a.id).sort();
-      assert.ok(offered.length >= 1, 'Ana is offered something');
-
-      /* AND THE ACCEPTED SET, tried one asset at a time through the real
-         route. Every asset in the project, not only the ones on the board —
-         the whole question is what happens to the ones that are not. */
+      /* WHAT THIS TEST COMPARES, AND WHY IT CHANGED IN PROMPT 81.
+       *
+       * It used to fetch GET /assets/project/:id — the board — because that was
+       * what the Add-a-line form asked for its asset list. It is not any more:
+       * the form asks GET /api/timesheets/assets, which adds the assets this
+       * person's clock touched on the chosen DAY. Comparing against the board
+       * now would compare the server's rule with a list the form no longer
+       * draws, and would fail for the right behaviour.
+       *
+       * AND IT IS ASKED PER ASSET, INSIDE THE LOOP, which makes the test
+       * stronger than it was. The loop records a session against each asset in
+       * turn and deletes it afterwards, so the offered set genuinely changes
+       * from iteration to iteration — and the equivalence is checked against
+       * the list as it stands at that moment rather than against one snapshot
+       * taken before any of it.
+       */
       const all = (await as('root', `/assets/project/${id.alpha}`)).body.assets.map((a) => a.id);
-      assert.ok(all.length > offered.length,
-        'the project holds an asset Ana is not offered, or this proves nothing');
+      assert.ok(all.length >= 3, `the project holds several assets: ${all.length}`);
 
-      const accepted = [];
+      let everOffered = 0;
+      let everRefused = 0;
       for (const assetId of all) {
-        await wipeDay('ana', day);
-        await record(assetId, { userId: people.ana, on: day });
-        const res = await line('ana',
-          { date: day, hours: 2, clientId: id.client, projectId: id.alpha, assetId });
-        if (res.status === 201) accepted.push(assetId);
-        else {
-          assert.strictEqual(res.status, 403, `${assetId}: ${JSON.stringify(res.body)}`);
-          assert.match(res.body.error, /cannot log time against that asset/);
+        for (const withSession of [true, false]) {
+          await wipeDay('ana', day);
+          await q('DELETE FROM work_sessions WHERE asset_id = ? AND user_id = ?',
+            [assetId, people.ana]);
+          if (withSession) await record(assetId, { userId: people.ana, on: day });
+
+          const list = await as('ana',
+            `/timesheets/assets?projectId=${id.alpha}&date=${day}`);
+          assert.strictEqual(list.status, 200, JSON.stringify(list.body));
+          const offered = list.body.assets.map((a) => a.id).includes(assetId);
+
+          const res = await line('ana',
+            { date: day, hours: 2, clientId: id.client, projectId: id.alpha, assetId });
+          const refusedByRule = res.status === 403
+            && /cannot log time against that asset/.test(res.body.error || '');
+
+          if (offered) {
+            everOffered += 1;
+            assert.ok(!refusedByRule,
+              `${assetId} (session: ${withSession}) is offered, so the rule must accept it: `
+              + `${res.status} ${JSON.stringify(res.body)}`);
+          } else {
+            everRefused += 1;
+            assert.ok(res.status >= 400,
+              `${assetId} (session: ${withSession}) is not offered, so it must be refused: `
+              + `${res.status} ${JSON.stringify(res.body)}`);
+          }
         }
         await q('DELETE FROM work_sessions WHERE asset_id = ? AND user_id = ?',
           [assetId, people.ana]);
       }
-      assert.deepStrictEqual(accepted.sort(), offered,
-        'offered and accepted are the same set — the server uses the dropdown\'s rule');
+      /* BOTH BRANCHES WERE REACHED, or the loop proved nothing. Without this a
+         fixture where every asset happened to be offered would pass while the
+         refusal was never exercised once. */
+      assert.ok(everOffered > 0 && everRefused > 0,
+        `both outcomes occurred: ${everOffered} offered, ${everRefused} refused`);
       await wipeDay('ana', day);
     });
 

@@ -574,12 +574,31 @@ test('the timesheet', { skip: cfg ? false : SKIP_REASON }, async (t) => {
     assert.strictEqual((await ask('bo', day)).onThisDay, 2);
     assert.strictEqual((await ask('bo', day)).hours, 2, 'and Bo is offered his own two hours');
 
-    // An asset with nothing recorded on that day offers nothing, which is not an error.
+    /* An asset with nothing recorded on that day offers nothing, which is not
+       an error — AND IT HAS TO BE ONE SHE IS ASSIGNED (Prompt 81).
+       
+       This used to be an unassigned asset called 'Untouched' that nobody held.
+       Since Prompt 81 the clock endpoint is gated by the same rule as the
+       dropdown and the save — are you assigned it today, or did your clock
+       touch it on this day — so an asset that is neither is now a 403 rather
+       than a zero. The behaviour this assertion is about is still worth
+       pinning, so it is pinned on an asset that really is on offer: assigned
+       to Ana, with no session of hers on THIS day. Zero hours on an asset you
+       hold is an ordinary morning, not an error. */
     const idle = (await as('root', `/assets/project/${projectId}`, { method: 'POST',
-      body: { name: 'Untouched', type: 'prop' } })).body.asset.id;
+      body: { name: 'Untouched', type: 'prop', assigneeId: people.ana } })).body.asset.id;
     const nothing = (await as('ana', `/timesheets/suggest?assetId=${idle}&date=${day}`)).body;
     assert.strictEqual(nothing.hours, null);
     assert.strictEqual(nothing.onThisDay, 0);
+
+    /* AND THE ASSET NOBODY HOLDS AND SHE NEVER WORKED IS REFUSED, which is the
+       other half of the same change and is asserted rather than left implied:
+       the endpoint and the dropdown answer the same question now, so an asset
+       the dropdown would not offer cannot be asked about. */
+    const strangerId = (await as('root', `/assets/project/${projectId}`, { method: 'POST',
+      body: { name: 'Nobody\'s', type: 'prop' } })).body.asset.id;
+    const stranger = await as('ana', `/timesheets/suggest?assetId=${strangerId}&date=${day}`);
+    assert.strictEqual(stranger.status, 403, JSON.stringify(stranger.body));
     const refused = await add('ana', { date: day, hours: 1, clientId, projectId, assetId: idle });
     assert.strictEqual(refused.status, 400);
     assert.match(refused.body.error, /Nothing was recorded against that asset by you on/,
