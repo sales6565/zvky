@@ -30,6 +30,8 @@
 // the screen is one they can click into.
 
 const permissions = require('./permissions');
+/* Prompt 82: the held projects the On Hold panel lists. */
+const projectHold = require('./project-hold');
 const workflow = require('./asset-workflow');
 
 /* How close to a deadline counts as "at risk".
@@ -94,6 +96,7 @@ function empty(reason = null) {
     pipeline: pipelineRows(),
     calendar: [],
     attention: [],
+    onHold: [],
     scope: { projects: 0 },
     thresholds: { atRiskDays: AT_RISK_DAYS },
     unavailable: reason,
@@ -260,6 +263,26 @@ async function build(db, user) {
     pipeline,
     calendar,
     attention,
+    /* PROJECTS ON HOLD (Prompt 82 Part A).
+     *
+     * IN THIS PAYLOAD RATHER THAN A SEVENTH ENDPOINT, for the reason the header
+     * of this file gives about the other five: this is a screen somebody opens
+     * and reads, and a panel that arrived a moment after the others would paint
+     * from a different instant. It costs two grouped queries on a list of
+     * projects this function has already fetched.
+     *
+     * SCOPED BY THE SAME visibleProjects() EVERYTHING ELSE HERE IS — see
+     * heldFor() in src/project-hold.js, which filters the list rather than
+     * querying `WHERE on_hold = 1`. A query of its own would have been a
+     * second, unscoped answer to "who sees which projects", and the one thing
+     * this panel must not do is show somebody a project they cannot otherwise
+     * reach.
+     *
+     * HELD PROJECTS ARE STILL IN EVERY COUNT ABOVE. They are not archived and
+     * not closed, so they sit in onTrack, atRisk or overdue exactly as they did
+     * before the hold — which is the brief's rule that no number moves. This
+     * panel is a lens on the same set, not a bucket taken out of it. */
+    onHold: await projectHold.heldFor(user).catch(() => []),
     scope: { projects: projects.length },
     thresholds: { atRiskDays: AT_RISK_DAYS },
     unavailable: null,

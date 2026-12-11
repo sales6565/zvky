@@ -17622,6 +17622,71 @@ function daysAway(iso){
   return days <= 1 ? '' : `in ${days} days`;
 }
 
+/* ---------- the On Hold panel (Prompt 82 Part A) ----------
+ *
+ * Project and client, how long it has been held and by whom, the reason, and
+ * what is inside it by status — then Take off Hold for anybody holding the key
+ * on a project they can reach.
+ *
+ * "HELD SINCE AND FOR HOW LONG" AS TWO FACTS, because they answer different
+ * questions: the date is what somebody cross-references against an email from
+ * the client, and the duration is what makes a three-month hold look wrong at a
+ * glance. A date alone makes you count.
+ */
+function holdAge(iso){
+  if(!iso) return '';
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+  if(!Number.isFinite(days) || days < 0) return '';
+  if(days === 0) return 'today';
+  if(days === 1) return '1 day';
+  if(days < 31) return `${days} days`;
+  const months = Math.round(days / 30);
+  return months <= 1 ? 'about a month' : `about ${months} months`;
+}
+
+function renderOnHold(rows){
+  if(!rows || !rows.length){
+    return '<div class="empty">No projects are on Hold.</div>';
+  }
+  /* THE ASSET COUNTS BY STATUS, printed as the server labelled them.
+     
+     THE LABELS COME FROM THE PAYLOAD, not from a map here — the workflow's
+     names live in src/asset-workflow.js and every other panel on this screen is
+     given its labels the same way. A page-side copy would drift the moment a
+     studio renamed a stage. The order is the workflow's too, which is the order
+     the Production Pipeline panel above uses. */
+  const counts = (r) => {
+    const rows = r.statuses || [];
+    if(!rows.length) return '<span class="ref-key">no assets</span>';
+    return rows.map(x => `<span class="ref-key">${escapeHTML(x.label)}: ${x.count}</span>`).join(' ');
+  };
+  return `<table class="ref-table"><thead><tr>
+      <th>Project</th><th>Client</th><th>Held since</th><th>Held by</th>
+      <th>Reason</th><th>Assets</th><th></th>
+    </tr></thead><tbody>
+    ${rows.map(r => `<tr>
+      <td><strong>${escapeHTML(r.name)}</strong></td>
+      <td>${escapeHTML(r.clientName || '—')}</td>
+      <td class="mono">${r.heldAt ? `${fmtDay(r.heldAt)}<br><span class="ref-key">${
+        escapeHTML(holdAge(r.heldAt))}</span>` : '—'}</td>
+      <td>${escapeHTML(r.heldByName || '—')}</td>
+      <td>${r.reason ? escapeHTML(r.reason) : '<span class="ref-key">no reason given</span>'}</td>
+      <td>${counts(r)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        ${/* THE SAME SHARED RULE THE PROJECT LIST ASKS. projectAccess is the
+              page's access object and r.inReach is the server's scope answer —
+              except this payload is scoped by visibleProjects() already, so
+              every row here IS in reach. Asked anyway rather than assumed: the
+              key is still a separate question from the scope, and a viewer who
+              can see a held project without holding projects.hold gets the row
+              and no button. */''}
+        ${canHoldProject(projectAccess, { inReach: true }).ok
+          ? `<button class="btn btn-ghost btn-sm projUnholdBtn" data-id="${r.id}"
+               data-name="${escapeHTML(r.name)}">Take off Hold</button>` : ''}
+      </td></tr>`).join('')}
+    </tbody></table>`;
+}
+
 async function renderAdminDashboard(){
   const el = document.getElementById('adminDashView');
   if(!el) return;
@@ -17702,6 +17767,30 @@ async function renderAdminDashboard(){
           <span class="ref-key">${d.attention.length ? `${d.attention.length} to look at` : 'nothing flagged'}</span>
         </div>
         ${renderAttention(d.attention, d.thresholds)}
+      </section>
+
+      <!-- PROJECTS ON HOLD (Prompt 82 Part A).
+           
+           A PANEL WITH A COUNT, NOT A SUB-TAB, and that is a departure from the
+           brief worth marking here. It asks for "a new On Hold tab beside the
+           Art/Animation sub-tabs" — but this screen has no such strip: Art and
+           Animation are the PER-PROJECT board's lens (see BOARD_LENS), and the
+           Admin Dashboard is one scrolling column of panels, each with its
+           count in its own header. A tab strip invented for one panel would be
+           the only one on the screen. So it is a panel with a count, which is
+           what every section around it is, and the count is the badge.
+           
+           Drawn for everybody who can open the dashboard: a hold is not
+           secret, and the list is scoped to the projects the viewer can already
+           see. Empty state included rather than hiding the panel, so "no
+           projects are on Hold" is an answer somebody can read. -->
+      <section class="ad-panel">
+        <div class="ad-panel-head">
+          <h2>On Hold</h2>
+          <span class="ref-key">${(d.onHold||[]).length
+            ? `${d.onHold.length} project${d.onHold.length===1?'':'s'}` : 'none'}</span>
+        </div>
+        ${renderOnHold(d.onHold)}
       </section>
 
       <!-- People to follow up. Absent entirely without View People to Follow

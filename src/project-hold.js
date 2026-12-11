@@ -45,6 +45,7 @@ const lifecycle = require('./lifecycle');
 const permissions = require('./permissions');
 const notifications = require('./notifications');
 const settings = require('./project-hold-settings');
+const workflow = require('./asset-workflow');
 
 const ACTIONS = { hold: 'hold', unhold: 'unhold' };
 
@@ -357,10 +358,34 @@ async function heldFor(user) {
 
   return held.map((p) => {
     const extra = nameOf.get(String(p.id)) || {};
+    /* THE STATUSES WITH THEIR STUDIO LABELS, not raw keys.
+       
+       Labelled HERE rather than on the page, because the label belongs to
+       src/asset-workflow.js and every other panel on that screen is given its
+       labels the same way — the pipeline rows arrive with theirs. A page-side
+       map of status keys to words would be a second copy of the workflow's
+       names, free to drift the moment a studio renames a stage.
+       
+       IN THE WORKFLOW'S OWN ORDER, which is the order the pipeline panel above
+       it uses, so a reader scanning both sees the same stages in the same
+       sequence rather than two different sorts of the same list. */
     const byStatus = {};
+    const counted = new Map();
     for (const row of counts) {
       if (String(row.projectId) !== String(p.id)) continue;
       byStatus[row.status] = Number(row.n);
+      counted.set(row.status, Number(row.n));
+    }
+    const statuses = workflow.STATE_IDS
+      .filter((id) => counted.has(id))
+      .map((id) => ({ status: id, label: workflow.label(id), count: counted.get(id) }));
+    /* AND ANYTHING THE WORKFLOW NO LONGER KNOWS ABOUT, kept rather than
+       dropped: a studio that retires a stage still has assets sitting in it,
+       and a panel that silently omitted them would under-report what is held. */
+    for (const [status, n] of counted) {
+      if (!workflow.STATE_IDS.includes(status)) {
+        statuses.push({ status, label: status, count: n });
+      }
     }
     return {
       id: p.id,
@@ -372,6 +397,7 @@ async function heldFor(user) {
       heldByName: extra.heldByName || null,
       reason: p.hold_reason || null,
       assetsByStatus: byStatus,
+      statuses,
       assetCount: Object.values(byStatus).reduce((a, b) => a + b, 0),
     };
   }).sort((a, b) => String(b.heldAt || '').localeCompare(String(a.heldAt || '')));
