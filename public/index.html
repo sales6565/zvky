@@ -16296,7 +16296,7 @@ const REF_SECTIONS = [
     permission: 'timesheet.sub_options',
     title: 'Time Sheet Sub-Options',
     note: 'The second dropdown that appears under a non-project category \u2014 the Idle remarks, the '
-      + 'training types, the on-site clients. Pick the category, name the option. An option retired '
+      + 'training types, the On Site clients. Pick the category, name the option. An option retired '
       + 'here leaves the dropdown; lines already filed against it keep showing it, marked inactive. '
       + 'A category with no options here simply has no second dropdown. Rename the heading each '
       + 'dropdown carries in the panel above.',
@@ -18840,7 +18840,7 @@ function fuDayButtons(r, d){
     ? `<button type="button" class="fu-day-btn" data-fu-onsight="${escapeHTML(r.id)}"
         ${busy ? 'disabled' : ''}
         aria-label="Record ${escapeHTML(r.name)} as working at a client’s site"
-        >Onsight</button>`
+        >On Site</button>`
     : '';
 
   /* ORDER AND OVERLAP. Four controls in one flex:none block, in the order the
@@ -19225,7 +19225,7 @@ function fuLeaveStrip(d){
     ? '<div class="fu-leave-off">Leave &amp; Idle is disabled — existing marks still count.</div>'
     : '';
   if(!total){
-    return `${banner}<div class="fu-leave-strip"><span class="fu-leave-none">Nobody is on leave, on vacation, idle or onsight for ${escapeHTML(fuDate(leave.date))}.</span></div>`;
+    return `${banner}<div class="fu-leave-strip"><span class="fu-leave-none">Nobody is on leave, on vacation, idle or On Site for ${escapeHTML(fuDate(leave.date))}.</span></div>`;
   }
   const open = FU_STRIP_OPEN;
   const mayUndo = can('followup.mark_leave') || can('followup.mark_idle');
@@ -24272,7 +24272,7 @@ async function renderLeaveSettings(){
       <div class="ref-add">
         <div style="align-self:end;">
           <label class="rh-check"><input type="checkbox" id="lv_enabled"${shown.enabled?' checked':''}>
-            <strong>Enable Leave, Idle &amp; Onsight</strong></label>
+            <strong>Enable Leave, Idle &amp; On Site</strong></label>
         </div>
         <div class="rh-f">
           <label for="lv_first">First Half ends at</label>
@@ -24314,7 +24314,7 @@ async function renderLeaveSettings(){
         — a From and To date, with a half-day choice on the first and last day. It creates the same
         leave days a lead would mark by hand, so the hours, the timesheet rule, the nudges and the
         follow-up lists all behave identically.
-        ${shown.enabled ? '' : '<strong>Needs Leave, Idle &amp; Onsight above switched on first.</strong>'}</div>
+        ${shown.enabled ? '' : '<strong>Needs Leave, Idle &amp; On Site above switched on first.</strong>'}</div>
       <div class="ref-add">
         <div style="align-self:end;">
           <label class="rh-check"><input type="checkbox" id="lv_vac"${shown.vacationEnabled?' checked':''}
@@ -27171,7 +27171,7 @@ function paintVacations(){
     off.textContent = rules.leaveEnabled
       ? 'Vacation mode is switched off in Settings → Leave. Vacations already booked still '
         + 'apply, and you can still cancel an upcoming one below.'
-      : 'Leave, Idle & Onsight is switched off in Settings → Leave, so vacations are too. '
+      : 'Leave, Idle & On Site is switched off in Settings → Leave, so vacations are too. '
         + 'Anything already booked still applies.';
   }
 

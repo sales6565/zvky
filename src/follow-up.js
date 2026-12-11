@@ -92,9 +92,14 @@ const projectHold = require('./project-hold');
  * difference — so the word is chosen here and nowhere else. */
 function chipFor(row) {
   if (!row) return null;
-  if (row.kind === dayStatus.KINDS.idle) return 'Idle';
+  /* THE LABELS COME FROM dayStatus.KIND_LABELS (Prompt 82 Part B), not from
+     words typed here. This function and dayStatus.describe() and the page's
+     button were three copies of "Onsight", which is how three of the four got
+     fixed and one did not. */
+  if (row.kind === dayStatus.KINDS.idle) return dayStatus.KIND_LABELS.idle;
   if (row.kind === dayStatus.KINDS.onsight) {
-    return row.clientName ? `Onsight: ${row.clientName}` : 'Onsight';
+    const label = dayStatus.KIND_LABELS.onsight;
+    return row.clientName ? `${label}: ${row.clientName}` : label;
   }
   const portion = (dayStatus.PORTION_LABELS[row.portion] || 'full day').toLowerCase();
   return row.planned ? `Vacation: ${portion}` : `Leave: ${portion}`;
@@ -1215,8 +1220,8 @@ async function build(db, user, options = {}) {
           name: person.name,
           kind: row.kind,
           portion: row.portion,
-          portionLabel: row.kind === dayStatus.KINDS.idle ? 'Idle'
-            : (row.kind === dayStatus.KINDS.onsight ? 'Onsight'
+          portionLabel: row.kind === dayStatus.KINDS.idle ? dayStatus.KIND_LABELS.idle
+            : (row.kind === dayStatus.KINDS.onsight ? dayStatus.KIND_LABELS.onsight
               : (dayStatus.PORTION_LABELS[row.portion] || 'Full day')),
           chip: chipFor(row),
           clientId: row.clientId,

@@ -6046,7 +6046,7 @@ async function ensureDayStatus(db, log) {
   if (cols.size && !cols.has('client_id')) {
     try {
       await db.query('ALTER TABLE user_day_status ADD COLUMN client_id CHAR(36) NULL');
-      log('  + user_day_status.client_id (onsight)');
+      log('  + user_day_status.client_id (the On Site client)');
     } catch (err) { /* already there */ }
   }
   if (cols.size && !cols.has('request_id')) {
@@ -6219,7 +6219,7 @@ async function enableLeaveByDefault(db, log) {
 
   if (everChanged === null) {
     log('Leave: could not read the settings history, so the stored switches were left alone. '
-      + 'Turn Leave, Idle & Onsight and Vacation mode on in Settings → Leave if you want them.');
+      + 'Turn Leave, Idle & On Site and Vacation mode on in Settings → Leave if you want them.');
     return;
   }
   if (everChanged) {
@@ -6233,7 +6233,7 @@ async function enableLeaveByDefault(db, log) {
     + 'WHERE id = 1 AND (enabled = 0 OR vacation_enabled = 0)'
   ).catch(() => ({ result: { affectedRows: 0 } }));
   if (Number((result && result.affectedRows) || 0)) {
-    log('Leave: nobody had ever changed these settings, so Leave, Idle & Onsight and Vacation '
+    log('Leave: nobody had ever changed these settings, so Leave, Idle & On Site and Vacation '
       + 'mode are now ON — the defaults as of Prompt 56. Switch either off in Settings → Leave.');
   }
 }

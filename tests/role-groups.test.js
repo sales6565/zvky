@@ -282,7 +282,19 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
  */
 const WIDER_THAN_SUPER_ADMIN = ['leave.request', 'leave.view_team', 'timesheet.tl_action',
   'timesheet.project_meeting',
-  'assets.rename', 'history.view'];
+  'assets.rename', 'history.view',
+  /* projects.hold IS WIDER ON PURPOSE (Prompt 82), and the brief says so: its
+     default is "every role that can edit a project today plus Super Admin".
+     It reads has('createProject') — the same condition project.edit,
+     project.delete and project.close all read — so the eight designations that
+     can already edit a project can hold one, and no studio has to grant
+     anything to keep working. A Super-Admin-only default would have meant a
+     production manager who can rename a project and close it cannot pause it,
+     which is the wrong shape of the three.
+     
+     A test below asserts this key's holders are EXACTLY project.edit's, so
+     "the same as editing" is pinned rather than described. */
+  'projects.hold'];
 
 /* PROMPT 72'S SPLIT KEY: a fourth category, and it needs one for the same reason the
  * third did.
@@ -493,6 +505,29 @@ test('the view keys reach exactly as far as the writes they shadow', () => {
     assert.notStrictEqual(catalog.BY_KEY.get(key).grantable, false,
       `${key} can be granted by itself — that is the view-only role`);
   }
+});
+
+test('holding a project is exactly as wide as editing one', () => {
+  /* THE CLAIM THE WIDER_THAN_SUPER_ADMIN COMMENT MAKES, pinned rather than
+     described (Prompt 82). projects.hold's default is meant to be "whoever can
+     edit a project today", so the two holder sets are compared directly — and
+     if somebody narrows project.edit later, this fails and the decision about
+     holding gets made on purpose rather than inherited by accident. */
+  const holders = (key) => roles.roleKeys()
+    .filter((k) => {
+      const def = roles.roleDef(k);
+      return def && catalog.BY_KEY.get(key).impliedBy(def);
+    })
+    .sort();
+  const hold = holders('projects.hold');
+  assert.deepStrictEqual(hold, holders('project.edit'),
+    'a hold is as wide as the pencil, and no wider');
+  assert.ok(hold.includes('super_admin'), 'and the Super Admin tier is in it');
+  assert.ok(hold.length > 1, 'and it is genuinely wider than the Super Admin alone');
+
+  /* AND IT IS GRANTABLE, so a studio that wants it narrower or wider can put
+     it in a role group. Only two keys in the catalogue are not. */
+  assert.ok(catalog.grantableKeys().includes('projects.hold'));
 });
 
 test('every key added since the snapshot is Super Admin only', () => {

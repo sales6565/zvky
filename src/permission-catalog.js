@@ -948,7 +948,7 @@ const GROUPS = [
       },
       {
         key: 'followup.mark_onsight',
-        label: 'Mark Onsight',
+        label: 'Mark On Site',
         /* A THIRD KIND OF MARK, AND THE MILDEST OF THE THREE. Onsight says
            "this person is working at a client's site today". It removes no
            hours, excuses no timesheet and blocks no timer — somebody at a
@@ -980,8 +980,8 @@ const GROUPS = [
            and is useless on its own — the two keys above are what say which
            kind of mark may be made at all. */
         impliedBy: has('managePermissions'),
-        describe: 'Record or undo a leave or onsight mark on a date that has already passed. '
-          + 'Needs "Mark Leave", "Mark Idle" or "Mark Onsight" as well. Idle is today-only '
+        describe: 'Record or undo a leave or On Site mark on a date that has already passed. '
+          + 'Needs "Mark Leave", "Mark Idle" or "Mark On Site" as well. Idle is today-only '
           + 'whatever this says, because it is a statement about what is on somebody\'s desk '
           + 'right now.',
         danger: 'A past date\'s hours may already have been reported on. Changing them changes '
@@ -1230,7 +1230,7 @@ const GROUPS = [
         label: 'Manage Time Sheet Sub-Options',
         impliedBy: has('managePermissions'),
         describe: 'Edit the second dropdown that appears under a non-project category — the Idle '
-          + 'remarks, the training types, the on-site clients — and the heading each one carries. '
+          + 'remarks, the training types, the On Site clients — and the heading each one carries. '
           + 'Separate from managing the categories themselves, and from filling in your own hours, '
           + 'which every designation can do.',
         danger: 'An option deactivated here leaves everybody’s Add line form. Lines already filed against it keep showing it.',
@@ -2527,7 +2527,7 @@ const GROUPS = [
         key: 'settings.leave.view',
         label: 'Read Leave Settings',
         impliedBy: viewOf('settings.leave.manage'),
-        describe: 'Open Settings → Leave and read the leave, idle, onsight and vacation settings — the'
+        describe: 'Open Settings → Leave and read the leave, idle, On Site and vacation settings — the'
           + ' half-day split, the notice period, whether vacations need approving — without being'
           + ' able to change them.',
       },

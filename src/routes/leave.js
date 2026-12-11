@@ -259,7 +259,7 @@ router.post('/mine', requirePermission('leave.request'), async (req, res) => {
     return res.status(409).json({
       error: leaveSettings.leaveIdleEnabled()
         ? 'Vacation mode is switched off in Settings → Leave.'
-        : 'Leave, Idle & Onsight is switched off in Settings → Leave, so vacations are too.',
+        : 'Leave, Idle & On Site is switched off in Settings → Leave, so vacations are too.',
       code: 'feature_disabled',
     });
   }

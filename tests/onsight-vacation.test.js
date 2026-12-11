@@ -121,8 +121,8 @@ test('what each status does to the two lists, in one table', () => {
 
 test('the chip wording is the server’s, and the page does not write its own', () => {
   assert.strictEqual(followUp.chipFor({ kind: 'idle' }), 'Idle');
-  assert.strictEqual(followUp.chipFor({ kind: 'onsight' }), 'Onsight');
-  assert.strictEqual(followUp.chipFor({ kind: 'onsight', clientName: 'Acme Pictures' }), 'Onsight: Acme Pictures');
+  assert.strictEqual(followUp.chipFor({ kind: 'onsight' }), 'On Site');
+  assert.strictEqual(followUp.chipFor({ kind: 'onsight', clientName: 'Acme Pictures' }), 'On Site: Acme Pictures');
   assert.strictEqual(followUp.chipFor({ kind: 'leave', portion: 'full' }), 'Leave: full day');
   assert.strictEqual(followUp.chipFor({ kind: 'leave', portion: 'full', planned: true }), 'Vacation: full day');
   assert.strictEqual(followUp.chipFor({ kind: 'leave', portion: 'first_half', planned: true }), 'Vacation: first half');
@@ -136,8 +136,8 @@ test('the chip wording is the server’s, and the page does not write its own', 
 
 test('describe() says vacation where the row is planned, and names the client where it is onsight', () => {
   const base = { date: MON, windowStart: 0, windowEnd: 780 };
-  assert.strictEqual(dayStatus.describe({ ...base, kind: 'onsight' }), 'Onsight');
-  assert.strictEqual(dayStatus.describe({ ...base, kind: 'onsight', clientName: 'Acme' }), 'Onsight — Acme');
+  assert.strictEqual(dayStatus.describe({ ...base, kind: 'onsight' }), 'On Site');
+  assert.strictEqual(dayStatus.describe({ ...base, kind: 'onsight', clientName: 'Acme' }), 'On Site — Acme');
   assert.strictEqual(dayStatus.describe({ ...base, kind: 'leave', portion: 'full' }), 'Leave — Full Day');
   assert.strictEqual(dayStatus.describe({ ...base, kind: 'leave', portion: 'full', planned: true }), 'Vacation — Full Day');
   assert.match(dayStatus.describe({ ...base, kind: 'leave', portion: 'first_half', planned: true }),
@@ -525,7 +525,7 @@ test('Onsight and Vacation mode, end to end', { skip: cfg ? false : SKIP_REASON 
     assert.strictEqual(r.body.status.kind, 'onsight');
     assert.strictEqual(r.body.status.clientId, id.client);
     assert.strictEqual(r.body.status.clientName, 'Acme Pictures');
-    assert.strictEqual(r.body.label, 'Onsight — Acme Pictures');
+    assert.strictEqual(r.body.label, 'On Site — Acme Pictures');
     assert.deepStrictEqual(r.body.days, [today()]);
     /* NO TIMER WAS STOPPED, because onsight has no leave window at all. */
     assert.strictEqual(r.body.stoppedTimers, 0);
@@ -560,8 +560,8 @@ test('Onsight and Vacation mode, end to end', { skip: cfg ? false : SKIP_REASON 
     assert.strictEqual(after.leave.onsight, 1);
     assert.strictEqual(after.leave.onLeave, 0);
     const chip = after.leave.rows.find((r) => r.userId === id.ana);
-    assert.strictEqual(chip.chip, 'Onsight: Acme Pictures');
-    assert.strictEqual(chip.portionLabel, 'Onsight');
+    assert.strictEqual(chip.chip, 'On Site: Acme Pictures');
+    assert.strictEqual(chip.portionLabel, 'On Site');
   });
 
   await t.test('an onsight day’s hours still count, and a timer still starts', async () => {

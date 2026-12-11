@@ -1331,7 +1331,7 @@ test('leave, idle and the settings, end to end', { skip: cfg ? false : SKIP_REAS
        mark rather than two (Prompt 55). The audit line is the same clause in the
        same position — summarise() diffs them positionally — so this pin moves
        with the wording and nothing else about it changed. */
-    assert.match(log.summary, /Leave, Idle & Onsight OFF → Leave, Idle & Onsight on/);
+    assert.match(log.summary, /Leave, Idle & On Site OFF → Leave, Idle & On Site on/);
     assert.ok(log.summary.length <= 500, 'and it fits the column');
 
     /* NO RESTART: the very next request through the same process sees it. */

@@ -324,7 +324,7 @@ somebody grants you. `timesheet.options` is **Super Admin only**, via
 | `timesheet.team` | `manageAccess` | Read your team's weeks |
 | `timesheet.all` | `fullAccess` | Read the studio's |
 | `timesheet.options` | **Super Admin** | Decide what the form offers everybody, and whether yesterday's sheet gates today's work |
-| `timesheet.sub_options` | **Super Admin** | Curate the second dropdown under a category — the Idle remarks, training types, on-site clients — and its heading |
+| `timesheet.sub_options` | **Super Admin** | Curate the second dropdown under a category — the Idle remarks, training types, On Site clients — and its heading |
 | `timesheet.tl_action` | **roles that lead a team**, plus Super Admin | Log your own TL Action time on a project you lead: a project meeting, or a review. Hours are typed |
 | `timesheet.project_meeting` | **every role that can fill a timesheet**, which is all of them | Log time spent in a meeting about a project you are on but do **not** lead. No asset, hours typed. The lead's half of the same meeting is `timesheet.tl_action` above |
 
@@ -4897,11 +4897,11 @@ pre-team path, exactly as it does for a project whose Team Leads are removed
 today. Deactivation is unchanged: the row stays, and the person stops qualifying
 because every picker filters on `is_active`.
 
-## Leave, Idle and Onsight
+## Leave, Idle and On Site
 
 Three marks a lead can make against somebody's day, from the "People to follow
 up" lists: **Leave** (First Half, Second Half or Full Day), **Idle** and
-**Onsight**. They are not the same kind of thing and the difference is the whole
+**On Site**. They are not the same kind of thing and the difference is the whole
 design — so here it is as a table, which is the one thing worth having in front
 of you when reading the rest:
 
@@ -4909,7 +4909,7 @@ of you when reading the rest:
 |---|---|---|---|---|
 | **Leave** | no, inside the window | only on a half day | no, inside the window | blocked |
 | **Idle** | yes | yes | no | allowed |
-| **Onsight** | yes | yes | no | allowed |
+| **On Site** | yes | yes | no | allowed |
 
 **Leave changes what somebody's hours add up to.** No time inside the window
 counts for them, a running timer is stopped at the moment the window opened,
@@ -4918,7 +4918,7 @@ records that there is nothing on their desk, removes no hours, blocks no
 assignment and no start, and clears itself the instant anybody assigns them
 something.
 
-**Onsight is not a lighter leave.** Somebody at a client's office is at work:
+**On Site is not a lighter leave.** Somebody at a client's office is at work:
 every hour they record counts, they owe a timesheet like anybody else, and a
 timer is exactly what they should be running. The only thing it changes is that
 nobody chases them to start an asset timer in the studio's own pipeline — so it
@@ -5119,7 +5119,7 @@ than allowed: the schema holds one active row per person per day, so
 ### Two switches, and the second needs the first
 
 Settings → **Leave** gains **Enable Vacation mode**, **off by default**, which
-**requires** Leave, Idle & Onsight to be on — a vacation is made of leave days,
+**requires** Leave, Idle & On Site to be on — a vacation is made of leave days,
 so the server refuses the pair the other way round rather than accepting the
 feature into an unusable state. Beside it: whether a vacation needs approving
 (off, so it takes effect on submission), the minimum notice in days, the longest

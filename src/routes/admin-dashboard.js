@@ -1166,7 +1166,11 @@ router.post('/follow-up/day-status/end-range',
       recipientId: userId,
       actorId: req.user.id,
       kind: require('../notifications').KINDS.day_status,
-      detail: `Your ${kind === dayStatus.KINDS.onsight ? 'on-site' : 'leave'} mark was ended `
+      /* THE KIND'S OWN LABEL (Prompt 82 Part B). This read "Your on-site mark
+         was ended early", which was a fourth spelling of the same thing in a
+         notice somebody actually receives. */
+      detail: `Your ${kind === dayStatus.KINDS.onsight
+        ? dayStatus.KIND_LABELS.onsight : dayStatus.KIND_LABELS.leave} mark was ended `
         + `early by ${req.user.name}. It now ends before ${ended[0]}.`,
     }).catch(() => {});
 

@@ -82,6 +82,37 @@ const { v4: uuid } = require('uuid');
  * studio uses for the two differs too, which helps rather than hurts.
  */
 const KINDS = { leave: 'leave', idle: 'idle', onsight: 'onsight' };
+
+/* WHAT EACH KIND IS CALLED ON SCREEN — ONE LABEL, HERE (Prompt 82 Part B).
+ *
+ * ===========================================================================
+ * THE BUG THIS ENDS. The Admin Dashboard read "Onsight", which is not a word.
+ * The Timesheet has always called the same thing "On Site" — it is the label of
+ * the `on_site` non-project category in src/reference-defaults.js — so the
+ * studio had two names for one arrangement, and the one on the dashboard was
+ * misspelt.
+ *
+ * FOUR PLACES PRODUCED THE WORD before this: dayStatus.describe() below,
+ * chipFor() and the portionLabel in src/follow-up.js, and a button in
+ * public/index.html. Four copies of a label is four chances to fix three of
+ * them, which is the shape this constant removes.
+ *
+ * ===========================================================================
+ * THE KEY IS NOT RENAMED, AND THAT IS DELIBERATE.
+ *
+ * KINDS.onsight stays 'onsight'. It is the value stored in
+ * user_day_status.kind on every row a studio has ever written, the suffix of
+ * the permission key followup.mark_onsight, and the prefix of the onsight_sub
+ * column. Renaming any of those would be a data migration in exchange for a
+ * tidier identifier, and the brief forbids it: only display text changes. So
+ * the key and the label are deliberately different words, which is the normal
+ * state of affairs for anything renamed after it shipped.
+ */
+const KIND_LABELS = {
+  leave: 'Leave',
+  idle: 'Idle',
+  onsight: 'On Site',
+};
 const PORTIONS = { full: 'full', first_half: 'first_half', second_half: 'second_half' };
 /* manual: somebody pressed a button on People to follow up.
    planned: materialised from a vacation request — see src/vacation.js. The row
@@ -968,9 +999,10 @@ function durationLabel(seconds) {
    — so the three cannot describe the same mark differently. */
 function describe(row, { schedule = workSchedule.current() } = {}) {
   if (!row) return 'no mark';
-  if (row.kind === KINDS.idle) return 'Idle';
+  if (row.kind === KINDS.idle) return KIND_LABELS.idle;
   if (row.kind === KINDS.onsight) {
-    return row.clientName ? `Onsight — ${row.clientName}` : 'Onsight';
+    return row.clientName
+      ? `${KIND_LABELS.onsight} — ${row.clientName}` : KIND_LABELS.onsight;
   }
   /* A PLANNED LEAVE IS A VACATION, and says so wherever a mark is described —
      the strip, the notification and the audit line all read this one sentence,
@@ -999,6 +1031,9 @@ const PORTION_LABELS = {
 module.exports = {
   TIMESHEET_CATEGORY,
   KINDS, PORTIONS, SOURCES, ACTIONABLE_STATUSES, PORTION_LABELS,
+  /* Prompt 82 Part B: the one display label per kind. The page holds a copy,
+     pinned character-for-character by tests/on-site-spelling.test.js. */
+  KIND_LABELS,
   MS_PER_DAY, startOfDay,
   statusesFor, userDayStatus, markedOn,
   leaveWindows, windowsFromRow, windowsForSpan,

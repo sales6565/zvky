@@ -318,7 +318,12 @@ function chipFor({ mark, holiday, weekend, worked, timesheet }) {
   }
   if (mark && mark.kind === 'idle') return { kind: 'idle', label: 'Idle' };
   if (mark && mark.kind === 'onsight') {
-    return { kind: 'onsight', label: mark.clientName ? `On site — ${mark.clientName}` : 'On site' };
+    /* THE SHARED LABEL (Prompt 82 Part B). This said "On site" — lowercase s —
+       where the dashboard said "Onsight" and the Timesheet said "On Site":
+       three spellings of one arrangement, and this was the third. A scan test
+       found it. */
+    const label = dayStatus.KIND_LABELS.onsight;
+    return { kind: 'onsight', label: mark.clientName ? `${label} — ${mark.clientName}` : label };
   }
   if (weekend) return { kind: 'weekly_off', label: 'Weekly off' };
   if (worked || (timesheet && timesheet.lines.length)) return { kind: 'worked', label: 'Worked' };

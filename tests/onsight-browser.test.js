@@ -290,7 +290,7 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
       }
       // And they are in the brief's order, left to right.
       const order = [...boxes].sort((a, b) => a.x - b.x).map((b) => b.text.replace(/[▸▾]/g, '').trim());
-      assert.deepStrictEqual(order, ['Remind', 'Idle', 'Leave', 'Onsight'], `${width}: the order`);
+      assert.deepStrictEqual(order, ['Remind', 'Idle', 'Leave', 'On Site'], `${width}: the order`);
     }
   });
 
@@ -300,13 +300,13 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
        offering "First Half" beside an existing mark would be offering to
        replace it without saying so. */
     const marked = DATA({
-      notStarted: { rows: [ROW({ dayStatus: { kind: 'onsight', chip: 'Onsight: Acme Pictures', label: 'Onsight — Acme Pictures' } })], total: 1, more: 0 },
+      notStarted: { rows: [ROW({ dayStatus: { kind: 'onsight', chip: 'On Site: Acme Pictures', label: 'On Site — Acme Pictures' } })], total: 1, more: 0 },
     });
     const p = await open(1280, { permissions: perms, data: marked });
     assert.strictEqual(await p.locator('[data-fu-onsight]').count(), 0, 'no Onsight beside a mark');
     assert.strictEqual(await p.locator('[data-fu-leave]').count(), 0, 'no Leave beside a mark');
     assert.strictEqual(await p.locator('[data-fu-undo]').count(), 1, 'one Undo');
-    assert.match(await p.locator('.fu-mark').first().innerText(), /Onsight: Acme Pictures/);
+    assert.match(await p.locator('.fu-mark').first().innerText(), /On Site: Acme Pictures/);
 
     /* And the chip the server sent is printed, not rebuilt: a vacation reads
        "Vacation", not "Leave". */
@@ -519,7 +519,7 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
   await t.test('without the key a range offers no End early', async () => {
     const data = DATA();
     data.notStarted.rows[0].dayStatus = {
-      kind: 'onsight', portion: null, label: 'On Site', chip: 'Onsight: Acme',
+      kind: 'onsight', portion: null, label: 'On Site', chip: 'On Site: Acme',
       inWindow: false, planned: false, setByName: 'Root', note: null,
       rangeId: 'range-2', until: '2026-11-13',
     };

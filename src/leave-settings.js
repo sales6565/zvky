@@ -390,7 +390,7 @@ function validate(input = {}, { existing = cache, schedule = workSchedule.curren
   if (vacationEnabledNext && !enabled) {
     errors.push({
       field: 'vacationEnabled',
-      message: 'Vacation mode needs Leave, Idle & Onsight switched on — a vacation is made of leave days.',
+      message: 'Vacation mode needs Leave, Idle & On Site switched on — a vacation is made of leave days.',
     });
   }
   const vacationRequireApproval = bool('vacationRequireApproval');
@@ -508,7 +508,7 @@ function validate(input = {}, { existing = cache, schedule = workSchedule.curren
 const clauses = (s, { schedule = workSchedule.current() } = {}) => {
   const sp = split({ settings: s, schedule });
   return [
-    `Leave, Idle & Onsight ${s.enabled ? 'on' : 'OFF'}`,
+    `Leave, Idle & On Site ${s.enabled ? 'on' : 'OFF'}`,
     `first half ends ${clock(sp.firstHalfEndMinutes)}`,
     `second half starts ${clock(sp.secondHalfStartMinutes)}`,
     `Vacation mode ${s.vacationEnabled ? 'on' : 'OFF'}`,
@@ -517,7 +517,7 @@ const clauses = (s, { schedule = workSchedule.current() } = {}) => {
     `longest range ${Number(s.vacationMaxRangeDays) || DEFAULTS.vacationMaxRangeDays} day(s)`,
     `vacation email ${s.vacationEmailEnabled ? 'on' : 'off'}`,
     `vacation timesheet fill ${s.vacationAutoTimesheet ? 'on' : 'off'}`,
-    `marked leave/on-site timesheet fill ${s.autoTimesheetMarks ? 'on' : 'off'}`,
+    `marked leave/On Site timesheet fill ${s.autoTimesheetMarks ? 'on' : 'off'}`,
     `longest marked range ${Number(s.markMaxRangeDays) || DEFAULTS.markMaxRangeDays} day(s)`,
     `vacation stops timers ${s.vacationStopTimers ? 'on' : 'OFF'}`,
   ];
