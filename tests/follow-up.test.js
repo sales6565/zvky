@@ -384,16 +384,24 @@ test('MUTATION 8 — freelancers are excluded by the schema, not by a filter', a
  *  14 how far each live range reaches, so a row can read "until 15 Dec" and
  *     offer End early                  (src/follow-up.js, grouped by range id)
  *
- * FOURTEEN, for a narrower viewer; thirteen for a studio-wide one, which needs
+ *  15 who has nothing to start at all, because every asset they hold is in a
+ *     project on Hold                   (src/project-hold.js, grouped by user)
+ *
+ * FIFTEEN, for a narrower viewer; fourteen for a studio-wide one, which needs
  * no scope narrowing. THE NUMBER IS NOT THE PROPERTY — it is fixed, which is —
  * and the streak is the case worth naming: it costs NO query at all, because
  * src/last-activity.js walks the started-days set query 4 already fetched
  * rather than asking again per person. Forty people over a month still cost
  * fourteen, and so does a studio where everybody is on leave: 12, 13 and 14 are
  * set reads over the whole list, never a lookup per row — which is what the
- * second half of this test proves, and the reason a rise from thirteen to
- * fourteen is a budget change rather than a regression. */
-const QUERIES_SCOPED = 14;
+ * second half of this test proves, and the reason a rise from fourteen to
+ * fifteen is a budget change rather than a regression.
+ *
+ * QUERY 15 IS PROMPT 82'S, and it is the shape this budget exists to insist on:
+ * one GROUP BY over everybody's assets, asked once with the whole id list, not
+ * a "does this person have anything to start" lookup per row. Forty people over
+ * a month still cost fifteen, which the second half of this test proves. */
+const QUERIES_SCOPED = 15;
 
 test('MUTATION 13 — the query count does not grow with people or days', async () => {
   const one = await build({ query: { date: WED } });

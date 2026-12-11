@@ -81,6 +81,8 @@ const permissions = require('./permissions');
  * needs. See the header of that file for the difference and why there are two. */
 const waitingWork = require('./waiting-work');
 const dayStatus = require('./day-status');
+/* Prompt 82: who has nothing to start because their projects are on Hold. */
+const projectHold = require('./project-hold');
 
 /* THE CHIP ON THE STRIP AND ON THE ROW, worded once.
  *
@@ -880,6 +882,11 @@ async function build(db, user, options = {}) {
      is the budget this section has always kept — see MUTATION 13. */
   const marks = await dayStatus.statusesFor(db, ids, widest.from, widest.to);
 
+  /* AND WHO HAS NOTHING TO START AT ALL, because their every asset is in a
+     project on Hold (Prompt 82). Asked once for the whole list, beside the
+     marks, because excusedFromStart() below consults it per person per day. */
+  const stalledByHold = await projectHold.stalledByHold(db, ids).catch(() => new Set());
+
   /* THE CLIENTS, FOR THE ONSIGHT PICKER, and only for somebody who may use it.
      One query, read once per draw like everything else on this screen, and
      empty for a viewer without the key — so the payload cannot become a way to
@@ -981,6 +988,19 @@ async function build(db, user, options = {}) {
    * versions on every portion. */
   const markOf = (person, day) => marks.get(`${person.id}|${day}`) || null;
   const excusedFromStart = (person, day) => {
+    /* NOBODY IS CHASED FOR WORK THEY CANNOT START (Prompt 82).
+     *
+     * FIRST among the excuses, and not keyed on the day at all, which is what
+     * makes it different from the three below it. Those ask "was this person
+     * expected at their desk on D"; this one asks "is there anything for them
+     * to start" — and if every asset they hold is in a project the studio has
+     * paused, the answer is no on every day of the range, today included.
+     *
+     * src/project-hold.js owns the rule (see stalledByHold: they must hold at
+     * least one asset and all of them must be in held projects, so an artist
+     * with work in a second live project is still expected). It is asked once
+     * for everybody above rather than per person here. */
+    if (stalledByHold.has(String(person.id))) return true;
     const row = markOf(person, day);
     if (!row) return false;
     if (dayStatus.nothingToStart(row)) return true;

@@ -63,6 +63,8 @@ const timesheetGate = require('./timesheet-gate');
 const reminderSettings = require('./reminder-settings');
 const dayState = require('./day-state');
 const followUp = require('./follow-up');
+/* Prompt 82: nobody is nudged to start work the studio has paused. */
+const projectHold = require('./project-hold');
 const waitingWork = require('./waiting-work');
 const dayStatus = require('./day-status');
 const reminders = require('./reminders');
@@ -207,9 +209,20 @@ async function sweep(db, { now = Date.now(), settings = null,
      mean "and is at the desk this afternoon" would make the banner, the
      indicator and this sweep answer a question none of them asked. */
   const marks = await dayStatus.statusesFor(db, ids, today).catch(() => new Map());
+  /* AND WHOSE WORK IS ALL IN PROJECTS ON HOLD (Prompt 82). One more query, from
+     the rule src/project-hold.js owns, and the same one src/follow-up.js reads
+     — so the nudge and the follow-up list cannot disagree about whether a
+     person has anything to start. Nudging somebody to start work the studio has
+     paused is the one reminder that cannot be acted on. */
+  const stalled = await projectHold.stalledByHold(db, ids).catch(() => new Set());
 
   for (const person of people) {
     if (started.has(`${person.id}|${today}`)) { note('started'); continue; }
+    /* NOTHING TO START, BECAUSE EVERY ASSET THEY HOLD IS IN A HELD PROJECT.
+       Its own skip reason rather than folded into one of the two below, because
+       the tally is what a studio reads to find out why a morning was quiet, and
+       "project_on_hold" is a different answer from "on leave". */
+    if (stalled.has(String(person.id))) { note('project_on_hold'); continue; }
     /* NOBODY ON LEAVE IS NUDGED, and nobody marked idle is nudged to START.
      *
      * The two are separate skips because they are separate facts: leave says

@@ -253,6 +253,54 @@ async function notify(project, actorId, action, reason) {
   }
 }
 
+/* WHO CANNOT START ANYTHING, BECAUSE EVERY ASSET THEY HOLD IS IN A HELD
+ * PROJECT (Prompt 82 Part A).
+ *
+ * ===========================================================================
+ * NOBODY IS CHASED FOR WORK THEY CANNOT START — the brief's rule, and the one
+ * effect of a hold that reaches a screen the held project is not on. Without
+ * this, a studio that pauses its only live project spends the next morning
+ * reading a "People to follow up" list of every artist on it, and sending each
+ * of them a nudge email asking why they have not started.
+ *
+ * ===========================================================================
+ * "EVERY ASSET THEY HOLD", AND THE WORD `EVERY` IS THE WHOLE RULE.
+ *
+ * An artist with work in two projects, one of them paused, is still expected at
+ * their desk — they have something to start. So this returns somebody only
+ * when they have at least one assigned asset AND all of them are in held
+ * projects. A person with NO assets at all is deliberately NOT returned:
+ * they are on the follow-up list today for a different reason (nobody has given
+ * them anything), and a hold somewhere else in the studio is not an answer to
+ * that. Treating "no assets" and "no startable assets" alike would quietly
+ * empty the list that exists to catch unstaffed people.
+ *
+ * ONE QUERY, GROUPED, because both callers ask about everybody at once: the
+ * follow-up payload has a few hundred people in hand and the nudge sweep has
+ * the whole studio. A per-person call would be the N+1 shape.
+ */
+async function stalledByHold(conn, userIds = null) {
+  const scoped = Array.isArray(userIds) && userIds.length;
+  const places = scoped ? userIds.map((_, i) => `$${i + 1}`).join(', ') : null;
+  const { rows } = await (conn || db).query(
+    `SELECT a.assignee_id AS userId,
+            COUNT(*) AS total,
+            SUM(CASE WHEN p.on_hold = 1 THEN 1 ELSE 0 END) AS held
+       FROM assets a
+       JOIN projects p ON p.id = a.project_id
+      WHERE a.assignee_id IS NOT NULL
+        ${scoped ? `AND a.assignee_id IN (${places})` : ''}
+      GROUP BY a.assignee_id`,
+    scoped ? userIds : []
+  ).catch(() => ({ rows: [] }));
+  const out = new Set();
+  for (const row of rows) {
+    const total = Number(row.total) || 0;
+    if (total > 0 && Number(row.held) === total) out.add(String(row.userId));
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ reading */
 
 /* THE LOG FOR ONE PROJECT, oldest first, with the actor's name resolved.
@@ -331,6 +379,6 @@ async function heldFor(user) {
 
 module.exports = {
   ACTIONS, COLUMNS,
-  byId, teamOf, runningAssets,
+  byId, teamOf, runningAssets, stalledByHold,
   hold, unhold, logFor, heldFor,
 };
