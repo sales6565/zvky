@@ -265,6 +265,20 @@ router.get('/me', authenticate, async (req, res) => {
        is a tab. Turning it off takes the tab away within the refresh cycle,
        with no reload and no sign-out. */
     historyEnabled: require('../history-settings').enabled(),
+    /* PROJECT HOLD'S TWO SWITCHES, on the same twenty-second poll every other
+       switch rides (Prompt 82).
+       
+       BOTH VALUES AND NOT JUST THE FIRST, which is the one difference from the
+       booleans above. The page needs `enabled` to decide whether to draw the
+       Hold button at all, and `requireReason` to decide whether its dialog's
+       reason field refuses an empty answer — and a dialog that asked the server
+       what kind of dialog to be would be a round trip inside a click. Two
+       booleans is a cheaper thing to send than a reason somebody typed and lost
+       to a 422. */
+    projectHold: {
+      enabled: require('../project-hold-settings').enabled(),
+      requireReason: require('../project-hold-settings').requireReason(),
+    },
     timesheetGate: {
       blocked: gate.blocked,
       date: gate.date,

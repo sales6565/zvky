@@ -206,6 +206,17 @@ function projectFields(p) {
     category: p.category || null,
     startDate: p.start_date || null,
     endDate: p.end_date || null,
+    /* ON HOLD (Prompt 82), as its own three fields rather than folded into
+       `status` beside it.
+       
+       `status` is the archived/closed axis and a held project is NEITHER — see
+       the note at the top of src/lifecycle.js. Putting 'on_hold' in there would
+       have made every reader that asks `status === 'active'` answer no for a
+       held project, which is exactly the "treated as archived" mistake this
+       feature must not make. A held project's status stays 'active'. */
+    onHold: Boolean(Number(p.on_hold)),
+    heldAt: p.held_at ? new Date(p.held_at).toISOString() : null,
+    holdReason: p.hold_reason || null,
   };
 }
 

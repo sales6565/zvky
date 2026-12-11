@@ -2494,6 +2494,21 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 .badge-deal{background:var(--error-t22);color:var(--danger-ink);}
 .badge-closed{background:var(--closed-t22);color:var(--closed-ink);}
 .badge-system{background:var(--surface-3);color:var(--ink-faint);}
+/* ON HOLD (Prompt 82). Warning-coloured rather than muted like `archived`: a
+   held project is live work that has been paused, and a greyed-out badge would
+   read as "put away" — which is the one thing a hold is not.
+   
+   THE STUDIO'S OWN WARNING TOKENS, with no hard-coded fallback. Every colour in
+   this file comes from the theme — one definition each, which the Settings
+   theme editor overrides — so a literal here would be the one element that
+   ignored a studio's branding. */
+.badge-hold{background:var(--warning-wash-t28);color:var(--warning-ink);}
+.proj-hold-banner{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:0 0 12px;
+  border-radius:8px;background:var(--warning-wash-t12);
+  border:1px solid var(--warning-wash-t30);font-size:13px;}
+.proj-hold-banner strong{display:block;margin-bottom:2px;}
+.proj-hold-log{list-style:none;padding:0;margin:8px 0 0;font-size:12.5px;color:var(--ink-muted);}
+.proj-hold-log li{padding:2px 0;}
 .row-muted{opacity:.55;}
 .lifecycle-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
 
@@ -4033,8 +4048,14 @@ async function refreshPermissions(){
   const before = perms().join(',');
   try{
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
-      assetRenameEnabled, historyEnabled, projectTeams } = await api('/auth/me');
+      assetRenameEnabled, historyEnabled, projectTeams, projectHold } = await api('/auth/me');
     state.currentUser = user;
+    /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
+       reason they ride this endpoint: a Super Admin turning the feature off
+       takes the Hold button off everybody's open page inside the refresh cycle,
+       with no reload and no sign-out, exactly as serverEnabled and
+       assetRenameEnabled above it do. */
+    if(projectHold) state.projectHold = projectHold;
     /* BEING ADDED TO A PROJECT'S TEAM — OR TAKEN OFF IT — ON THIS SAME POLL.
      *
      * THE GAP THIS CLOSES. An owner names somebody Acting Team Lead in the project edit
@@ -4705,6 +4726,7 @@ function projectVerdict(key, access, project) {
 function canEditProject(access, project) { return projectVerdict('project.edit', access, project); }
 function canDeleteProject(access, project) { return projectVerdict('project.delete', access, project); }
 function canCloseProject(access, project) { return projectVerdict('project.close', access, project); }
+function canHoldProject(access, project) { return projectVerdict('projects.hold', access, project); }
 /* ===== MIRROR END ===== */
 
 /* THE PAGE'S HALF OF `access`.
@@ -6567,11 +6589,15 @@ async function boot(){
     state.token = saved;
     try{
       const { user, timesheetGate, dayState, serverEnabled,
-        assetRenameEnabled } = await api('/auth/me');
+        assetRenameEnabled, projectHold } = await api('/auth/me');
       state.currentUser = user;
       state.timesheetGate = timesheetGate || null;
       // Read by bootApp() before it applies the nav gates; see the note there.
       state.serverEnabled = Boolean(serverEnabled);
+      /* PROJECT HOLD'S SWITCHES, off the same poll (Prompt 82). Kept as the
+         object the server sent rather than two flags, so a third switch later
+         is a server change and nothing here. */
+      if(projectHold) state.projectHold = projectHold;
       /* In hand before the first paint, so the first board drawn either has the
          pencils on it or does not — rather than growing them a moment later. */
       if(assetRenameEnabled !== undefined) state.assetRenameEnabled = Boolean(assetRenameEnabled);
@@ -6912,9 +6938,25 @@ function clientBadge(c){
   if(c.status==='deal_closed') return '<span class="badge badge-deal">client closed</span>';
   return '';
 }
+/* ===== HOLD MIRROR START — copied verbatim from src/lifecycle.js ===== */
+const isProjectOnHold = (project) => Boolean(project) && Boolean(Number(project.on_hold));
+/* ===== HOLD MIRROR END ===== */
+
+/* AND THE PAGE'S OWN SHAPE OF THE SAME QUESTION. The payload names the field
+   `onHold` (camelCase, from projectFields in src/routes/clients.js) while the
+   database column is `on_hold`, so the mirrored function above cannot be called
+   on a payload row directly. This adapter is the one place that knows both
+   spellings — and it calls the mirror rather than re-testing the value, so
+   there is still one rule. */
+const projectOnHold = (p) => isProjectOnHold(p && { on_hold: p.onHold ? 1 : 0 });
+
 function projectBadge(p){
   if(p.status==='archived') return '<span class="badge badge-archived">archived</span>';
   if(p.status==='closed') return '<span class="badge badge-closed">closed</span>';
+  /* ON HOLD IS NOT ARCHIVED AND NOT CLOSED, so it is a badge of its own and it
+     is checked AFTER those two: a project that is both closed and held reads as
+     closed, which is the stronger statement about whether work happens on it. */
+  if(projectOnHold(p)) return '<span class="badge badge-hold">on hold</span>';
   return '';
 }
 /* The projects the Project picker should offer right now. With no clients to
@@ -12669,6 +12711,23 @@ function clientDetailHTML(c){
           ${canDeleteProject(projectAccess, p).ok && !p.isActive && !p.assetCount
             ? `<button class="btn btn-ghost btn-sm projPurgeBtn" data-id="${p.id}" data-name="${escapeHTML(p.name)}"
                  style="color:var(--brand-accent);">Delete permanently</button>` : ''}
+          ${/* HOLD AND TAKE OFF HOLD (Prompt 82). The same shared rule the two
+                above it ask — canHoldProject, with p.inReach as the server's
+                own scope answer — so a role granted the key is not shown a
+                button for a project the route will refuse.
+                
+                ONLY ON AN ACTIVE PROJECT, like Close beside it: holding an
+                archived project is a statement about work nobody can do, and
+                the clock cannot run on it either way. The switch hides both
+                buttons; a held project keeps its Take off Hold button even
+                then, which is the asymmetry src/project-hold-settings.js
+                argues — a studio that turns the feature off must still be able
+                to release what it already holds. */''}
+          ${canHoldProject(projectAccess, p).ok && p.isActive ? (projectOnHold(p)
+            ? `<button class="btn btn-ghost btn-sm projUnholdBtn" data-id="${p.id}" data-name="${escapeHTML(p.name)}">Take off Hold</button>`
+            : (((state.projectHold||{}).enabled !== false)
+              ? `<button class="btn btn-ghost btn-sm projHoldBtn" data-id="${p.id}" data-name="${escapeHTML(p.name)}">Hold project</button>`
+              : '')) : ''}
         </td></tr>`).join('')}
     </tbody></table>` : '<div class="empty">No projects under this client yet.</div>'}
   `;
@@ -12763,6 +12822,60 @@ function wireProjects(){
     ['.projArchiveBtn', id=>`/projects/${id}`,         { method:'DELETE' }, 'Archived — the assets and their history are kept.'],
     ['.projRestoreBtn', id=>`/projects/${id}/restore`, {},                  'Restored.'],
   ];
+
+  /* HOLD AND TAKE OFF HOLD (Prompt 82). Not in the table above, because both
+     ask something first and the table's rows do not.
+     
+     THE CONFIRMATION SAYS EXACTLY WHAT WILL HAPPEN, which is the brief's ask
+     and the reason this is not a bare "are you sure": a hold stops other
+     people's running timers, and somebody pressing it on the wrong row should
+     be able to see that before it happens, not afterwards in the Activity Log.
+     
+     THE REASON FIELD IS THE DIALOG'S OWN, through openAsk's `input` — which
+     already understands a minimum length and keeps the confirm button disabled
+     until it is met. So when the studio's switch requires a reason, the dialog
+     refuses an empty one where it is asked rather than the server refusing it
+     after the fact. */
+  document.querySelectorAll('.projHoldBtn').forEach(b=>b.addEventListener('click', async ()=>{
+    const name = b.dataset.name;
+    const needReason = Boolean((state.projectHold||{}).requireReason);
+    const answer = await openAsk({
+      title:`Put ${name} on Hold?`,
+      message:'The clock stops on every asset in it: any timer running right now is stopped, and '
+        + 'nobody can press Accept and Start or Resume until it comes off Hold. Everything else '
+        + 'carries on as normal — the project stays visible, and reviews, comments, uploads and '
+        + 'edits all still work. Taking it off Hold does not restart anything.',
+      confirmLabel:'Put on Hold',
+      input:{ label: needReason ? 'Why? (required)' : 'Why? (optional)',
+        placeholder:'e.g. the client has paused the engagement',
+        multiline:true, maxLength:500, minLength: needReason ? 1 : 0 },
+    });
+    if(answer === null || answer === false) return;
+    try{
+      const res = await api(`/projects/${b.dataset.id}/hold`, { method:'POST',
+        body:{ reason: typeof answer === 'string' ? answer : null } });
+      await bootApp(); await renderProjects();
+      /* HOW MANY CLOCKS IT STOPPED, from the server rather than guessed. A hold
+         that stopped three running timers is a bigger thing than one that
+         stopped none, and the person who pressed it should be told which. */
+      showToast(res.stopped
+        ? `${name}: on Hold. ${res.stopped} running timer${res.stopped===1?'':'s'} stopped.`
+        : `${name}: on Hold.`);
+    }catch(err){ showToast(err.message); }
+  }));
+
+  document.querySelectorAll('.projUnholdBtn').forEach(b=>b.addEventListener('click', async ()=>{
+    const name = b.dataset.name;
+    if(!await askConfirm({ title:`Take ${name} off Hold?`,
+      message:'Work can be started on it again. NOTHING IS RESTARTED for anybody — each person '
+        + 'presses Resume or Accept and Start themselves, as they would after a day of leave.',
+      confirmLabel:'Take off Hold' })) return;
+    try{
+      await api(`/projects/${b.dataset.id}/unhold`, { method:'POST' });
+      await bootApp(); await renderProjects();
+      showToast(`${name}: off Hold. Nothing was restarted — people press Resume themselves.`);
+    }catch(err){ showToast(err.message); }
+  }));
   for(const [sel, path, opts, done] of perProject){
     document.querySelectorAll(sel).forEach(b=>b.addEventListener('click', ()=>act(path(b.dataset.id), opts, `${b.dataset.name}: ${done}`)));
   }
