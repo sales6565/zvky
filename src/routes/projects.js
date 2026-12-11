@@ -11,6 +11,7 @@ const permissions = require('../permissions');
 /* WHO MAY CHANGE A PROJECT — the shared rule, also mirrored in the page.
    See src/project-authority.js; mayChange below is its only caller here. */
 const authority = require('../project-authority');
+const projectHold = require('../project-hold');
 const { assignableRoles, supervisionRoles } = require('../roles');
 const activity = require('../activity');
 const serverSettings = require('../server-settings');
@@ -769,6 +770,91 @@ router.post('/:id/close', requirePermission('project.close'), async (req, res) =
   await db.query('UPDATE projects SET closed_at = NOW() WHERE id = $1', [req.params.id]);
   console.log(`${req.user.email} closed project "${project.name}".`);
   return res.json({ ok: true, closed: true, unfinished });
+});
+
+/* PROJECT HOLD (Prompt 82 Part A).
+ *
+ * THE SAME TWO GATES AS CLOSE AND REOPEN BESIDE IT — requirePermission for the
+ * key, then mayChange() against authority.canHoldProject for the scope — so the
+ * question "may this person hold this project" is answered by the Prompt 68
+ * decision module and nowhere else. src/project-authority.js's CONTROLS table
+ * names these two routes against KEYS.hold, and its own test walks that table
+ * and fails if a route listed there is not guarded by the key named, which is
+ * what stops this pair drifting from the pencil beside them.
+ *
+ * THE WORK IS NOT HERE. src/project-hold.js owns what a hold means — the flag,
+ * the stopped clocks, the log row, the notices, and the idempotence — because a
+ * route that did any of it would be a second definition the moment anything
+ * else needed to hold a project.
+ */
+router.post('/:id/hold', requirePermission('projects.hold'), async (req, res) => {
+  const { rows } = await db.query('SELECT * FROM projects WHERE id = $1', [req.params.id]);
+  const project = rows[0];
+  if (!project) return res.status(404).json({ error: 'Project not found' });
+  const may = await mayChange(req.user, project, authority.canHoldProject);
+  if (!may.ok) return refuse(res, may, 'hold');
+
+  const done = await projectHold.hold(req.params.id, req.user.id,
+    { reason: (req.body || {}).reason });
+  if (!done.ok) {
+    return res.status(done.status).json({
+      error: done.error, code: done.code, field: done.field,
+    });
+  }
+  console.log(`${req.user.email} put project "${project.name}" on hold.`);
+  return res.json({
+    ok: true,
+    onHold: true,
+    alreadyOnHold: Boolean(done.already),
+    /* HOW MANY CLOCKS THIS STOPPED, so the screen can say so. A hold that
+       stopped three running timers is a bigger thing than one that stopped
+       none, and the person who pressed it should be told which it was. */
+    stopped: (done.stopped || []).length,
+    project: done.project,
+  });
+});
+
+router.post('/:id/unhold', requirePermission('projects.hold'), async (req, res) => {
+  const { rows } = await db.query('SELECT * FROM projects WHERE id = $1', [req.params.id]);
+  const project = rows[0];
+  if (!project) return res.status(404).json({ error: 'Project not found' });
+  const may = await mayChange(req.user, project, authority.canHoldProject);
+  if (!may.ok) return refuse(res, may, 'unhold');
+
+  const done = await projectHold.unhold(req.params.id, req.user.id,
+    { reason: (req.body || {}).reason });
+  if (!done.ok) {
+    return res.status(done.status).json({ error: done.error, code: done.code });
+  }
+  console.log(`${req.user.email} took project "${project.name}" off hold.`);
+  return res.json({
+    ok: true,
+    onHold: false,
+    alreadyOffHold: Boolean(done.already),
+    project: done.project,
+  });
+});
+
+/* GET /api/projects/:id/hold-log — the held-since and the log, for anybody who
+   can SEE the project. Deliberately not behind projects.hold: the brief asks
+   that the history be visible to anyone who can see the project, and being
+   told why your work is paused is not an administrative privilege. */
+router.get('/:id/hold-log', async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT ${projectHold.COLUMNS} FROM projects WHERE id = $1`, [req.params.id]
+  );
+  const project = rows[0];
+  if (!project) return res.status(404).json({ error: 'Project not found' });
+  if (!await permissions.canAccessProject(req.user, req.params.id)) {
+    return res.status(403).json({ error: 'No access to this project' });
+  }
+  res.json({
+    onHold: lifecycle.isProjectOnHold(project),
+    heldAt: project.held_at ? new Date(project.held_at).toISOString() : null,
+    heldBy: project.held_by || null,
+    reason: project.hold_reason || null,
+    log: await projectHold.logFor(req.params.id),
+  });
 });
 
 router.post('/:id/reopen', requirePermission('project.close'), async (req, res) => {

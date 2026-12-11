@@ -82,6 +82,14 @@ const KEYS = {
   edit: 'project.edit',
   delete: 'project.delete',
   close: 'project.close',
+  /* PUTTING A PROJECT ON HOLD (Prompt 82). Its own key rather than project.edit,
+     and the brief asks for that: a hold stops the whole studio's clock on a
+     project, which is a bigger statement than renaming it or moving its dates.
+     Its DEFAULT is every role that can edit a project today plus the Super
+     Admin — so no studio has to grant anything to keep working — but a studio
+     that wants to narrow it can, which it could not if the capability were
+     folded into project.edit. */
+  hold: 'projects.hold',
 };
 
 /* ===== MIRROR START — copied verbatim into public/index.html ===== */
@@ -104,6 +112,7 @@ function projectVerdict(key, access, project) {
 function canEditProject(access, project) { return projectVerdict('project.edit', access, project); }
 function canDeleteProject(access, project) { return projectVerdict('project.delete', access, project); }
 function canCloseProject(access, project) { return projectVerdict('project.close', access, project); }
+function canHoldProject(access, project) { return projectVerdict('projects.hold', access, project); }
 /* ===== MIRROR END ===== */
 
 /* EVERY CONTROL THIS RULE DECIDES, IN ONE TABLE.
@@ -164,6 +173,26 @@ const CONTROLS = [
     pageGate: '.projReopenBtn',
     routes: ['POST /api/projects/:id/reopen'],
   },
+  /* PROJECT HOLD (Prompt 82). Two rows for one key, as close/reopen are: the
+     controls are different things to a person — one stops a studio's clock, the
+     other starts it again — and listing them separately is what lets
+     scripts/role-can.js print a verdict per button. */
+  {
+    id: 'hold',
+    control: 'Hold project, in the project menu and on a project row',
+    key: KEYS.hold,
+    decide: canHoldProject,
+    pageGate: '.projHoldBtn',
+    routes: ['POST /api/projects/:id/hold'],
+  },
+  {
+    id: 'unhold',
+    control: 'Take off Hold, on a held project and in the Admin Dashboard',
+    key: KEYS.hold,
+    decide: canHoldProject,
+    pageGate: '.projUnholdBtn',
+    routes: ['POST /api/projects/:id/unhold'],
+  },
 ];
 
 /* THE REFUSAL THE CALLER READS, and it says which of the two halves failed.
@@ -223,6 +252,7 @@ module.exports = {
   SCOPE_NOTE,
   projectVerdict,
   canEditProject,
+  canHoldProject,
   canDeleteProject,
   canCloseProject,
   refusal,

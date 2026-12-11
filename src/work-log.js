@@ -45,6 +45,11 @@ const REASONS = {
   held: 'held',               // put down on purpose, to be picked up again
   off_hours: 'off_hours',     // the studio shut with this still running
   on_leave: 'on_leave',       // the person is on leave for this part of the day
+  /* THE WHOLE PROJECT WAS PAUSED (Prompt 82). A pause like the three above it,
+     and like on_leave it is never resumed on anybody's behalf: taking a project
+     off Hold restarts nothing, because the studio deciding to resume a project
+     is not the same as each artist being back at their desk on it. */
+  project_hold: 'project_hold',
 };
 
 /* The two reasons that are a PAUSE rather than a hand-in.
@@ -66,7 +71,8 @@ const REASONS = {
  * different word, and the person starts again themselves when their window
  * ends. That is what the brief asked for, and it is also the honest reading —
  * the studio closing is the studio's doing, somebody being away is not. */
-const PAUSE_REASONS = [REASONS.held, REASONS.off_hours, REASONS.on_leave];
+const PAUSE_REASONS = [REASONS.held, REASONS.off_hours, REASONS.on_leave,
+  REASONS.project_hold];
 const PAUSED_SQL = `IN (${PAUSE_REASONS.map((r) => `'${r}'`).join(', ')})`;
 
 /* When the studio is open, read fresh on every call.

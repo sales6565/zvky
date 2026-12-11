@@ -1486,6 +1486,104 @@ async function ensureLifecycleColumns(db, log) {
 }
 
 
+/* PROJECT HOLD (Prompt 82 Part A): four columns and a log.
+ *
+ * ===========================================================================
+ * A THIRD AXIS, NOT A FOURTH STATE. src/lifecycle.js already documents two
+ * independent axes on a project — archived (out of the way) and closed (work
+ * finished, assets read-only) — and Hold is neither:
+ *
+ *   archived   is_active = 0. Out of visibleProjects() for everybody.
+ *   closed     closed_at. No new assets; existing ones read-only.
+ *   ON HOLD    on_hold = 1. FULLY VISIBLE and FULLY EDITABLE. Reviews,
+ *              comments, uploads, assignment and project edits all continue.
+ *              The only thing that stops is the clock: no timer starts, no
+ *              timer resumes, and a running one is closed at the moment of the
+ *              hold.
+ *
+ * So it is its own column rather than a value in a status enum, and nothing
+ * that filters on is_active or closed_at is touched. A held project is not
+ * archived and not closed, and tests/project-hold.test.js asserts that by
+ * reading the status filters themselves.
+ *
+ * THE REASON COLUMN IS 500 CHARACTERS, like the day-status note beside it: long
+ * enough for "client has paused the engagement pending the Q1 budget" and short
+ * enough that it cannot become a document.
+ *
+ * THE LOG IS APPEND-ONLY and keeps its rows when a project is deleted? No — it
+ * CASCADES, like every other per-project table here. A hold log for a project
+ * nobody can name is not history, it is litter; the audit log keeps the record
+ * that matters at studio level.
+ */
+async function ensureProjectHold(db, log) {
+  const has = async (table, column) => {
+    const { rows } = await db.query(
+      `SELECT COLUMN_NAME AS n FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = $1 AND COLUMN_NAME = $2`,
+      [table, column]
+    );
+    return rows.length > 0;
+  };
+
+  const added = [];
+  for (const [column, type] of [
+    ['on_hold', 'TINYINT(1) NOT NULL DEFAULT 0'],
+    ['held_at', 'DATETIME NULL'],
+    ['held_by', 'CHAR(36) NULL'],
+    ['hold_reason', 'VARCHAR(500) NULL'],
+  ]) {
+    if (await has('projects', column)) continue;
+    await db.query(`ALTER TABLE projects ADD COLUMN ${column} ${type}`);
+    added.push(`projects.${column}`);
+  }
+  if (added.includes('projects.on_hold')) {
+    await db.query('ALTER TABLE projects ADD KEY idx_projects_on_hold (on_hold)')
+      .catch(() => { /* an index this deployment's user may not add */ });
+  }
+
+  await db.query(`CREATE TABLE IF NOT EXISTS project_hold_log (
+    id         CHAR(36)    NOT NULL PRIMARY KEY,
+    seq        BIGINT      NOT NULL AUTO_INCREMENT UNIQUE,
+    project_id CHAR(36)    NOT NULL,
+    action     VARCHAR(16) NOT NULL,
+    user_id    CHAR(36)    NULL,
+    reason     VARCHAR(500) NULL,
+    at         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_phl_project (project_id, seq)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
+  /* THE FOREIGN KEYS TOLERANTLY, the bargain every table in this file makes
+     with shared hosting: a deployment whose user cannot create constraints
+     still gets a working feature. */
+  await db.query('ALTER TABLE project_hold_log ADD CONSTRAINT fk_phl_project '
+    + 'FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE')
+    .catch(() => {});
+  await db.query('ALTER TABLE project_hold_log ADD CONSTRAINT fk_phl_user '
+    + 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL')
+    .catch(() => {});
+
+  /* AND THE TWO SWITCHES' OWN ROW. Its own table rather than a column on an
+     existing settings row, for the reason src/history-settings.js gives: two
+     sections sharing a row is how one silently resets the other's values. */
+  await db.query(`CREATE TABLE IF NOT EXISTS project_hold_settings (
+    id             TINYINT(1)  NOT NULL PRIMARY KEY,
+    enabled        TINYINT(1)  NOT NULL DEFAULT 1,
+    require_reason TINYINT(1)  NOT NULL DEFAULT 0,
+    updated_by     CHAR(36)    NULL,
+    updated_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+                               ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await db.query('ALTER TABLE project_hold_settings ADD CONSTRAINT fk_phs_user '
+    + 'FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL')
+    .catch(() => {});
+
+  if (added.length) {
+    log(`Schema: added ${added.join(', ')} and project_hold_log. `
+      + 'Every existing project is off Hold — the default says so.');
+  }
+}
+
+
 /* The manual timesheet.
  *
  * Three tables that arrive together — a week has no meaning without its lines,
@@ -6774,6 +6872,9 @@ const STEPS = [
   // After the client step, so client.* exists in the catalogue by the time
   // roles are topped up against it.
   ['client and project lifecycle', ensureLifecycleColumns],
+  /* Prompt 82: the third axis, right after the two it is not. */
+  ['project hold', ensureProjectHold],
+  ['project hold mirror', (db) => require('./project-hold-settings').load(db)],
   ['asset brief and checklist', ensureAssetPanelColumns],
   ['work sessions table', ensureWorkSessions],
   // Deliberately after, and deliberately separate: this is the repair that

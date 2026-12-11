@@ -600,6 +600,35 @@ const GROUPS = [
           + PROJECT_SCOPE_NOTE,
       },
       {
+        /* PUTTING A WHOLE PROJECT ON HOLD (Prompt 82).
+         *
+         * THE SAME DEFAULT AS PROJECT EDIT, which is the brief's own rule:
+         * has('createProject') is what project.edit, project.delete and
+         * project.close all read, so every designation that can edit a project
+         * today can hold one, and no studio has to grant anything to keep
+         * working. The Super Admin tier holds everything by definition.
+         *
+         * ITS OWN KEY ALL THE SAME, rather than folding into project.edit. A
+         * hold stops the studio's clock on every asset in a project and
+         * refuses Accept and Start for everybody on it — a bigger statement
+         * than renaming it or moving its dates — so a studio that wants to
+         * narrow it to one or two people can, which it could not if the
+         * capability arrived with the pencil.
+         *
+         * AND IT IS NOT "CLOSE" EITHER, which is the distinction worth having
+         * in the catalogue where somebody reads it: closing says the work is
+         * finished and makes the assets read-only; holding says the work is
+         * paused and leaves everything editable. Reviews, comments and uploads
+         * carry on under a hold — see HOLD_ALLOWS in src/lifecycle.js. */
+        key: 'projects.hold',
+        label: 'Project Hold',
+        impliedBy: has('createProject'),
+        describe: 'Put a whole project on Hold \u2014 which stops the clock on all of its assets and '
+          + 'refuses Accept and Start \u2014 and take it off Hold again. Viewing, reviews, comments, '
+          + 'uploads and edits are unaffected.'
+          + PROJECT_SCOPE_NOTE,
+      },
+      {
         /* Setting the dates on a project's own stages — Art from here to here,
          * Animation from there to there — shown in the Milestones column.
          *

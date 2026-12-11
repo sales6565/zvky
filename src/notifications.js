@@ -45,6 +45,13 @@ const KINDS = {
      been written for a fortnight. Raised by src/backup-scheduler.js to every
      holder of backup.manage, with the sentence in `detail`. */
   backup: 'backup',
+  /* A WHOLE PROJECT WAS PAUSED, OR RESUMED (Prompt 82). One kind for both
+     directions, as `vacation` and `day_status` beside it are, because the
+     sentence underneath says which and the title's job is to say what it is
+     about. Sent to the project's team — its four membership lists plus the
+     people holding its assets — since a hold changes what they can do this
+     afternoon. */
+  project_hold: 'project_hold',
   assigned: 'assigned',            // it is yours now
   unassigned: 'unassigned',        // it is no longer yours
   /* Work has been handed in, told to the people who are now waiting on it:
@@ -274,6 +281,13 @@ function describe(row) {
   }
   if (row.kind === KINDS.backup) {
     return row.detail || 'The backup of Forge needs attention — see Settings → Backup.';
+  }
+  if (row.kind === KINDS.project_hold) {
+    /* THE SENTENCE IS BUILT AT THE SOURCE and stored on the row, because it has
+       to name the project and say which direction this was — and src/project-
+       hold.js already has both, together with the reason. The fallback is for a
+       row written before that, and says the least that is still true. */
+    return row.detail || 'A project you work on was put on Hold or taken off Hold.';
   }
   if (row.kind === KINDS.server_delete_request) {
     return row.detail || `${row.other_name || 'Somebody'} asked for a file on the office server to be deleted.`;

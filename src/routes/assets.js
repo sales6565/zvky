@@ -453,6 +453,35 @@ async function projectClosedResponse(res, projectId) {
   return true;
 }
 
+/* IS THE PROJECT ON HOLD — a SEPARATE gate from the one above, and the
+ * separation is the whole of Prompt 82's "what a hold does not block".
+ *
+ * projectClosedResponse() is called on TEN routes in this file: creating an
+ * asset, editing one, renaming, notes, tasks, thumbnails, submissions and the
+ * two timer routes. Folding the hold check into it would have been two lines
+ * and would have blocked every one of those — and the brief says a hold must
+ * not stop reviews, comments, uploads, submissions already in flight,
+ * assignment edits or project edits. Those are precisely what somebody needs
+ * BECAUSE the work is paused: a reviewer finishing their notes on what was
+ * done before the hold.
+ *
+ * So this one is called from exactly two places — POST /:id/start and
+ * POST /:id/resume — which are the only two routes in this application that
+ * call workLog.start(). lifecycle.HOLD_BLOCKS names those two actions (plus
+ * 'timer-start', which is what they have in common), and
+ * tests/project-hold.test.js walks that list against this file to assert both
+ * are gated and nothing else is.
+ */
+async function projectHeldResponse(res, projectId) {
+  const { rows } = await db.query(
+    'SELECT id, `name`, on_hold FROM projects WHERE id = $1', [projectId]
+  );
+  const refusal = lifecycle.holdRefusal(rows[0]);
+  if (!refusal) return false;
+  res.status(409).json({ error: refusal, projectOnHold: true });
+  return true;
+}
+
 // GET /api/assets/project/:projectId — role-scoped list for that project
 router.get('/project/:projectId', async (req, res) => {
   const projectId = req.params.projectId;
@@ -2573,6 +2602,11 @@ router.post('/:id/start', async (req, res) => {
   const asset = rows[0];
   if (!asset) return res.status(404).json({ error: 'Asset not found' });
   if (await projectClosedResponse(res, asset.project_id)) return undefined;
+  /* THE PROJECT'S HOLD (Prompt 82), asked beside the closed check and not
+     inside it — see projectHeldResponse. Early, because "the project is paused"
+     is the true reason and every refusal below it would be a confusing one to
+     be given instead. */
+  if (await projectHeldResponse(res, asset.project_id)) return undefined;
   /* NO CLOCK RUNS ON WORK THE STUDIO DOES NOT DO — asked FIRST, and asked of
    * everybody.
    *
@@ -3007,6 +3041,18 @@ router.post('/:id/resume', requirePermission('asset.hold'), async (req, res) => 
      assignee who does not exist. */
   const asset = await holdableAsset(req, res, 'resume');
   if (!asset) return undefined;
+
+  /* AND THE PROJECT'S HOLD (Prompt 82). After the asset-level authority check
+     above, because "you cannot resume somebody else's task" is a better answer
+     to the wrong person than "the project is on Hold" — and before the
+     timesheet gate below, because being told to fill in Friday's timesheet to
+     start work that cannot be started either way is advice nobody can act on.
+     
+     ASSET-LEVEL HOLD IS UNTOUCHED by this. A task put down by its artist and a
+     project paused by the studio are two different pauses that happen to share
+     a word, and both can be true at once: this refusal is about the project,
+     holdableAsset() above is about the task. */
+  if (await projectHeldResponse(res, asset.project_id)) return undefined;
 
   /* THE PREVIOUS-DAY TIMESHEET GATE, AND ONLY FOR THE PERSON WHOSE CLOCK IS ABOUT TO RUN.
    *
