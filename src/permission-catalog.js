@@ -2124,6 +2124,21 @@ const GROUPS = [
           + 'everywhere and the server refuses a rename; names already changed stay changed.',
       },
       {
+        /* THE PROJECT HOLD SWITCHES (Prompt 82), and the split is the same one
+           the line above it makes: projects.hold is "may I pause a project",
+           which a production manager holds; this is "may this studio pause
+           projects at all", which is a Super Admin's. Using a feature and
+           deciding the studio has it are different acts, and folding them
+           together would mean everybody who may hold a project may also take
+           the ability away from everybody else. */
+        key: 'settings.project_hold',
+        label: 'Manage Project Hold',
+        impliedBy: has('managePermissions'),
+        describe: 'Turn Project Hold on or off for the whole studio, and decide whether a reason '
+          + 'is required. Off hides the control and the server refuses new holds; projects '
+          + 'already on Hold stay held and can still be released.',
+      },
+      {
         key: 'settings.roles_view',
         label: 'Read Designations',
         impliedBy: viewOf('settings.roles'),
