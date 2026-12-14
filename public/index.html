@@ -16664,6 +16664,10 @@ async function renderSettings(){
     ${can('settings.server.manage') ? '<div id="serverSettingsSection"></div>' : ''}
     ${can('chat.settings') ? '<div id="chatSettingsSection"></div>' : ''}
     ${can('settings.asset_rename') ? '<div id="assetNamesSection"></div>' : ''}
+    ${/* ITS OWN SECTION AND ITS OWN KEY (Prompt 85): this one decides what the
+         studio's hours MEAN, which is a different act from turning name
+         editing on and off, and the route refuses it without the key. */''}
+    ${can('settings.time_measure') ? '<div id="timeMeasureSection"></div>' : ''}
     ${can('settings.mis_access') ? '<div id="misAccessSection"></div>' : ''}
     ${can('settings.working_hours') ? '<div id="scheduleSection"></div>' : ''}
     ${/* THE STABLE ID IS ON THE CONTAINER, so a test can ask for it by name and
@@ -16707,6 +16711,7 @@ async function renderSettings(){
   if(can('settings.server.manage')) renderServerSettings();
   if(can('chat.settings')) renderChatSettings();
   if(can('settings.asset_rename')) renderAssetNameSettings();
+  if(can('settings.time_measure')) renderTimeMeasureSettings();
   if(can('timesheet.options')) renderHistorySettings();
   if(can('settings.mis_access')) renderMisAccess();
   if(can('settings.working_hours')) renderSchedule();
@@ -23498,6 +23503,104 @@ async function renderHistorySettings(){
       histSetState.busy = false;
       renderHistorySettings();
     }
+  };
+}
+
+/* ---------- Settings -> Time Spent (Prompt 85) ----------
+ *
+ * The studio's definition of "time spent", in one place, applying to every
+ * screen at once. Radio buttons and not a check box, because neither answer is
+ * the absence of the other: a tick box labelled "measure elapsed time" would
+ * leave somebody guessing what an untick means.
+ *
+ * THE WARNING IS NOT DECORATION. Choosing the wall clock raises the hours
+ * behind Profit & Loss and the Efficiency report without a single recorded
+ * session changing — the same work simply costs more. Anybody who can reach
+ * this control can move a financial figure, which is why it has its own
+ * permission and why that permission is marked danger.
+ */
+const tmState = { data: null, busy: false, msg: null, error: null, typed: null };
+
+async function renderTimeMeasureSettings(){
+  const el = document.getElementById('timeMeasureSection');
+  if(!el) return;
+  if(!tmState.data){
+    try{ tmState.data = await api('/admin/settings/asset-names'); }
+    catch(err){ el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`; return; }
+  }
+  const s = (tmState.data || {}).settings || {};
+  const chosen = tmState.typed || s.timeMeasure || 'working';
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>Time Spent</h3><span class="rh-badge">Super Admin</span></div>
+      <div class="ref-note">What <strong>Time Spent</strong> means, everywhere it appears: the
+        Assets List, the asset panel, board cards, the rounds breakdown, My History, the Artist
+        Report, the Efficiency report and Profit &amp; Loss. One setting, so no two screens can
+        show different hours for the same asset.</div>
+      <div class="ref-add" style="display:block">
+        <label class="rh-check" style="margin-bottom:6px">
+          <input type="radio" name="tm_measure" value="working"${chosen==='working'?' checked':''}>
+          <span><strong>Working time</strong> (default) — the part of each stretch that falls
+            inside the studio's working hours, with lunch and other breaks, weekly offs, holidays
+            and leave removed.</span></label>
+        <label class="rh-check">
+          <input type="radio" name="tm_measure" value="elapsed"${chosen==='elapsed'?' checked':''}>
+          <span><strong>Elapsed</strong> — the wall clock from start to submit, with nothing
+            removed.</span></label>
+      </div>
+      <div class="rh-warn">
+        <div><strong>Elapsed raises the hours behind Profit &amp; Loss and the Efficiency
+          report.</strong> No recorded session changes — the same work is simply costed against a
+          longer figure, because breaks, weekly offs, holidays and leave stop being deducted.
+          The timesheet is unaffected either way: a person's required hours are working hours by
+          definition.</div>
+      </div>
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <button class="btn btn-brand" id="tm_save"${tmState.busy?' disabled':''}>${tmState.busy?'Saving…':'Save'}</button>
+        </div>
+      </div>
+      ${tmState.msg ? `<div class="pm-msg ok">${escapeHTML(tmState.msg)}</div>` : ''}
+      ${tmState.error ? `<div class="pm-msg err">${escapeHTML(tmState.error)}</div>` : ''}
+      <div class="ref-note">
+        Time spent is currently measured as
+        <strong>${chosen==='elapsed' ? 'the wall clock' : "the studio's working time"}</strong>.
+        ${s.updatedByName ? `Last changed by ${escapeHTML(s.updatedByName)}.` : ''}
+      </div>
+    </div>`;
+
+  /* THE CHOICE IS STASHED ON CHANGE, so a re-render — which this screen does a
+     lot of, as about twenty-five sections settle — cannot rebuild the radios
+     from the stored value and discard what somebody just picked. That is the
+     Prompt 56 bug, and it shipped in the Leave panel for eight prompts. */
+  el.querySelectorAll('input[name="tm_measure"]').forEach(r=>{
+    r.addEventListener('change', ()=>{ tmState.typed = r.value; });
+  });
+
+  document.getElementById('tm_save').onclick = async ()=>{
+    if(tmState.busy) return;
+    /* READ THE FORM FIRST, before anything re-renders. */
+    const picked = (el.querySelector('input[name="tm_measure"]:checked') || {}).value || 'working';
+    tmState.busy = true; tmState.msg = null; tmState.error = null;
+    renderTimeMeasureSettings();
+    try{
+      tmState.data = await api('/admin/settings/asset-names', { method:'PUT',
+        /* renameEnabled is sent unchanged: the route validates it as required,
+           and this form has no business moving it. */
+        body:{ renameEnabled: Boolean((tmState.data.settings||{}).renameEnabled),
+          timeMeasure: picked } });
+      tmState.typed = null;
+      tmState.msg = picked === 'elapsed'
+        ? 'Saved. Time spent is now the wall clock — Profit & Loss and the Efficiency report '
+          + 'will read higher hours.'
+        : "Saved. Time spent is the studio's working time.";
+      /* The other panel reads the same row, so its copy is now stale. */
+      anSetState.data = tmState.data;
+    }catch(err){
+      tmState.error = err.message;
+    }
+    tmState.busy = false;
+    renderTimeMeasureSettings();
   };
 }
 

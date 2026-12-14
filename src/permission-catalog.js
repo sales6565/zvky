@@ -2139,6 +2139,26 @@ const GROUPS = [
           + 'already on Hold stay held and can still be released.',
       },
       {
+        /* HOW TIME SPENT IS MEASURED (Prompt 85), and its own key for a reason
+           the route makes unavoidable: requireSuperAdmin(key) admits a Super
+           Admin OR anybody holding that key, so sharing
+           settings.asset_rename would have meant everyone allowed to turn
+           asset-name editing on or off could also change what the studio
+           bills. Those are not the same act and must not be the same key.
+           
+           MARKED DANGER because switching to Elapsed raises the hours behind
+           every Profit & Loss figure: the same work costs more, with no
+           change to a single recorded session. */
+        key: 'settings.time_measure',
+        label: 'Manage How Time Spent Is Measured',
+        danger: true,
+        impliedBy: has('managePermissions'),
+        describe: 'Choose whether time spent is the studio\'s working time (the default: the part '
+          + 'of each stretch inside working hours, with lunch, weekly offs, holidays and leave '
+          + 'removed) or the wall clock. It applies to every screen at once. Choosing the wall '
+          + 'clock RAISES the hours behind Profit & Loss and the Efficiency report.',
+      },
+      {
         key: 'settings.roles_view',
         label: 'Read Designations',
         impliedBy: viewOf('settings.roles'),

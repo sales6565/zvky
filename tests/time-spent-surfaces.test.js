@@ -448,12 +448,29 @@ test('time spent reads the same on every surface', async (t) => {
         + 'instant. One of them is mixing this asset\'s cached COUNTED seconds for its '
         + 'closed session with the wall clock for its open one.');
 
-      /* AND BOTH ARE THE WALL CLOCK: 48 hours put down plus 12 since, not 58. */
+      /* AND BOTH ARE WORKING TIME, which is the default and the studio's own
+         definition: 60 hours elapsed less the daily break, which a 48-hour
+         stretch and a 12-hour one contain two or three times between them. The
+         Prompt 83 version of this asserted the wall clock here, which was the
+         decision the owner reversed. What matters is that the two surfaces say
+         the SAME thing — asserted above, on the seconds — and that the figure
+         is below the elapsed span rather than equal to it. */
       for (const [label, secs] of [['list', listSec], ['panel', panelSec]]) {
-        assert.ok(Math.abs(secs - 60 * 3600) <= 60,
-          `the ${label} reads ${secs}s where 216000s (60h) elapsed. A figure near `
-          + '208800s is the closed session counted rather than elapsed.');
+        assert.ok(secs > 0 && secs < 60 * 3600 - 1800,
+          `the ${label} reads ${secs}s. Working time should be below the `
+          + '216000s that elapsed, by the breaks inside it; a figure at 216000 '
+          + 'means the schedule is not in force and this case proves nothing.');
       }
+
+      /* AND UNDER THE OTHER SETTING THEY AGREE TOO, at the wall clock. */
+      await setMeasure('elapsed');
+      const byClock = await surfacesFor(aid);
+      assert.ok(Math.abs(byClock.list - byClock.panel) <= 2,
+        `elapsed: the list says ${byClock.list}s and the panel says `
+        + `${byClock.panel}s for the same asset`);
+      assert.ok(Math.abs(byClock.list - 60 * 3600) <= 60,
+        `elapsed: ${byClock.list}s where 216000s elapsed`);
+      await setMeasure('working');
     });
 
   await t.test('the schedule really is in force, so the fixture can see the bug',

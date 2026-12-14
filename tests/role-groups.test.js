@@ -189,7 +189,21 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
      also being able to issue credentials. A single key could not express that,
      and folding the log into api.manage would have meant the only people who
      could spot a misused token were the people who issued it. */
-  'api.manage', 'api.view_log'];
+  'api.manage', 'api.view_log',
+  /* MANAGING THE PROJECT HOLD SWITCHES (Prompt 82) — "may this studio pause
+     projects at all", which is a different act from projects.hold's "may I
+     pause this project" and is listed below as deliberately wider. */
+  'settings.project_hold',
+  /* AND HOW TIME SPENT IS MEASURED (Prompt 85). Super Admin only, marked
+     dangerous, and its own key rather than a field on the Asset Names screen
+     for a reason the route makes unavoidable: requireSuperAdmin(key) admits a
+     Super Admin OR anybody holding that key, so sharing settings.asset_rename
+     would have meant everyone allowed to turn name editing on or off could
+     also change the hours behind every Profit & Loss figure. Nothing recorded
+     changes when it moves — the same work is simply costed against a longer or
+     shorter figure — which is precisely why it is dangerous: there is no new
+     row anywhere to notice. */
+  'settings.time_measure'];
 
 /* THE KEYS THAT ARE DELIBERATELY NOT SUPER-ADMIN-ONLY, listed separately so
  * each exception is argued rather than hidden in the list above.
