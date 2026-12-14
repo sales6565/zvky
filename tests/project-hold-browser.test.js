@@ -79,6 +79,25 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
     assert.strictEqual(a.status, 201, JSON.stringify(a.body));
     id.asset = a.body.asset.id;
 
+    /* THE GUIDED TOUR, OFF, FOR BOTH ACCOUNTS AND BEFORE ANY SIGN-IN.
+     *
+     * A brand new account gets the tour on its first sign-in, and every visit()
+     * below opens a FRESH browser context, so it would appear every single
+     * time. Its centre popover sits at z-index 9002 over the middle of the
+     * page, which is where the Settings accordion heads are: the click on the
+     * Project Hold head was refused four runs in a row with
+     * "<p>A quick walk through the tabs you can see...</p> from <div
+     * class='tour-pop centre'> subtree intercepts pointer events", which reads
+     * as a dead accordion rather than as a veil. The tab buttons are above it,
+     * which is why the other three subtests passed throughout.
+     *
+     * tests/asset-required-browser.test.js and tests/api-browser.test.js do the
+     * same thing for the same reason; this is the application's own idiom. */
+    for (const k of ['root', 'ana']) {
+      const seen = await as(k, '/auth/tour-seen', { method: 'POST' });
+      assert.strictEqual(seen.status, 200, `${k}: ${JSON.stringify(seen.body)}`);
+    }
+
     browser = await chromium.launch({ executablePath: EXECUTABLE,
       args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   });
