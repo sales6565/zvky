@@ -4897,6 +4897,95 @@ pre-team path, exactly as it does for a project whose Team Leads are removed
 today. Deactivation is unchanged: the row stays, and the person stops qualifying
 because every picker filters on `is_active`.
 
+## Putting a whole project on Hold
+
+An asset can already be put on Hold one at a time. A **project** can now be put
+on Hold as a whole, which is a different statement: not "this one thing is
+waiting on something" but "the studio has stopped work here".
+
+### What a hold does, and the much longer list of what it does not
+
+| | |
+|---|---|
+| **Stops** | Any timer running on any of its assets, closed with the reason *project on hold*. No time is recorded while the hold lasts. |
+| **Refuses** | Accept and Start, Resume, and starting a timer. The buttons are shown disabled with the reason, and the server refuses them with HTTP 409 whatever the page does. |
+| **Excuses** | Its assets drop out of the "People to follow up" not-started lists, the start-of-day nudges and the reminder emails. Nobody is chased for work they cannot start. |
+| **Does not touch** | Viewing, comments, uploads, submissions already in flight, review and feedback actions, assignment edits, project edits, renaming, notes, tasks, thumbnails. |
+| **Does not change** | Any count, any list, any filter, any report. A held project stays visible to exactly the people who could see it before. |
+| **Does not restart** | Taking a project off Hold restarts nothing. Each person presses Resume or Accept and Start themselves, as they would after a day of leave. |
+
+The blocked set is one named constant, `HOLD_BLOCKS` in `src/lifecycle.js`, with
+`HOLD_ALLOWS` beside it naming the fifteen things that keep working. They are
+checked by `projectHeldResponse()` in `src/routes/assets.js`, which is
+**deliberately separate** from `projectClosedResponse()` next to it. That one is
+called on ten routes — creating an asset, editing one, renaming, notes, tasks,
+thumbnails, submissions and the two timer routes — and folding the hold check
+into it would have been two lines and would have blocked every one of them.
+Those are precisely what somebody needs *because* the work is paused: a reviewer
+finishing their notes on what was done before it stopped.
+
+### A held project is not archived and not closed
+
+This is the mistake the feature must not make, and there is a test that greps
+for it: no status filter anywhere in `src/` may treat `on_hold` as archived or
+inactive. A held project's `status` stays `active`, which is why the three hold
+fields are their own fields in the project payload (`onHold`, `heldAt`,
+`holdReason`) rather than a fourth value in `status`. Every reader that asks
+`status === 'active'` would otherwise answer no for a held project.
+
+### Permissions and switches
+
+Two keys, and the split between them is the one every other feature here makes
+between *using* something and *deciding the studio has it*:
+
+- **`projects.hold`** — "Put projects on Hold / take off Hold", marked danger.
+  Granted by default to **exactly the roles that can edit a project**, plus
+  Super Admin — pinned against the catalogue rather than against a list of role
+  names, so the two cannot drift. Grantable to any role through a role group.
+  Scoped as project edit is: holding the key is not enough, the project must
+  also be one you can reach (`canHoldProject` in `src/project-authority.js`,
+  which is the key **and** `reachesProject`). A refusal for scope says
+  `reason: "out_of_scope"`.
+- **`settings.project_hold`** — Super Admin only. Governs the two switches
+  below, not the holding itself.
+
+In **Settings → Project Hold**:
+
+- **Project Hold** (default **on**). Off hides the Hold button and refuses new
+  holds, and leaves existing holds exactly as they are — they stay in force and
+  can still be released. A switch that silently restarted a studio's paused work
+  would not be a switch.
+- **Require a reason** (default **off**). A reason is written to the hold log and
+  shown on the project and in the Admin Dashboard either way; requiring one means
+  the action is refused without it.
+
+Both are audit-logged, as are the hold and the release.
+
+### Where it shows
+
+- The **project row** gets an `on hold` badge and its Hold button becomes *Take
+  off Hold*, and the project list gets a **Show: All / Active / On Hold** filter
+  with counts. The default view is unchanged, because a held project has always
+  belonged in it.
+- The **project's board** gets a banner with the reason and the date, on every
+  one of its render paths including the empty ones, and a **Hold history**
+  disclosure that lists the log. The project's own surface in this application
+  *is* its board, so that is where the history for "why is my work paused"
+  belongs. The log is readable by anyone who can see the project —
+  deliberately not behind `projects.hold`, because being told why your own work
+  stopped is not an administrative privilege.
+- The **Admin Dashboard** gets an **On Hold** panel with a count, listing the
+  held projects *the viewer can see*, with the client, how long it has been
+  held, who held it, the reason, and its assets by status.
+
+### What is stored
+
+`projects` gains `on_hold`, `held_at`, `held_by` and `hold_reason`; a
+`project_hold_log` table records every hold and release with who, when and why.
+Holding is idempotent and concurrency-safe: the row's current state is in the
+UPDATE's WHERE clause, so two simultaneous presses leave one hold and write one
+log row.
+
 ## Leave, Idle and On Site
 
 Three marks a lead can make against somebody's day, from the "People to follow
