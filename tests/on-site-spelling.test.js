@@ -88,7 +88,13 @@ const COMPOUND = [
      All three are the stored value or a name for it, and Part B's whole rule is
      that the stored value does not change. */
   /\.(?:onsight|onsite)\b/gi,
-  /\b(?:onsight|onsite)\s*:/gi,
+  /* AN OBJECT KEY, AND ONLY WHERE A KEY CAN BE — at the start of a line or
+     straight after a { or a comma. The first version matched any
+     `onsight:` anywhere, which also swallowed the display string
+     `Onsight: ${client}` inside a template literal: a mutation that put
+     exactly that back into src/follow-up.js survived this scan, which is how
+     the hole was found. A key cannot follow a backtick. */
+  /(?:^\s*|[{,]\s*)(?:onsight|onsite)\s*:/gim,
   /['"`](?:onsight|onsite)['"`]/gi,
 ];
 

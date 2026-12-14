@@ -13190,11 +13190,53 @@ function closeNameHistory(){ document.getElementById('assetHistoryWrap').classLi
 
 /* ---------- drawer ---------- */
 /* "4h 32m" — how every screen writes a stretch of tracked time. */
+/* THE ONE DURATION FORMAT — a character-for-character copy of the block in
+ * src/duration.js, which tests/time-spent-surfaces.test.js compares against
+ * this file. There is no build step, so copying is how the browser runs the
+ * same code; the test is what stops the copy drifting. Read the long note in
+ * that module for what the format is and why it never wraps at 24 hours.
+ *
+ * Do not edit the block below here. Edit src/duration.js and copy it across. */
+/* ===== MIRROR START ===== */
+function formatDuration(ms) {
+  /* `ms == null` catches BOTH null and undefined, and it is needed on its own
+     line because Number(null) is 0 — a finite, non-negative number, so the
+     guard below lets it through and prints "0m" for a duration nobody has. */
+  const n = ms == null ? NaN : Number(ms);
+  if (!Number.isFinite(n) || n < 0) return '—';
+  const minutes = Math.floor(n / 60000);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm';
+}
+
+function durationTitle(ms) {
+  /* `ms == null` catches BOTH null and undefined, and it is needed on its own
+     line because Number(null) is 0 — a finite, non-negative number, so the
+     guard below lets it through and prints "0m" for a duration nobody has. */
+  const n = ms == null ? NaN : Number(ms);
+  if (!Number.isFinite(n) || n < 0) return '';
+  const minutes = Math.floor(n / 60000);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const days = Math.floor(h / 24);
+  if (!days) return h + ' h ' + m + ' m';
+  return days + (days === 1 ? ' day ' : ' days ') + (h % 24) + ' h ' + m + ' m';
+}
+/* ===== MIRROR END ===== */
+
+/* THE CALL-SITE SHAPE, in seconds. Twelve surfaces call fmtDuration(seconds)
+ * — every one of them reading a `seconds` column or a sum of them — so it
+ * stays, as a one-line adapter onto the shared formatter rather than as a
+ * second definition of the format. Its old body returned `${n}s` under a
+ * minute and "0s" for an absent, broken or negative figure, which is why the
+ * two surfaces this prompt is about could both print a confident number for a
+ * duration neither of them had. */
 function fmtDuration(seconds){
-  const n = Number(seconds)||0;
-  if(n < 60) return n + 's';
-  const h = Math.floor(n/3600), m = Math.floor((n%3600)/60);
-  return h ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m`;
+  return formatDuration(seconds == null ? null : Number(seconds) * 1000);
+}
+function durationTooltip(seconds){
+  return durationTitle(seconds == null ? null : Number(seconds) * 1000);
 }
 function fmtBytes(n){ if(!n) return ''; const kb=n/1024; return kb<1024 ? kb.toFixed(0)+' KB' : (kb/1024).toFixed(1)+' MB'; }
 

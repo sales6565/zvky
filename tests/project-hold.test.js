@@ -510,6 +510,84 @@ test('a project on hold', { skip: cfg ? false : SKIP_REASON }, async (t) => {
       'and the release says nothing was restarted');
   });
 
+  /* ONE VIEWER WHO HOLDS THE KEY AND STILL CANNOT REACH THE PROJECT.
+   *
+   * This fixture exists because two mutations survived without it, and both
+   * were aimed at the second half of the rule rather than the first:
+   *
+   *   - removing the mayChange(... canHoldProject) scope check from the hold
+   *     route entirely, and
+   *   - replacing heldFor()'s visibleProjects() filter with an unscoped query,
+   *     so the panel lists the whole studio's held projects.
+   *
+   * Neither was caught, because every actor in this suite either holds no key
+   * at all (an artist, refused by requirePermission before scope is ever
+   * consulted) or has projectScope 'all' (Root, who reaches everything). A
+   * suite made only of those two can never tell "holds the key AND reaches the
+   * project" apart from "holds the key".
+   *
+   * A coordinator is projectScope 'assigned': they reach a project only
+   * through project_coordinators, project_team_leads, project_supervision, or
+   * by owning it. So Dee is made a coordinator, granted BOTH keys through a
+   * role group (which is also the brief's "grantable to any role via role
+   * groups", exercised here rather than asserted in the abstract), and
+   * assigned to the live project and not to the paused one. Everything about
+   * her is the same for both projects except reach. */
+  await t.test('holding the key is not reaching the project', async () => {
+    const made = await as('root', '/users', { method: 'POST', body: {
+      name: 'Dee', email: 'dee@ph.test', role: 'coordinator', password: PASSWORD } });
+    assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+    who.dee = made.body.user.id;
+    token.dee = (await call('/auth/login', { method: 'POST', body: {
+      email: 'dee@ph.test', password: PASSWORD } })).body.token;
+
+    const g = await as('root', '/role-groups', { method: 'POST',
+      body: { name: 'Hold Coordinators', kind: 'custom' } });
+    assert.strictEqual(g.status, 201, JSON.stringify(g.body));
+    const perms = await as('root', `/role-groups/${g.body.group.id}/permissions`, {
+      method: 'PUT', body: { permissions: ['projects.hold', 'report.admin_dashboard'] } });
+    assert.strictEqual(perms.status, 200, JSON.stringify(perms.body));
+    const roles = await as('root', `/role-groups/${g.body.group.id}/roles`, {
+      method: 'PUT', body: { roles: ['coordinator'] } });
+    assert.strictEqual(roles.status, 200, JSON.stringify(roles.body));
+
+    /* ASSIGNED TO THE LIVE PROJECT ONLY. */
+    await q('INSERT IGNORE INTO project_coordinators (project_id, user_id) VALUES (?,?)',
+      [id.live, who.dee]);
+
+    const me = (await as('dee', '/auth/me')).body.user;
+    assert.ok(me.permissions.includes('projects.hold'),
+      'the key arrives through the role group');
+
+    /* THE PROJECT SHE REACHES: allowed. Without this half, a mutation that
+       refused every coordinator would pass the next assertion for the wrong
+       reason. */
+    const hers = await hold('dee', id.live, { reason: 'mine to pause' });
+    assert.strictEqual(hers.status, 200, JSON.stringify(hers.body));
+    await unhold('dee', id.live);
+
+    /* THE PROJECT SHE DOES NOT: refused, and refused for SCOPE, not for the
+       key — the message is the out-of-scope one, so a mutation that swapped
+       the scope check for a second key check would still fail here. */
+    const theirs = await hold('dee', id.paused, { reason: 'not mine' });
+    assert.strictEqual(theirs.status, 403, JSON.stringify(theirs.body));
+    assert.strictEqual(theirs.body.reason, 'out_of_scope',
+      `refused for scope, not for the key: ${JSON.stringify(theirs.body)}`);
+    const row = await q('SELECT on_hold FROM projects WHERE id = ?', [id.paused]);
+    assert.strictEqual(Number(row[0].on_hold), 0, 'and nothing was held');
+
+    /* AND THE PANEL IS SCOPED THE SAME WAY. She can open the dashboard — that
+       is the point of granting report.admin_dashboard — so an empty panel here
+       means scope, not a 403. */
+    await hold('root', id.paused, { reason: 'held by somebody else' });
+    const dash = await as('dee', '/admin-dashboard');
+    assert.strictEqual(dash.status, 200, `she can open it: ${JSON.stringify(dash.body)}`);
+    const listed = (dash.body.onHold || []).map((r) => r.id);
+    assert.ok(!listed.includes(id.paused),
+      `a held project she cannot reach is not in her panel: ${JSON.stringify(dash.body.onHold)}`);
+    await unhold('root', id.paused);
+  });
+
   await t.test('the On Hold panel lists what the viewer can see, with its counts',
     async () => {
       await hold('root', id.paused, { reason: 'for the panel' });
