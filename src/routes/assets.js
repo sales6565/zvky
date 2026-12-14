@@ -907,7 +907,12 @@ router.patch('/:id', async (req, res) => {
           let spent = 0;
           if (outgoing) {
             const { rows: sec } = await conn.query(
-              'SELECT COALESCE(SUM(COALESCE(seconds, 0)), 0) AS s FROM work_sessions WHERE assignment_id = $1',
+              /* The shared measure (Prompt 85), not a hand-written sum: this
+                 figure is announced to people, and a handover note saying a
+                 different number from the panel it came off is the drift this
+                 setting exists to end. Every session is closed by now —
+                 workLog.close() ran above — so there is no live part. */
+              `SELECT ${workLog.MEASURE_SQL('')} AS s FROM work_sessions WHERE assignment_id = $1`,
               [outgoing.id]
             ).catch(() => ({ rows: [{ s: 0 }] }));
             spent = Number(sec[0].s) || 0;
@@ -4181,7 +4186,9 @@ router.post('/:id/reassign', async (req, res) => {
     const outgoing = await assignments.current(conn, asset.id);
     if (outgoing) {
       const { rows: spent } = await conn.query(
-        `SELECT COALESCE(SUM(COALESCE(seconds, 0)), 0) AS s
+        /* The shared measure, as above — and likewise after close(), so the
+           cached column is complete and nothing live is missing. */
+        `SELECT ${workLog.MEASURE_SQL('')} AS s
            FROM work_sessions WHERE assignment_id = $1`,
         [outgoing.id]
       ).catch(() => ({ rows: [{ s: 0 }] }));

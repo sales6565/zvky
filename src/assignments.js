@@ -257,10 +257,23 @@ async function listFor(db, assetIds) {
      * measures, and the panel built on it disagreed with the Assets List by
      * exactly one lunch hour per elapsed day.
      *
-     * workLog.ELAPSED_SECONDS_SQL is now the one expression all three readers
-     * use — this, totalsFor() and roundsFor() — so a figure on one screen
-     * cannot mean something different from the same figure on another. The
-     * counted column is untouched and the four reports go on summing it.
+     * workLog.MEASURE_SQL is now the one expression every reader uses — this,
+     * totalsFor(), roundsFor(), My History and the Artist Report — so a figure
+     * on one screen cannot mean something different from the same figure on
+     * another, at either setting of "Time spent is measured as" (Prompt 85).
+     *
+     * IT WAS ELAPSED FOR ONE COMMIT, hard-coded here and in the two work-log
+     * readers, which fixed this panel's mixing by making the Assets List
+     * disagree with Profit & Loss instead — a bigger break, and one the studio
+     * costs money from. The measure is not a decision for any single reader.
+     *
+     * NOTE THE OPEN SESSION. Under the default measure this sums a cached
+     * column that is NULL while a session runs, and this query has no JS pass
+     * after it to add the live part — so a running episode reads as the time
+     * already banked, not including the minutes since the last close. That is
+     * the same figure the Assets List shows for the same episode, because
+     * totalsFor()'s current_seconds is the same cached column; it is why the
+     * two agree, which is the whole point.
      *
      * The comment is HERE rather than inside the template below because that
      * is a template literal: a stray backtick in prose closes the string, which
@@ -271,17 +284,23 @@ async function listFor(db, assetIds) {
               COALESCE(t.seconds, 0) AS seconds,
               COALESCE(t.still_open, 0) AS still_open,
               COALESCE(t.rounds, 0) AS work_rounds,
-              t.work_started_at, t.work_ended_at
+              t.work_started_at, t.work_ended_at,
+              /* Projected OUT of the subquery, not merely computed in it —
+                 which is where the first attempt at this stopped, leaving the
+                 live figure forever nought because its inputs never arrived. */
+              t.open_age, t.open_user_id
          FROM asset_assignments ass
          LEFT JOIN users u ON u.id = ass.user_id
          LEFT JOIN users b ON b.id = ass.assigned_by_id
          LEFT JOIN (
            SELECT assignment_id,
-                  ${workLog.ELAPSED_SECONDS_SQL('')} AS seconds,
+                  ${workLog.MEASURE_SQL('')} AS seconds,
                   SUM(ended_at IS NULL) AS still_open,
                   MIN(started_at) AS work_started_at,
                   MAX(${stamp()}) AS work_ended_at,
-                  COUNT(DISTINCT round) AS rounds
+                  COUNT(DISTINCT round) AS rounds,
+                  ${workLog.RECORDED_OPEN_AGE_SQL('')} AS open_age,
+                  MIN(CASE WHEN ended_at IS NULL THEN user_id END) AS open_user_id
              FROM work_sessions WHERE assignment_id IS NOT NULL GROUP BY assignment_id
          ) t ON t.assignment_id = ass.id
         WHERE ass.asset_id IN ($1)
@@ -306,6 +325,12 @@ async function listFor(db, assetIds) {
   } catch (err) {
     if (!unavailable(err)) throw err;
   }
+
+  /* Asked once for the whole list, and not at all when the measure already
+     includes the running session. */
+  const addLive = workLog.measureAddsLive();
+  const liveIdx = addLive ? await workLog.liveLeaveIndex(db) : new Map();
+  const now = Date.now();
 
   const byAsset = new Map();
   for (const row of rows) {
@@ -336,7 +361,20 @@ async function listFor(db, assetIds) {
       endedAt: row.ended_at,
       endedReason: row.ended_reason,
       active: row.ended_at === null,
-      seconds: Number(row.seconds) || 0,
+      /* THE LIVE FIGURE, WHEN THE MEASURE LEAVES IT OUT (Prompt 85).
+         
+         Working time sums work_sessions.seconds, which close() writes and
+         which is NULL while a session runs — so without this an episode with
+         a running clock read as 0 while the Assets List, which does add it,
+         read the full hour. "The panel says 0s and the list says 3601s for the
+         same asset at the same instant" is what the equality test said, and it
+         was true of this query long before the measure became a setting: the
+         old expression coalesced to a RAW TIMESTAMPDIFF for the open row,
+         which is a different wrong answer rather than no answer. */
+      seconds: (Number(row.seconds) || 0)
+        + (addLive
+          ? workLog.liveSeconds(row.open_age, now, liveIdx.get(row.open_user_id) || [])
+          : 0),
       /* The two stamps this stretch of work is measured by. `workOpen` means
          started and not yet handed in — a state, not a clock. A stretch still
          open has no submit stamp: reporting MAX(ended_at) there would hand back

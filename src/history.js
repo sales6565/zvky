@@ -132,7 +132,7 @@ async function recordedByDay(db, userId, from, to) {
     const got = await db.query(
       `SELECT DATE_FORMAT(DATE_ADD(w.started_at, INTERVAL 330 MINUTE), '%Y-%m-%d') AS day,
               w.asset_id AS assetId,
-              ${workLog.RECORDED_SECONDS_SQL('w.')} AS seconds,
+              ${workLog.MEASURE_SQL('w.')} AS seconds,
               COUNT(*) AS sessions,
               SUM(w.ended_at IS NULL) AS stillOpen
          FROM work_sessions w

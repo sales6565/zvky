@@ -7,6 +7,7 @@ const { authenticate, requirePermission } = require('../middleware/auth');
 const { visibleProjects, reachesProject } = require('../permissions');
 const projectMilestones = require('../project-milestones');
 const clients = require('../clients');
+const workLog = require('../work-log');
 const lifecycle = require('../lifecycle');
 
 router.use(authenticate);
@@ -83,7 +84,7 @@ async function clientsFor(user, { includeArchived = false } = {}) {
                gap is between two rows, so no row covers it — and it is the same
                figure, computed the same way, that the Efficiency report calls
                totalSeconds. One number, one definition, two screens. */
-            COALESCE((SELECT SUM(COALESCE(w.seconds, 0))
+            COALESCE((SELECT ${workLog.MEASURE_SQL('w.')}
                         FROM work_sessions w
                         JOIN assets x ON x.id = w.asset_id
                        WHERE x.project_id = a.project_id), 0) AS spent_seconds

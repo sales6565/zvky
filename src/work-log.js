@@ -33,6 +33,8 @@ const { v4: uuid } = require('uuid');
 const workingTime = require('./working-time');
 const workSchedule = require('./work-schedule');
 const holidays = require('./holidays');
+/* No cycle: asset-settings reads only the database. */
+const assetSettings = require('./asset-settings');
 
 /* Why a session ended. Absent on every row written before this change, which is
  * what tells the reports where the meaning of `seconds` switches from active
@@ -1126,6 +1128,20 @@ function unavailable(err) {
 const MS_PER_DAY_LOG = 24 * 60 * 60 * 1000;
 const IST_OFFSET_MS_LOG = workingTime.IST_OFFSET_MINUTES * 60 * 1000;
 
+/* ALWAYS WORKING TIME, AND NEVER THE SWITCH (Prompt 85).
+ *
+ * This is the one figure in the application that "Time spent is measured as"
+ * must not reach, and the reason is the exact-hours rule. The timesheet fills
+ * its locked Hours field from this, and a person's day is then required to add
+ * up to the studio's required hours. Measured as elapsed, an hour of lunch
+ * inside a long stretch would count towards that requirement — a day could be
+ * complete on time nobody worked, and the studio would be paying for it twice:
+ * once in the timesheet and once in whatever the hours were billed against.
+ *
+ * A timesheet is a record of WORKING hours by definition. The setting changes
+ * how long a piece of WORK took; it does not change what a person owes their
+ * day.
+ */
 async function dayTotalFor(db, { assetId, userId, day, now = Date.now() }) {
   const nothing = { ms: 0, seconds: 0, sessions: 0, crossing: 0, openCapped: 0,
     outside: 0, open: false, future: false };
@@ -1360,13 +1376,83 @@ const RECORDED_SECONDS_SQL = (alias = 'w.') => `COALESCE(SUM(COALESCE(${alias}se
  */
 const ELAPSED_SECONDS_SQL = (alias = 'w.') => 'COALESCE(SUM(GREATEST(TIMESTAMPDIFF(SECOND, '
   + `${alias}started_at, COALESCE(${alias}ended_at, NOW())), 0)), 0)`;
+/* ===========================================================================
+ * THE ONE MEASURE (Prompt 85) — which of the two expressions above every
+ * surface uses, decided in ONE place from ONE setting.
+ *
+ * Prompt 83 moved the Assets List to elapsed to make it agree with the asset
+ * panel, and that fixed the reported bug by breaking a bigger invariant: the
+ * Assets List and Profit & Loss cost the same rows and must agree, which
+ * tests/time-spent-total.test.js states in those words. The owner's answer is
+ * that the studio's definition of time spent is WORKING TIME — the part of the
+ * span inside its working hours, with lunch, weekly offs, holidays and leave
+ * removed — and that the wall clock is an option, not the rule.
+ *
+ * So there is no per-surface choice any more. There is a studio-wide setting
+ * with two values, and every reader asks this function which expression to use.
+ * A surface cannot drift from the others, because no surface decides.
+ *
+ * THE PAIRING IS THE WHOLE TRICK, and getting it wrong is a double count:
+ *
+ *   working   sums the CACHED work_sessions.seconds column, which close()
+ *             already intersected with the schedule. It is NULL until a
+ *             session closes, so a running session contributes NOTHING and the
+ *             caller MUST add liveSeconds() for it.
+ *   elapsed   computes NOW() - started_at from the stamps, so an open session
+ *             is ALREADY in the figure and the caller must NOT add anything.
+ *
+ * measureAddsLive() answers that question so no caller has to remember which
+ * way round it is. roundsFor() added a live figure on top of the elapsed
+ * expression for exactly one commit, which double counted every running round;
+ * tests/time-spent-total.test.js caught it by checking that the rounds still
+ * add up to the total they explain.
+ *
+ * ASKED FRESH EVERY TIME, never captured at boot: a Super Admin can move the
+ * setting while the process runs, and a figure held from startup would make one
+ * screen disagree with the next — which is the entire class of bug this exists
+ * to end.
+ */
+const MEASURE_SQL = (alias = 'w.') => (assetSettings.measuresElapsed()
+  ? ELAPSED_SECONDS_SQL(alias) : RECORDED_SECONDS_SQL(alias));
+
+/* True when the chosen expression leaves a running session out, so the caller
+   has to add it. Working time does; elapsed does not. */
+const measureAddsLive = () => !assetSettings.measuresElapsed();
+
+/* The same measure, summed over only the rows matching a condition — for a
+   figure about ONE person's share of an asset rather than the whole of it. */
+const MEASURE_SQL_WHEN = (cond, alias = 'w.') => (assetSettings.measuresElapsed()
+  ? `COALESCE(SUM(CASE WHEN ${cond} THEN GREATEST(TIMESTAMPDIFF(SECOND, `
+    + `${alias}started_at, COALESCE(${alias}ended_at, NOW())), 0) ELSE 0 END), 0)`
+  : `COALESCE(SUM(CASE WHEN ${cond} THEN COALESCE(${alias}seconds, 0) ELSE 0 END), 0)`);
+
+/* And the same question for a caller that must have ONE named measure whatever
+   the switch says — see the timesheet's use of recordedFor(). */
+const MEASURE_SQL_FOR = (measure, alias = 'w.') => (measure === 'elapsed'
+  ? ELAPSED_SECONDS_SQL(alias) : RECORDED_SECONDS_SQL(alias));
+const measureAddsLiveFor = (measure) => measure !== 'elapsed';
+
 const RECORDED_OPEN_AGE_SQL = (alias = 'w.') =>
   `MIN(CASE WHEN ${alias}ended_at IS NULL THEN ${AGE(`${alias}started_at`)} END)`;
 
-async function recordedFor(db, { assetId, userId }) {
+/* ONE PERSON'S RECORDED TIME ON ONE ASSET.
+ *
+ * `measure` defaults to the studio's setting, like every other reader, and can
+ * be NAMED by a caller that must have one particular measure whatever the
+ * switch says.
+ *
+ * NOTHING IN src/ CALLS THIS TODAY — the timesheet uses dayTotalFor() below,
+ * My History and the Artist Report have their own grouped queries, and the
+ * tests are what exercise it. It is kept because those queries are asserted
+ * equal to it, which is the invariant that stops a day card and the Artist
+ * Report printing different hours; it follows the switch so that assertion
+ * still holds at either setting.
+ */
+async function recordedFor(db, { assetId, userId, measure = null }) {
   if (!assetId || !userId) return { seconds: 0, sessions: 0, open: false };
+  const how = measure || assetSettings.timeMeasure();
   const { rows } = await db.query(
-    `SELECT ${RECORDED_SECONDS_SQL('')} AS seconds,
+    `SELECT ${MEASURE_SQL_FOR(how, '')} AS seconds,
             COUNT(*) AS sessions,
             SUM(ended_at IS NULL) AS still_open,
             ${RECORDED_OPEN_AGE_SQL('')} AS open_age
@@ -1380,10 +1466,11 @@ async function recordedFor(db, { assetId, userId }) {
     if (!unavailable(err)) throw err;
     return { rows: [{ seconds: 0, sessions: 0, still_open: 0, open_age: null }] };
   });
-  const live = await liveLeaveIndex(db);
+  const addLive = measureAddsLiveFor(how);
+  const live = addLive ? await liveLeaveIndex(db) : new Map();
   return {
     seconds: (Number(rows[0].seconds) || 0)
-      + liveSeconds(rows[0].open_age, Date.now(), live.get(userId) || []),
+      + (addLive ? liveSeconds(rows[0].open_age, Date.now(), live.get(userId) || []) : 0),
     sessions: Number(rows[0].sessions) || 0,
     open: Number(rows[0].still_open) > 0,
   };
@@ -1427,12 +1514,23 @@ async function cutover(db) {
 // breakdown. A round still open counts up to now — that is elapsed-so-far, not
 // a clock, and nothing on screen ticks it.
 async function summary(db, assetId, assignmentId, assigneeId) {
-  /* Fetched once for the whole panel, and used for every live figure below —
-     see liveLeaveIndex. */
-  const liveIdx = await liveLeaveIndex(db);
+  /* THROUGH THE SHARED MEASURE (Prompt 85), like every other reader.
+     
+     Both queries in this function wrote out SUM(COALESCE(seconds, 0)) by hand,
+     which is the counted expression spelled rather than named — so the guard
+     that looks for RECORDED_SECONDS_SQL and ELAPSED_SECONDS_SQL walked straight
+     past them, and this panel went on showing working time while the Assets
+     List beside it showed elapsed. The equality test found it as "the rounds
+     sum to 82742s but the list says 86342s": one break hour, in a panel nobody
+     had thought to look at. The guard now matches the shape as well as the
+     name. */
+  const addLive = measureAddsLive();
+  /* Fetched once for the whole panel, and not at all when the measure already
+     includes the running session — see liveLeaveIndex. */
+  const liveIdx = addLive ? await liveLeaveIndex(db) : new Map();
   const { rows } = await askStamped(db, (stamp) =>
     `SELECT round,
-            SUM(COALESCE(seconds, 0)) AS seconds,
+            ${MEASURE_SQL('')} AS seconds,
             MIN(started_at) AS started_at,
             MAX(${stamp()}) AS ended_at,
             SUM(ended_at IS NULL) AS still_open,
@@ -1443,7 +1541,7 @@ async function summary(db, assetId, assignmentId, assigneeId) {
   const rounds = rows.map((r) => ({
     round: Number(r.round),
     seconds: (Number(r.seconds) || 0)
-      + liveSeconds(r.open_age, Date.now(), liveIdx.get(r.open_user_id) || []),
+      + (addLive ? liveSeconds(r.open_age, Date.now(), liveIdx.get(r.open_user_id) || []) : 0),
     startedAt: r.started_at || null,
     // An open round has no submit stamp yet. Reporting MAX(ended_at) there
     // would hand back the end of some earlier closed row in the same round,
@@ -1481,7 +1579,7 @@ async function summary(db, assetId, assignmentId, assigneeId) {
     : (assigneeId ? { sql: 'user_id = $1', value: assigneeId } : null);
   if (scope) {
     const { rows: mine } = await askStamped(db, (stamp) =>
-      `SELECT SUM(COALESCE(seconds, 0)) AS seconds,
+      `SELECT ${MEASURE_SQL('')} AS seconds,
               MIN(started_at) AS started_at,
               MAX(${stamp()}) AS ended_at,
               SUM(ended_at IS NULL) AS still_open,
@@ -1490,7 +1588,9 @@ async function summary(db, assetId, assignmentId, assigneeId) {
     [scope.value, assetId],
     { rows: [{ seconds: null, started_at: null, ended_at: null, still_open: 0, open_age: null }] });
     currentSeconds = (Number(mine[0].seconds) || 0)
-      + liveSeconds(mine[0].open_age, Date.now(), assigneeId ? (liveIdx.get(assigneeId) || []) : []);
+      + (addLive
+        ? liveSeconds(mine[0].open_age, Date.now(), assigneeId ? (liveIdx.get(assigneeId) || []) : [])
+        : 0);
     currentStamps = {
       startedAt: mine[0].started_at || null,
       submittedAt: Number(mine[0].still_open) > 0 ? null : (mine[0].ended_at || null),
@@ -1525,14 +1625,12 @@ async function totalsFor(db, assetIds) {
   if (!assetIds.length) return new Map();
   const { rows } = await askStamped(db, (stamp) =>
     `SELECT w.asset_id,
-            ${ELAPSED_SECONDS_SQL('w.')} AS seconds,
+            ${MEASURE_SQL('w.')} AS seconds,
             SUM(w.ended_at IS NULL) AS still_open,
             MIN(CASE WHEN w.user_id = a.assignee_id THEN w.started_at END) AS started_at,
             MAX(CASE WHEN w.user_id = a.assignee_id THEN ${stamp('w.')} END) AS ended_at,
             COUNT(DISTINCT CASE WHEN w.user_id = a.assignee_id THEN w.round END) AS rounds,
-            COALESCE(SUM(CASE WHEN w.user_id = a.assignee_id
-              THEN GREATEST(TIMESTAMPDIFF(SECOND, w.started_at,
-                COALESCE(w.ended_at, NOW())), 0) ELSE 0 END), 0) AS current_seconds,
+            ${MEASURE_SQL_WHEN('w.user_id = a.assignee_id', 'w.')} AS current_seconds,
             MIN(CASE WHEN w.ended_at IS NULL THEN ${AGE('w.started_at')} END) AS open_age,
             MIN(CASE WHEN w.ended_at IS NULL THEN w.user_id END) AS open_user_id,
             MIN(CASE WHEN w.ended_at IS NULL AND w.user_id = a.assignee_id
@@ -1555,18 +1653,22 @@ async function totalsFor(db, assetIds) {
     [assetIds]
   );
   const heldBy = new Map(heldRows.map((r) => [r.asset_id, describePause(r)]));
-  /* One query for the whole list, not one per asset — see liveLeaveIndex. */
-  const liveIdx = await liveLeaveIndex(db);
+  const addLive = measureAddsLive();
+  /* One query for the whole list, not one per asset — see liveLeaveIndex. And
+     not asked at all when the measure does not need it. */
+  const liveIdx = addLive ? await liveLeaveIndex(db) : new Map();
   const now = Date.now();
 
   return new Map(rows.map((r) => [r.asset_id, {
-    /* NO liveSeconds() HERE ANY MORE (Prompt 83). It added the live part of an
-       open session as COUNTED working time on top of a COUNTED stored column,
-       which was self-consistent — and disagreed with every surface that says
-       "elapsed". The expressions above now measure the whole span, open rows
-       included, so there is nothing left to add and nothing to drift. */
-    seconds: Number(r.seconds) || 0,
-    currentSeconds: Number(r.current_seconds) || 0,
+    /* THE LIVE FIGURE ONLY WHEN THE MEASURE LEAVES IT OUT (Prompt 85). Working
+       time sums a cached column that is NULL until a session closes, so a
+       running session needs adding; elapsed already measured it from the
+       stamps, and adding anything would count it twice. measureAddsLive()
+       answers which, so this does not have to know. */
+    seconds: (Number(r.seconds) || 0)
+      + (addLive ? liveSeconds(r.open_age, now, liveIdx.get(r.open_user_id) || []) : 0),
+    currentSeconds: (Number(r.current_seconds) || 0)
+      + (addLive ? liveSeconds(r.current_open_age, now, liveIdx.get(r.open_user_id) || []) : 0),
     open: Number(r.still_open) > 0,
     startedAt: r.started_at || null,
     submittedAt: Number(r.still_open) > 0 ? null : (r.ended_at || null),
@@ -1598,11 +1700,20 @@ async function totalsFor(db, assetIds) {
 async function roundsFor(db, assetIds) {
   if (!assetIds.length) return new Map();
   const { rows } = await db.query(
-    /* THE SAME MEASURE AS THE TOTAL ABOVE (Prompt 83), or the breakdown would
-       not add up to the figure it explains — which is the whole purpose of
-       offering a breakdown at all. */
+    /* THE SAME MEASURE AS EVERY OTHER SURFACE (Prompt 85), through the one
+       function that decides it. This query is what Profit & Loss costs each
+       round from, so its measure is the studio's definition of time spent and
+       not a choice made here.
+       
+       I had this as elapsed for one commit, to match a total that was itself
+       wrong, and tests/time-spent-total.test.js said why in a comment that
+       predates all of this: "Summing rounds must not put back what the
+       recording schedule took out ... a check that nothing along the way
+       re-derives the number from the stamps." Under the default setting it
+       does not. Under 'elapsed' every surface re-derives together, which is
+       the studio's decision to make and its consequence to read. */
     `SELECT w.asset_id, w.round,
-            ${ELAPSED_SECONDS_SQL('w.')} AS seconds,
+            ${MEASURE_SQL('w.')} AS seconds,
             SUM(w.ended_at IS NULL) AS still_open,
             MIN(CASE WHEN w.ended_at IS NULL THEN ${AGE('w.started_at')} END) AS open_age,
             MIN(CASE WHEN w.ended_at IS NULL THEN w.user_id END) AS open_user_id,
@@ -1620,15 +1731,19 @@ async function roundsFor(db, assetIds) {
     return { rows: [] };
   });
 
-  const liveIdx = await liveLeaveIndex(db);
+  const addLive = measureAddsLive();
+  const liveIdx = addLive ? await liveLeaveIndex(db) : new Map();
   const now = Date.now();
   const byAsset = new Map();
   for (const r of rows) {
     if (!byAsset.has(r.asset_id)) byAsset.set(r.asset_id, []);
     byAsset.get(r.asset_id).push({
       round: Number(r.round) || 0,
+      /* THE LIVE FIGURE ONLY WHEN THE MEASURE LEAVES IT OUT — the same pairing
+         as totalsFor above. Adding it on top of the elapsed expression was a
+         double count that shipped for exactly one commit. */
       seconds: (Number(r.seconds) || 0)
-        + liveSeconds(r.open_age, now, liveIdx.get(r.open_user_id) || []),
+        + (addLive ? liveSeconds(r.open_age, now, liveIdx.get(r.open_user_id) || []) : 0),
       open: Number(r.still_open) > 0,
       who: r.who || null,
     });
@@ -1750,4 +1865,5 @@ module.exports = {
      of recorded time rather than one per report. See the note above
      recordedFor. */
   RECORDED_SECONDS_SQL, ELAPSED_SECONDS_SQL, RECORDED_OPEN_AGE_SQL,
+  MEASURE_SQL, measureAddsLive, MEASURE_SQL_WHEN, MEASURE_SQL_FOR, measureAddsLiveFor,
 };

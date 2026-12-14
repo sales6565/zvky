@@ -73,6 +73,7 @@
 const sheets = require('./timesheets');
 const dayStatus = require('./day-status');
 const { assetDiscipline, disciplineLabel } = require('./asset-discipline');
+const workLog = require('./work-log');
 
 /* THE SCOPE THAT UNLOCKS EMAIL ADDRESSES, anywhere they appear.
  *
@@ -311,8 +312,13 @@ const DATASETS = [
       f('project_id', 'string', 'a.project_id', 'The project it belongs to.'),
       f('user_id', 'string', 'w.user_id', 'Who recorded the time.'),
       f('user_name', 'string', 'u.`name`', 'Their display name.'),
-      f('seconds', 'number', 'SUM(COALESCE(w.seconds, 0))',
-        'Measured seconds, summed over that person\'s closed sessions on that asset that day.'),
+      /* DEFERRED, so this API answers with the studio's CURRENT definition of
+         time spent rather than the one in force when the process booted —
+         Prompt 80's promise is that these numbers are the screens' numbers,
+         and Prompt 85 made the measure a setting. */
+      f('seconds', 'number', () => workLog.MEASURE_SQL('w.'),
+        'Measured seconds, summed over that person\'s sessions on that asset '
+        + 'that day, using the studio\'s "Time spent is measured as" setting.'),
       f('hours', 'number', null, 'The same figure in hours, rounded as the screens round it.'),
       f('sessions', 'number', 'COUNT(*)', 'How many separate stretches of work that was.'),
       f('rounds', 'string', 'GROUP_CONCAT(DISTINCT w.round ORDER BY w.round)',

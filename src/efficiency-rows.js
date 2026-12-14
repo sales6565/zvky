@@ -42,6 +42,8 @@
  * Delivery if it got there (assets carry no delivered_at column, so the date
  * comes from the deliver event), otherwise the last submission, which is the
  * bar for being in this report at all. */
+const workLog = require('./work-log');
+
 const FINISHED_AT = `COALESCE(
       (SELECT MAX(e.created_at) FROM asset_events e WHERE e.asset_id = a.id AND e.action = 'deliver'),
       (SELECT MAX(v.created_at) FROM asset_versions v WHERE v.asset_id = a.id))`;
@@ -66,7 +68,13 @@ const FILTERS = [
  * `contributors` counts the people who have held the asset, so a By User row
  * can say how much of its work was somebody else's.
  */
-const SELECT_SQL = `SELECT a.id, a.code, a.\`name\`, a.\`type\`, a.category, a.man_hours AS manHours,
+/* A FUNCTION, NOT A CONSTANT (Prompt 85), and the difference is the whole
+   point: this SELECT now asks workLog.MEASURE_SQL which expression to use, and
+   a module-level template literal would have asked ONCE, at require time,
+   freezing the studio's measure at whatever it was when the process booted. A
+   Super Admin moving the setting would then change every screen except this
+   one, until somebody restarted the server. */
+const selectSql = () => `SELECT a.id, a.code, a.\`name\`, a.\`type\`, a.category, a.man_hours AS manHours,
             a.status, a.assignee_id AS assigneeId, u.\`name\` AS assigneeName,
             a.project_id AS projectId, p.\`name\` AS projectName,
             p.client_id AS clientId, c.\`name\` AS clientName,
@@ -92,9 +100,15 @@ const SELECT_SQL = `SELECT a.id, a.code, a.\`name\`, a.\`type\`, a.category, a.m
              * from TL Review and there is no way back into that queue. */
             EXISTS(SELECT 1 FROM asset_events e
                     WHERE e.asset_id = a.id AND e.action = 'tl_send_to_client') AS skippedCd,
-            COALESCE((SELECT SUM(COALESCE(w.seconds, 0)) FROM work_sessions w
+            /* THE SHARED MEASURE (Prompt 85). The Efficiency report is one of
+               the screens that shows an asset's time, so it cannot have a
+               measure of its own — efficiency is time spent against bid hours,
+               and two definitions of "spent" are two efficiencies. Every
+               session feeding a finished efficiency row is closed, so there is
+               no live part missing. */
+            COALESCE((SELECT ${workLog.MEASURE_SQL('w.')} FROM work_sessions w
                        WHERE w.asset_id = a.id), 0) AS totalSeconds,
-            COALESCE((SELECT SUM(COALESCE(w.seconds, 0)) FROM work_sessions w
+            COALESCE((SELECT ${workLog.MEASURE_SQL('w.')} FROM work_sessions w
                        WHERE w.asset_id = a.id AND w.round = 1), 0) AS firstPassSeconds,
             /* Was any of this asset's time declared as a hold?
              *
@@ -152,7 +166,7 @@ async function rowsFor(db, { projectIds = [], query = {} } = {}) {
   if (query.from) add(`${FINISHED_AT} >= ?`, `${query.from} 00:00:00`);
   if (query.to) add(`${FINISHED_AT} <= ?`, `${query.to} 23:59:59`);
 
-  const { rows } = await db.query(`${SELECT_SQL}\n      WHERE ${where.join(' AND ')}`, params);
+  const { rows } = await db.query(`${selectSql()}\n      WHERE ${where.join(' AND ')}`, params);
 
   /* TWO FIELDS NORMALISED HERE, AND THIS IS THE WHOLE POINT OF THE FILE.
    *
@@ -183,4 +197,4 @@ async function rowsFor(db, { projectIds = [], query = {} } = {}) {
   }));
 }
 
-module.exports = { rowsFor, FINISHED_AT, FILTERS, SELECT_SQL };
+module.exports = { rowsFor, FINISHED_AT, FILTERS, selectSql };

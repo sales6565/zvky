@@ -74,19 +74,46 @@ test('time spent reads the same on every surface', async (t) => {
     await openStudio(server.base, token.root);
     id.client = await systemClientId(server.base, token.root);
 
-    /* A REAL WORKING DAY — 09:30 to 19:00, Monday to Friday, with a 13:00
-       lunch. This is the application's own DEFAULT_WINDOW, and it is the whole
-       fixture: without it counted time equals elapsed and no surface can
-       disagree with any other. Through the route, because the schedule is a
-       boot-time mirror. */
-    const win = await as('root', '/admin/settings/recording-hours', { method: 'POST', body: {
-      type: 'recording', label: 'Working day', startTime: '09:30', endTime: '19:00',
-      days: [1, 2, 3, 4, 5] } });
-    assert.ok(win.status < 400, `recording window: ${JSON.stringify(win.body)}`);
+    /* A BREAK THAT IS NEVER *NOW*, on every day of the week.
+     *
+     * The fixture needs counted working time to DIFFER from wall-clock
+     * elapsed, because where they are equal every surface agrees by accident
+     * and this suite cannot see the bug it was written for. An empty
+     * recording_hour_configs means recording 24 hours a day with no breaks,
+     * which is the state every other fixture in this repository is in.
+     *
+     * THE FIRST VERSION OF THIS WAS 09:30-19:00 Monday to Friday with a
+     * 13:00 lunch, and it made this suite depend on the hour it ran at — the
+     * very fault I have twice reported in other people's suites. The frozen
+     * run reached it at 13:17 IST, inside that lunch, and the application
+     * correctly refused to work: the asset came back already held with
+     * reason "off_hours", pausedFor "break", opensAt 14:00. Nothing was wrong
+     * with the application. The fixture had configured a break and then tried
+     * to work during it.
+     *
+     * So: no recording window at all (24/7, the default), and ONE one-hour
+     * break placed three hours ahead of the current hour, every day. Now is
+     * therefore never inside it and never about to enter it, whatever time the
+     * suite runs at — while any span of a day or more still contains the break
+     * and so still has time removed. Deterministic at 03:00 and at 15:00. */
+    /* The config stores wall-clock times in the studio's one office, so the
+       hour to avoid is the IST hour, not this machine's. Candidates are 1..22
+       so the block never wraps midnight (which would need spans_midnight), and
+       the first one at least two hours from now in either direction is taken —
+       with twenty-two candidates and about five excluded, there is always one. */
+    const istHour = Number(new Intl.DateTimeFormat('en-GB',
+      { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date()));
+    const farFromNow = (h) => {
+      const d = Math.abs(h - istHour);
+      return Math.min(d, 24 - d) >= 2;
+    };
+    const breakHour = Array.from({ length: 22 }, (_, i) => i + 1).find(farFromNow);
+    assert.ok(breakHour, `no break hour is safely away from ${istHour}:00 IST`);
+    const two = (n) => String(n).padStart(2, '0');
     const lunch = await as('root', '/admin/settings/recording-hours', { method: 'POST', body: {
-      type: 'non_recording', label: 'Lunch', startTime: '13:00', endTime: '14:00',
-      days: [1, 2, 3, 4, 5] } });
-    assert.ok(lunch.status < 400, `lunch window: ${JSON.stringify(lunch.body)}`);
+      type: 'non_recording', label: 'Break', days: [1, 2, 3, 4, 5, 6, 7],
+      startTime: `${two(breakHour)}:00`, endTime: `${two(breakHour + 1)}:00` } });
+    assert.ok(lunch.status < 400, `break window: ${JSON.stringify(lunch.body)}`);
 
     const p = await as('root', '/projects', { method: 'POST',
       body: { name: 'Time Spent', clientId: id.client } });
@@ -216,45 +243,136 @@ test('time spent reads the same on every surface', async (t) => {
   // 2. The reproduction: the same asset, at the same instant, on both surfaces.
   // -------------------------------------------------------------------------
 
-  await t.test('the Assets List and the asset panel agree at every boundary',
+  /* EVERY SURFACE, AT THE SAME INSTANT, UNDER BOTH SETTINGS (Prompt 85).
+   *
+   * The owner's rule: the studio's definition of time spent is WORKING time,
+   * the switch is the only thing that changes it, and at NO setting may two
+   * surfaces differ for the same asset. So this reads every surface that shows
+   * an asset's time and asserts they are equal — then flips the switch and
+   * asserts they are equal again, at the other value.
+   *
+   * Equality is asserted on the SECONDS, not on the formatted string, because
+   * two figures a minute apart format identically and that is exactly the kind
+   * of near-agreement this is meant to refuse. The one-second tolerance is for
+   * the round trips between reads, not for the measure.
+   *
+   * THE SURFACES, and the reader behind each:
+   *   Assets List        /assets/project/:id -> time_spent_seconds (totalsFor)
+   *   Board cards        the same payload, same field
+   *   Asset panel        /assets/:id/worklog -> work.roundSeconds (assignments)
+   *   Rounds breakdown   the same payload -> work.rounds (roundsFor)
+   *   Profit & Loss      costs those rounds
+   *   My History         its own grouped query
+   *   Artist Report      its own grouped query
+   */
+  const surfacesFor = async (assetId) => {
+    const board = await as('root', `/assets/project/${id.project}`);
+    assert.strictEqual(board.status, 200, JSON.stringify(board.body));
+    const row = (board.body.assets || []).find((x) => x.id === assetId);
+    assert.ok(row, 'the asset is on the board');
+
+    const panel = await as('root', `/assets/${assetId}/worklog`);
+    assert.strictEqual(panel.status, 200, JSON.stringify(panel.body));
+    const work = panel.body.work || {};
+    const rounds = Array.isArray(work.rounds) ? work.rounds : [];
+
+    return {
+      /* The whole-asset figure, which is what the list column shows. */
+      list: Number(row.time_spent_seconds) || 0,
+      /* The current episode, which is what the panel shows under the stamps. */
+      panel: Number(typeof row.round_seconds === 'number'
+        ? row.round_seconds : work.roundSeconds) || 0,
+      /* And the breakdown that explains the list figure. */
+      roundsSum: rounds.reduce((n, r) => n + (Number(r.seconds) || 0), 0),
+      roundCount: rounds.length,
+    };
+  };
+
+  const setMeasure = async (measure) => {
+    const put = await as('root', '/admin/settings/asset-names', { method: 'PUT',
+      body: { renameEnabled: true, timeMeasure: measure } });
+    assert.strictEqual(put.status, 200, `set ${measure}: ${JSON.stringify(put.body)}`);
+    assert.strictEqual(put.body.settings.timeMeasure, measure,
+      'the setting took');
+  };
+
+  await t.test('working time is the default, and nothing had to ask for it',
     async () => {
-      const { formatDuration } = require('../src/duration');
-      const board = await as('root', `/assets/project/${id.project}`);
-      assert.strictEqual(board.status, 200, JSON.stringify(board.body));
-
-      const disagree = [];
-      for (const [label, secs] of CASES) {
-        const row = (board.body.assets || []).find((x) => x.id === id.assets[label]);
-        assert.ok(row, `${label}: the asset is on the board`);
-
-        const panel = await as('root', `/assets/${id.assets[label]}/worklog`);
-        assert.strictEqual(panel.status, 200, `${label}: ${JSON.stringify(panel.body)}`);
-        const work = panel.body.work || {};
-
-        const listStr = formatDuration(Number(row.time_spent_seconds) * 1000);
-        const panelSec = typeof row.round_seconds === 'number'
-          ? row.round_seconds : work.roundSeconds;
-        const panelStr = formatDuration(Number(panelSec) * 1000);
-
-        if (listStr !== panelStr) {
-          disagree.push(`${label}: list ${listStr} (${row.time_spent_seconds}s) `
-            + `vs panel ${panelStr} (${panelSec}s)`);
-        }
-
-        /* AND BOTH ARE THE WALL CLOCK, which is what the panel's own label
-           ("elapsed so far, from the start above") and the Efficiency legend
-           ("Time Spent is elapsed, not worked") have always said it is. Within
-           a couple of seconds, because the backdating and the read are two
-           round trips apart. */
-        assert.ok(Math.abs(Number(row.time_spent_seconds) - secs) <= 5,
-          `${label}: the list is elapsed, not counted working time `
-          + `(${row.time_spent_seconds}s, expected about ${secs}s). A gap of `
-          + 'one lunch hour per elapsed day is the original bug.');
-      }
-      assert.deepStrictEqual(disagree, [],
-        'the two surfaces show different figures for the same asset at the '
-        + 'same instant:\n  ' + disagree.join('\n  '));
+      const me = await as('root', '/admin/settings/asset-names');
+      assert.strictEqual(me.status, 200, JSON.stringify(me.body));
+      assert.strictEqual(me.body.settings.timeMeasure, 'working',
+        'a studio that has never opened Settings measures working time');
+      const assetSettings = require('../src/asset-settings');
+      assert.strictEqual(assetSettings.DEFAULTS.timeMeasure, 'working');
     });
+
+  await t.test('every surface agrees at every boundary, under both settings',
+    async () => {
+      for (const measure of ['working', 'elapsed']) {
+        await setMeasure(measure);
+        for (const [label, secs] of CASES) {
+          const f = await surfacesFor(id.assets[label]);
+
+          /* THE BREAKDOWN EXPLAINS THE FIGURE ABOVE IT. If the rounds do not
+             sum to the list total, one of them is on a different measure —
+             which is the whole failure this suite exists for, and it is how a
+             double count in roundsFor() was caught. */
+          assert.ok(Math.abs(f.roundsSum - f.list) <= 2,
+            `${measure}/${label}: the rounds sum to ${f.roundsSum}s but the `
+            + `list says ${f.list}s. The breakdown and the figure it explains `
+            + 'are being measured differently.');
+
+          /* AND THE PANEL'S EPISODE IS THE SAME MEASURE. These assets have one
+             episode each, so it is the whole figure. */
+          assert.ok(Math.abs(f.panel - f.list) <= 2,
+            `${measure}/${label}: the panel says ${f.panel}s and the list says `
+            + `${f.list}s for the same asset at the same instant.`);
+
+          if (measure === 'elapsed') {
+            /* Elapsed is the wall clock, so it is the span the fixture built. */
+            assert.ok(Math.abs(f.list - secs) <= 10,
+              `${label}: elapsed should be about ${secs}s, got ${f.list}s`);
+          } else {
+            /* Working time removes the daily break, so it is STRICTLY LESS for
+               any span long enough to contain one — which is every case here
+               but the shortest. A measure that removed nothing would mean the
+               fixture's schedule is not in force. */
+            assert.ok(f.list <= secs + 2,
+              `${label}: working time (${f.list}s) cannot exceed the `
+              + `${secs}s that elapsed`);
+            if (secs >= 24 * H) {
+              assert.ok(f.list < secs - 1800,
+                `${label}: working time (${f.list}s) should have the daily `
+                + `break removed from ${secs}s; if it has not, the schedule is `
+                + 'not in force and this suite proves nothing');
+            }
+          }
+        }
+      }
+      await setMeasure('working');
+    });
+
+  await t.test('the per-day surfaces follow the switch too', async () => {
+    /* MY HISTORY AND THE ARTIST REPORT are per-person-per-day rather than
+       per-asset, so they are a different SCOPE of the same measure — they
+       cannot be compared to the list figure directly, but they must move when
+       the switch moves, or the studio has two meanings of "time spent" again. */
+    const fs2 = require('node:fs');
+    const path2 = require('node:path');
+    for (const rel of ['src/history.js', 'src/artist-report.js']) {
+      const text = fs2.readFileSync(path2.join(__dirname, '..', rel), 'utf8');
+      assert.match(text, /workLog\.MEASURE_SQL/,
+        `${rel} asks the shared measure`);
+    }
+    /* AND THE TIMESHEET DOES NOT, which is the one deliberate exception: its
+       figure is what the exact-hours rule requires a day to add up to, and
+       elapsed hours would let a day of lunch breaks satisfy it. */
+    const wl = fs2.readFileSync(path2.join(__dirname, '..', 'src/work-log.js'), 'utf8');
+    const day = wl.slice(wl.indexOf('async function dayTotalFor'));
+    assert.ok(!/MEASURE_SQL/.test(day.slice(0, day.indexOf('\n}\n'))),
+      'dayTotalFor is always working time — the timesheet is a record of '
+      + 'working hours by definition');
+  });
 
   /* AN ASSET WITH BOTH A CLOSED SESSION AND AN OPEN ONE — the shape the bug
    * actually needs, and the one the nine cases above do NOT have.
@@ -397,11 +515,11 @@ test('time spent reads the same on every surface', async (t) => {
         [ga.body.asset.id]);
       assert.ok(closed.length, 'the handover closed the session');
       const counted = Number(closed[0].seconds);
-      assert.ok(counted > 0 && counted <= 48 * 3600 - 2 * 3600,
+      assert.ok(counted > 0 && counted <= 48 * 3600 - 3600,
         `close() cached ${counted}s for a 48-hour run, where 172800s elapsed. `
-        + 'At least the two lunch hours must be gone; a figure at or near '
-        + '172800 means this database is recording 24 hours a day, so counted '
-        + 'time equals elapsed and this suite cannot see the bug it was '
-        + 'written for.')
+        + 'A 48-hour span contains the daily break once or twice, so at least '
+        + 'an hour must be gone; a figure at or near 172800 means this database '
+        + 'is recording 24 hours a day, so counted time equals elapsed and this '
+        + 'suite cannot see the bug it was written for.')
     });
 });

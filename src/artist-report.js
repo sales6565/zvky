@@ -244,7 +244,7 @@ async function build(db, user, query = {}, { page = 1, pageSize = PAGE_SIZE, all
   const assetIds = [...new Set(rows.map((r) => r.assetId))];
   const recorded = assetIds.length ? await db.query(
     `SELECT w.asset_id, w.user_id,
-            ${workLog.RECORDED_SECONDS_SQL()} AS seconds,
+            ${workLog.MEASURE_SQL()} AS seconds,
             ${workLog.RECORDED_OPEN_AGE_SQL()} AS open_age
        FROM work_sessions w
       WHERE w.asset_id IN ($1)

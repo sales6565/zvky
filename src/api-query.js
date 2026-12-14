@@ -234,9 +234,15 @@ function build(dataset, parsed, { projectIds = null } = {}) {
     (dataset.groupBy ? having : where).push(clause);
   }
 
+  /* A FIELD'S EXPRESSION MAY BE DEFERRED (Prompt 85). Most are plain strings
+     written once in the registry; a few must be built per request, because
+     what they measure is a studio setting a Super Admin can move while the
+     process runs. A string frozen at require time would make this API the one
+     reader that kept answering with yesterday's definition. */
   const selected = parsed.fields
     .filter((field) => field.sql)
-    .map((field) => `${field.sql} AS \`${field.name}\``);
+    .map((field) => `${typeof field.sql === 'function' ? field.sql() : field.sql} `
+      + `AS \`${field.name}\``);
   /* THE KEY IS ALWAYS SELECTED, under a reserved name, even when it is not an
      allowlisted field — the next cursor is built from it. `__key` cannot
      collide with a field name because the serialiser only ever emits names

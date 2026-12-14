@@ -696,19 +696,91 @@ test('MUTATION 2b — nothing sums raw working time behind the counter\'s back',
      WINDOWS. A mutant that dropped the argument from any one of them would
      over-count exactly one screen, which is the shape of bug this asserts
      against. */
-  for (const fn of ['recordedFor', 'summary', 'totalsFor', 'roundsFor']) {
-    const body = src.slice(src.indexOf(`async function ${fn}`));
-    const end = body.indexOf('\n}\n');
-    assert.match(body.slice(0, end), /liveLeaveIndex|liveIdx|live\.get/,
-      `${fn} reads the leave index`);
+  /* NO SURFACE NAMES AN EXPRESSION (Prompt 85).
+   *
+   * This replaces a guard that listed which readers used which of the two
+   * expressions, because that list was the bug: a reader free to name an
+   * expression is a reader free to disagree with the next one, and Prompt 83
+   * had three of them hard-coded to elapsed while Profit & Loss summed the
+   * counted column. The rule now is that every reader asks MEASURE_SQL (or its
+   * conditional form) and the studio's setting decides — so there is nothing
+   * left for a reader to get wrong.
+   *
+   * MEASURE_SQL_FOR is the one named-measure escape, for a caller that must
+   * have a particular measure whatever the setting says. */
+  const ONE_MEASURE = [
+    ['src/work-log.js', ['totalsFor', 'roundsFor']],
+  ];
+  for (const [, fns] of ONE_MEASURE) {
+    for (const fn of fns) {
+      const body = src.slice(src.indexOf(`async function ${fn}`));
+      const end = body.indexOf('\n}\n');
+      const text = body.slice(0, end);
+      assert.match(text, /MEASURE_SQL/,
+        `${fn} asks the shared measure rather than naming an expression`);
+      assert.ok(!/\b(?:RECORDED|ELAPSED)_SECONDS_SQL\(/.test(text),
+        `${fn} names an expression directly, so it can disagree with every `
+        + 'other surface the moment the setting moves');
+      /* AND THE PAIRING, which is what a double count comes from: the live
+         figure is added if and only if the chosen measure leaves it out. */
+      assert.match(text, /measureAddsLive\(\)/,
+        `${fn} must gate its live figure on the measure: working time sums a `
+        + 'cached column that is NULL while a session runs, elapsed already '
+        + 'measured it from the stamps');
+    }
   }
+
+  /* AND NO OTHER MODULE MAY NAME ONE EITHER. */
+  const fs2 = require('node:fs');
+  const path2 = require('node:path');
+  const root2 = path2.join(__dirname, '..');
+  const offenders = [];
+  for (const dir of ['src', 'src/routes']) {
+    for (const f of fs2.readdirSync(path2.join(root2, dir))) {
+      if (!f.endsWith('.js')) continue;
+      const rel = path2.posix.join(dir, f);
+      if (rel === 'src/work-log.js') continue;
+      const text = fs2.readFileSync(path2.join(root2, rel), 'utf8');
+      text.split('\n').forEach((line, i) => {
+        const bare = line.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '');
+        if (/^\s*\*/.test(line)) return;
+        /* THE NAME *AND* THE SHAPE. A guard that looked only for the two
+           named constants walked straight past summary()'s two hand-written
+           SUM(COALESCE(seconds, 0)) expressions, and that panel went on
+           showing working time while the Assets List beside it showed
+           elapsed. Spelling an expression out is the same offence as naming
+           the wrong one. */
+        if (/\b(?:RECORDED|ELAPSED)_SECONDS_SQL\(/.test(bare)
+          || /SUM\(\s*COALESCE\(\s*(?:\w+\.)?seconds\b/i.test(bare)
+          /* INSIDE A SUM, and only inside one. A bare TIMESTAMPDIFF over
+             started_at is a session's AGE — "how long has this clock been
+             running right now" — which src/day-status.js asks three times for
+             the idle and follow-up logic. An age is not a measure of work
+             done: it has no closed rows to intersect with a schedule, and no
+             setting should change the answer to "is this person's timer
+             running". Only a SUM over sessions is a time-spent figure. */
+          || /SUM\([^;]*TIMESTAMPDIFF\(\s*SECOND\s*,\s*(?:\w+\.)?started_at/i.test(bare)) {
+          offenders.push(`${rel}:${i + 1}: ${line.trim()}`);
+        }
+      });
+    }
+  }
+  assert.deepStrictEqual(offenders, [],
+    'a surface is naming a time expression instead of asking MEASURE_SQL, so '
+    + 'it can disagree with every other surface:\n  ' + offenders.join('\n  '));
+
   /* EVERY CALL CARRIES ITS WINDOWS — asserted over every line that invokes the
      function, with the definition itself excluded by its parameter list. A
      mutant that dropped the third argument from any one of them would
      over-count exactly one screen, which is the shape of bug this guards. */
   const live = src.split('\n')
-    .filter((line) => /liveSeconds\(/.test(line) && !/function liveSeconds/.test(line));
-  assert.ok(live.length >= 6, `found ${live.length} live-figure calls to check`);
+    /* Prose is not a call. This filter counted a COMMENT saying "NO
+       liveSeconds() HERE ANY MORE" as a call site and then failed on it, which
+       is a guard tripping over the explanation for why it should not. */
+    .filter((line) => /(?:^|[^A-Za-z.])liveSeconds\(/.test(line)
+      && !/function liveSeconds/.test(line)
+      && !/^\s*(?:\/[/*]|\*)/.test(line));
+  assert.ok(live.length >= 3, `found ${live.length} live-figure calls to check`);
   for (const call of live) {
     assert.match(call, /(liveIdx|live)\.get\(/, `a live figure without its windows: ${call.trim()}`);
   }

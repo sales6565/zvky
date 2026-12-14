@@ -114,8 +114,8 @@ async function buildReport(req) {
   const assetIds = prepared.map((r) => r.id);
   const { rows: contributions } = assetIds.length ? await db.query(
     `SELECT w.asset_id AS assetId, w.user_id AS userId, u.\`name\` AS userName,
-            SUM(COALESCE(w.seconds, 0)) AS seconds,
-            SUM(CASE WHEN w.round = 1 THEN COALESCE(w.seconds, 0) ELSE 0 END) AS firstPassSeconds
+            ${workLog.MEASURE_SQL('w.')} AS seconds,
+            ${workLog.MEASURE_SQL_WHEN('w.round = 1', 'w.')} AS firstPassSeconds
        FROM work_sessions w
        LEFT JOIN users u ON u.id = w.user_id
       WHERE w.asset_id IN ($1) AND w.user_id IS NOT NULL

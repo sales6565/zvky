@@ -28,7 +28,10 @@
  * redeploy and nobody signing out.
  */
 
-const DEFAULTS = { renameEnabled: true };
+/* THE TWO ANSWERS, named once. */
+const MEASURES = ['working', 'elapsed'];
+
+const DEFAULTS = { renameEnabled: true, timeMeasure: 'working' };
 
 let cache = { ...DEFAULTS, updatedBy: null, updatedByName: null, updatedAt: null };
 let loaded = false;
@@ -37,7 +40,8 @@ async function load(db) {
   let rows = [];
   try {
     ({ rows } = await db.query(
-      `SELECT s.rename_enabled AS rename_enabled, s.updated_by AS by_id,
+      `SELECT s.rename_enabled AS rename_enabled, s.time_measure AS time_measure,
+              s.updated_by AS by_id,
               u.\`name\` AS by_name, s.updated_at AS at
          FROM asset_settings s
          LEFT JOIN users u ON u.id = s.updated_by
@@ -58,6 +62,11 @@ async function load(db) {
        otherwise, which is what makes "a Super Admin switched it off" a fact
        rather than an absence. */
     renameEnabled: row ? Boolean(Number(row.rename_enabled)) : DEFAULTS.renameEnabled,
+    /* AN UNRECOGNISED VALUE IS THE DEFAULT, not an error thrown on every read.
+       A row written by a newer version, or by hand, must not stop the studio
+       seeing its hours — and 'working' is the answer that changes no money. */
+    timeMeasure: row && MEASURES.includes(String(row.time_measure))
+      ? String(row.time_measure) : DEFAULTS.timeMeasure,
     updatedBy: row ? row.by_id || null : null,
     updatedByName: row ? row.by_name || null : null,
     updatedAt: row ? row.at || null : null,
@@ -72,8 +81,16 @@ const isLoaded = () => loaded;
    because the switch can move while the process runs. */
 const renameEnabled = () => cache.renameEnabled;
 
+/* HOW TIME SPENT IS MEASURED, asked fresh every time for the same reason: a
+   Super Admin can move it while the process runs, and a figure captured at boot
+   would make one screen disagree with the next. */
+const timeMeasure = () => cache.timeMeasure;
+const measuresElapsed = () => cache.timeMeasure === 'elapsed';
+
 const current = () => ({
   renameEnabled: cache.renameEnabled,
+  timeMeasure: cache.timeMeasure,
+  measures: [...MEASURES],
   updatedBy: cache.updatedBy,
   updatedByName: cache.updatedByName || null,
   updatedAt: cache.updatedAt,
@@ -84,13 +101,25 @@ const current = () => ({
    sent at all". An absent field keeps what the studio already chose rather than
    reading as false: a PUT that forgot the field must not switch a feature off. */
 function validate(input) {
-  const raw = (input || {}).renameEnabled;
+  const body = input || {};
+  const raw = body.renameEnabled;
   if (raw === undefined || raw === null) {
     return { ok: false, status: 422, errors: [{ field: 'renameEnabled',
       message: 'Say whether asset name editing is on or off.' }] };
   }
   const on = raw === true || raw === 1 || raw === '1' || raw === 'true';
-  return { ok: true, value: on };
+
+  /* ABSENT KEEPS WHAT THE STUDIO CHOSE, as for the switch above: a PUT that
+     forgot the field must not quietly change what the studio bills. */
+  let measure = cache.timeMeasure;
+  if (body.timeMeasure !== undefined && body.timeMeasure !== null) {
+    measure = String(body.timeMeasure);
+    if (!MEASURES.includes(measure)) {
+      return { ok: false, status: 422, errors: [{ field: 'timeMeasure',
+        message: `Time spent is measured as ${MEASURES.join(' or ')}.` }] };
+    }
+  }
+  return { ok: true, value: on, measure };
 }
 
 async function save(db, input, userId) {
@@ -98,11 +127,12 @@ async function save(db, input, userId) {
   if (!checked.ok) return { ok: false, status: checked.status, errors: checked.errors };
   const before = current();
   await db.query(
-    `INSERT INTO asset_settings (id, rename_enabled, updated_by)
-     VALUES (1, $1, $2)
+    `INSERT INTO asset_settings (id, rename_enabled, time_measure, updated_by)
+     VALUES (1, $1, $2, $3)
      ON DUPLICATE KEY UPDATE rename_enabled = VALUES(rename_enabled),
+                             time_measure = VALUES(time_measure),
                              updated_by = VALUES(updated_by)`,
-    [checked.value ? 1 : 0, userId || null]
+    [checked.value ? 1 : 0, checked.measure, userId || null]
   );
   await load(db);
   return { ok: true, before, settings: current() };
@@ -110,6 +140,8 @@ async function save(db, input, userId) {
 
 /* One line a person reads, for the audit trail — the job timesheet-settings'
    summarise() and chat-settings' describeAttachmentPolicy() do, same reason. */
-const summarise = (s) => `asset name editing ${s.renameEnabled ? 'on' : 'off'}`;
+const summarise = (s) => `asset name editing ${s.renameEnabled ? 'on' : 'off'}, `
+  + `time spent measured as ${s.timeMeasure === 'elapsed' ? 'elapsed' : 'working time'}`;
 
-module.exports = { DEFAULTS, load, isLoaded, current, renameEnabled, validate, save, summarise };
+module.exports = { DEFAULTS, MEASURES, load, isLoaded, current, renameEnabled,
+  timeMeasure, measuresElapsed, validate, save, summarise };

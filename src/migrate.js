@@ -4089,9 +4089,29 @@ async function ensureAssetRename(db, log) {
       updated_by      CHAR(36)    NULL,
       updated_at      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`));
+  /* HOW TIME SPENT IS MEASURED (Prompt 85), as a string and not a boolean: a
+     third answer is a row and not a schema change, and 'working'/'elapsed'
+     reads in a database dump without anybody having to remember which way the
+     flag pointed.
+     
+     THE DEFAULT IS 'working'. The studio's own definition of time spent is the
+     part of the span that falls inside its working hours — lunch, weekly offs,
+     holidays and leave all removed — and that is what Profit & Loss has always
+     costed. 'elapsed' is the wall clock, and choosing it changes what the
+     studio bills. */
+  const [column] = (await db.query(
+    "SHOW COLUMNS FROM asset_settings LIKE 'time_measure'"
+  )).rows;
+  if (!column) {
+    await db.query("ALTER TABLE asset_settings ADD COLUMN time_measure "
+      + "VARCHAR(16) NOT NULL DEFAULT 'working'");
+    log('Schema: asset_settings.time_measure added — time spent is working time.');
+  }
+
   const { rows } = await db.query('SELECT id FROM asset_settings WHERE id = 1');
   if (rows.length) return;
-  await db.query('INSERT INTO asset_settings (id, rename_enabled) VALUES (1, 1)');
+  await db.query("INSERT INTO asset_settings (id, rename_enabled, time_measure) "
+    + "VALUES (1, 1, 'working')");
   log('Schema: asset_settings created — asset name editing is on.');
 }
 
