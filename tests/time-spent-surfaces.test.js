@@ -256,6 +256,88 @@ test('time spent reads the same on every surface', async (t) => {
         + 'same instant:\n  ' + disagree.join('\n  '));
     });
 
+  /* AN ASSET WITH BOTH A CLOSED SESSION AND AN OPEN ONE — the shape the bug
+   * actually needs, and the one the nine cases above do NOT have.
+   *
+   * Every asset above is running on a single OPEN session, and for an open
+   * session the old mixed expression
+   *
+   *     SUM(COALESCE(seconds, TIMESTAMPDIFF(SECOND, started_at, NOW())))
+   *
+   * has a NULL `seconds` to coalesce away, so it falls through to the raw
+   * TIMESTAMPDIFF and gives exactly what the fixed expression gives. The nine
+   * boundary cases therefore cannot tell the two apart: a mutation restoring
+   * the mixed form passed all of them, which is how this gap was found.
+   *
+   * The mix only appears once one session on the asset has been CLOSED, because
+   * close() caches that session's COUNTED seconds into the column the COALESCE
+   * prefers. Then one figure is part cached-counted and part wall-clock while
+   * the other is wall-clock throughout — which is the owner's CHR-028 exactly:
+   * an asset in progress that had been put down and picked up again.
+   *
+   * So: run it for 48 hours, put it down (closing the session), pick it up
+   * again, and backdate the second session by 12. Elapsed is 60 hours. The
+   * mixed form reads 58 — two lunch hours short, on the closed session only. */
+  await t.test('an asset put down and picked up again still agrees with itself',
+    async () => {
+      const { formatDuration } = require('../src/duration');
+      const mk = await as('root', '/users', { method: 'POST', body: {
+        name: 'Mix', email: 'mix@ts.test', role: 'game_artist', password: PASSWORD } });
+      assert.strictEqual(mk.status, 201, JSON.stringify(mk.body));
+      const a = await as('root', `/assets/project/${id.project}`, { method: 'POST',
+        body: { name: 'A_mix', type: 'prop', assigneeId: mk.body.user.id } });
+      assert.strictEqual(a.status, 201, JSON.stringify(a.body));
+      const aid = a.body.asset.id;
+
+      const mTok = (await call('/auth/login', { method: 'POST', body: {
+        email: 'mix@ts.test', password: PASSWORD } })).body.token;
+      const st = await api(server.base, `/assets/${aid}/start`, { method: 'POST', token: mTok });
+      assert.ok(st.status === 200 || st.status === 201, JSON.stringify(st.body));
+      await q('UPDATE work_sessions SET started_at = NOW() - INTERVAL 48 HOUR WHERE asset_id = ?',
+        [aid]);
+      await q('UPDATE asset_assignments SET assigned_at = NOW() - INTERVAL 48 HOUR WHERE asset_id = ?',
+        [aid]);
+
+      /* PUT DOWN THROUGH THE REAL ROUTE, so close() caches counted seconds. */
+      const down = await as('root', `/assets/${aid}/hold`, { method: 'POST', body: {} });
+      assert.strictEqual(down.status, 200, `hold: ${JSON.stringify(down.body)}`);
+      const cached = await q(
+        'SELECT seconds FROM work_sessions WHERE asset_id = ? AND ended_at IS NOT NULL', [aid]);
+      assert.ok(cached.length === 1, 'exactly one session was closed');
+      assert.ok(Number(cached[0].seconds) < 48 * 3600,
+        `the closed session cached counted seconds (${cached[0].seconds}s of 172800s), `
+        + 'which is what the mixed expression would prefer over the wall clock');
+
+      /* AND PICKED UP AGAIN. */
+      const up = await as('root', `/assets/${aid}/resume`, { method: 'POST', body: {} });
+      assert.strictEqual(up.status, 200, `resume: ${JSON.stringify(up.body)}`);
+      await q('UPDATE work_sessions SET started_at = NOW() - INTERVAL 12 HOUR '
+        + 'WHERE asset_id = ? AND ended_at IS NULL', [aid]);
+
+      const board = await as('root', `/assets/project/${id.project}`);
+      const row = (board.body.assets || []).find((x) => x.id === aid);
+      assert.ok(row, 'the asset is on the board');
+      const panel = await as('root', `/assets/${aid}/worklog`);
+      assert.strictEqual(panel.status, 200, JSON.stringify(panel.body));
+      const work = panel.body.work || {};
+
+      const listSec = Number(row.time_spent_seconds);
+      const panelSec = Number(typeof row.round_seconds === 'number'
+        ? row.round_seconds : work.roundSeconds);
+      assert.strictEqual(formatDuration(listSec * 1000), formatDuration(panelSec * 1000),
+        `the list says ${formatDuration(listSec * 1000)} (${listSec}s) and the panel says `
+        + `${formatDuration(panelSec * 1000)} (${panelSec}s) for the same asset at the same `
+        + 'instant. One of them is mixing this asset\'s cached COUNTED seconds for its '
+        + 'closed session with the wall clock for its open one.');
+
+      /* AND BOTH ARE THE WALL CLOCK: 48 hours put down plus 12 since, not 58. */
+      for (const [label, secs] of [['list', listSec], ['panel', panelSec]]) {
+        assert.ok(Math.abs(secs - 60 * 3600) <= 60,
+          `the ${label} reads ${secs}s where 216000s (60h) elapsed. A figure near `
+          + '208800s is the closed session counted rather than elapsed.');
+      }
+    });
+
   await t.test('the schedule really is in force, so the fixture can see the bug',
     async () => {
       /* THE GUARD ON THE FIXTURE ITSELF. If the recording-hours windows did
