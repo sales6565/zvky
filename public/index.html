@@ -6959,6 +6959,70 @@ function projectBadge(p){
   if(projectOnHold(p)) return '<span class="badge badge-hold">on hold</span>';
   return '';
 }
+/* THE HELD-PROJECT BANNER, above every board and asset list for that project.
+ *
+ * The badge above is enough on a row in a list of projects, where the reader is
+ * already looking at project-level facts. It is not enough on the board, where
+ * somebody has come to work: the first thing they will do is press Accept and
+ * Start, and the refusal they would get is a far worse way to learn that the
+ * studio paused this project than a line at the top saying so, with who paused
+ * it, when, and why.
+ *
+ * Warning colours, not error ones: a hold is a decision somebody made on
+ * purpose, not a fault. */
+function holdBannerHTML(p){
+  if(!p || !projectOnHold(p)) return '';
+  /* THE REASON AND THE DATE, AND NOT WHO. The project rows this reads come from
+     visibleProjects(), which is `SELECT * FROM projects` and is read by every
+     screen in the application — adding a LEFT JOIN on users to it for one line
+     of one banner is the wrong trade. Whoever held it is named in the Admin
+     Dashboard's On Hold panel and in the project's own hold log below, both of
+     which already join for it. */
+  const at = p.heldAt ? ` on ${escapeHTML(when(p.heldAt))}` : '';
+  const why = p.holdReason ? ` — ${escapeHTML(p.holdReason)}` : '';
+  /* THE LOG LIVES HERE, and not in a project detail panel, because there is no
+     project detail panel: a project's own surface in this application IS its
+     board. Somebody asking "why is my work paused, and since when" is standing
+     in front of this banner when they ask it, so the history is one disclosure
+     away from the sentence that prompted the question. Open on demand — the
+     log is a second request, and most readers only want the first line. */
+  return `<div class="ip-banner open"><strong>This project is on Hold</strong>${at}${why}.
+    No timer can be started on its assets until it is taken off Hold. Reviews, comments,
+    uploads and submissions already in flight are unaffected.
+    <details class="hold-log" data-project="${p.id}" style="margin-top:7px;">
+      <summary style="cursor:pointer;">Hold history</summary>
+      <div class="hold-log-body" style="margin-top:6px;">Loading…</div>
+    </details></div>`;
+}
+
+/* The hold log, fetched the first time somebody opens the disclosure. Visible
+   to anybody who can see the project — being told why your own work stopped is
+   not an administrative privilege, which is the argument the route makes too. */
+function wireHoldBanner(){
+  document.querySelectorAll('details.hold-log').forEach(d=>{
+    if(d.dataset.wired) return;
+    d.dataset.wired = '1';
+    d.addEventListener('toggle', async ()=>{
+      if(!d.open || d.dataset.loaded) return;
+      d.dataset.loaded = '1';
+      const body = d.querySelector('.hold-log-body');
+      try{
+        const out = await api(`/projects/${d.dataset.project}/hold-log`);
+        const log = out.log || [];
+        body.innerHTML = log.length ? log.map(e=>{
+          const who = e.userName ? escapeHTML(e.userName) : 'somebody no longer here';
+          const stamp = e.at ? escapeHTML(when(e.at)) : '';
+          const why = e.reason ? `: ${escapeHTML(e.reason)}` : '';
+          return `<div>${e.action === 'hold' ? 'Held' : 'Taken off Hold'} by ${who} on ${stamp}${why}</div>`;
+        }).join('') : '<div>Nothing recorded.</div>';
+      }catch(err){
+        d.dataset.loaded = '';
+        body.textContent = err.message;
+      }
+    });
+  });
+}
+
 /* The projects the Project picker should offer right now. With no clients to
    group by — a role without client.view — that is simply all of them. */
 function projectsForContext(){
@@ -10437,8 +10501,12 @@ function renderBoard(){
     boardLens = arrivalLens(pool, boardLensArrival, boardLens);
     boardLensArrival = null;
   }
-  if(state.assets.length && !pool.length){ el.innerHTML = `<div class="empty">No assets match your filters.</div>`; return; }
-  if(!state.assets.length){ el.innerHTML = `<div class="empty">${emptyBoardReason()}</div>`; return; }
+  /* THE HOLD BANNER GOES ON EVERY ONE OF THIS FUNCTION'S FOUR EXITS, the empty
+     ones included: "No assets match your filters" above a project the studio
+     has paused is the least useful thing this screen could say. */
+  const heldBanner = holdBannerHTML(currentProject());
+  if(state.assets.length && !pool.length){ el.innerHTML = heldBanner + `<div class="empty">No assets match your filters.</div>`; wireHoldBanner(); return; }
+  if(!state.assets.length){ el.innerHTML = heldBanner + `<div class="empty">${emptyBoardReason()}</div>`; wireHoldBanner(); return; }
 
   /* The counts are of the POOL, so they say how many rows clicking the other
      sub-tab would actually show — the same rule the Assets List states for its
@@ -10452,20 +10520,22 @@ function renderBoard(){
   /* Empty is about THIS lens, and says which one, because an empty board under
      a sub-tab somebody did not deliberately choose reads as a broken screen. */
   if(!assets.length){
-    el.innerHTML = lensTabs + `<div class="empty">Nothing in ${
+    el.innerHTML = heldBanner + lensTabs + `<div class="empty">Nothing in ${
       escapeHTML((BOARD_LENS.find(l=>l.id===boardLens)||BOARD_LENS[0]).label)
     } here. The other tab above has the rest of this project.</div>`;
     wireBoardLens(el);
+    wireHoldBanner();
     return;
   }
   /* boardColumns(), not visibleStatuses(), and boardColumnOf(), not a.status ===
      s.id. One answer per asset is what keeps a card out of two columns; see the
      note on BOARD_EXTRA_COLUMNS. */
-  el.innerHTML = lensTabs + `<div class="board">${boardColumns().map(s=>{
+  el.innerHTML = heldBanner + lensTabs + `<div class="board">${boardColumns().map(s=>{
     const inCol = assets.filter(a=>boardColumnOf(a)===s.id);
     return `<div class="column" data-status="${s.id}"><div class="col-head"><span class="chip" style="background:${s.color}"></span><span class="title">${s.label}</span><span class="count">${inCol.length}</span></div>${inCol.map(cardHTML).join('')}</div>`;
   }).join('')}</div>`;
   wireBoardLens(el);
+  wireHoldBanner();
   document.querySelectorAll('.card').forEach(c=>c.addEventListener('click', ()=>openDrawer(c.dataset.id)));
   document.querySelectorAll('.card').forEach(c=>{
     c.addEventListener('dragstart', e=>{ c.classList.add('dragging'); e.dataTransfer.setData('text/plain', c.dataset.id); });
@@ -12641,8 +12711,22 @@ function milestonesCell(list){
     </div>`).join('')}</div>`;
 }
 
+/* SHOW: ACTIVE / ON HOLD / ALL (Prompt 82 Part A item 5).
+ *
+ * THE DEFAULT IS UNCHANGED, and that is the point of the word "Active" here
+ * meaning "not archived" rather than "not held": this list has always shown
+ * live projects and archived ones together, and a held project is neither
+ * archived nor closed, so it has always belonged in the default view and still
+ * does. The filter ADDS a way to see only the held ones; it does not take the
+ * held ones out of anything. */
+let projHoldFilter = 'all';
+
 function clientDetailHTML(c){
-  const all = [...c.projects, ...(c.archivedProjects || [])];
+  const everything = [...c.projects, ...(c.archivedProjects || [])];
+  const held = everything.filter(projectOnHold);
+  const all = projHoldFilter === 'held' ? held
+    : projHoldFilter === 'active' ? everything.filter(p=>!projectOnHold(p))
+      : everything;
   return `
     ${crumbs([{ label:'Clients', go:'clients' }, { label:c.name }, { label:'Projects' }])}
     <div style="display:flex;align-items:flex-start;gap:10px;margin:10px 0 16px;">
@@ -12665,6 +12749,11 @@ function clientDetailHTML(c){
       ${can('client.delete') && !c.isSystem && !c.isActive && !all.length
         ? `<button class="btn btn-ghost btn-sm" id="purgeClientBtn" data-client="${c.id}" style="color:var(--brand-accent);">Delete permanently</button>` : ''}
     </div>
+    ${everything.length ? `<div class="sub-tabs" style="margin-top:14px;">${[
+    ['all', 'All', everything.length],
+    ['active', 'Active', everything.length - held.length],
+    ['held', 'On Hold', held.length],
+  ].map(([k,label,n])=>`<button class="sub-tab projHoldFilter${k===projHoldFilter?' active':''}" data-filter="${k}">${label} <span class="sub-tab-count">${n}</span></button>`).join('')}</div>` : ''}
     ${all.length ? `<table style="margin-top:14px;"><thead><tr><th>Project</th><th>Code</th><th>Category</th><th>Start Date</th><th>End Date</th><th>Milestones</th><th>Total Bid Hours</th><th>Spent Time</th><th>Status</th><th></th></tr></thead><tbody>
       ${all.map(p=>`<tr class="${p.status!=='active'?'row-muted':''}">
         <td style="font-weight:600;">${escapeHTML(p.name)}</td>
@@ -12729,7 +12818,11 @@ function clientDetailHTML(c){
               ? `<button class="btn btn-ghost btn-sm projHoldBtn" data-id="${p.id}" data-name="${escapeHTML(p.name)}">Hold project</button>`
               : '')) : ''}
         </td></tr>`).join('')}
-    </tbody></table>` : '<div class="empty">No projects under this client yet.</div>'}
+    </tbody></table>` : `<div class="empty">${projHoldFilter === 'held'
+    ? 'No projects are on Hold under this client.'
+    : projHoldFilter === 'active' && everything.length
+      ? 'Every project under this client is on Hold.'
+      : 'No projects under this client yet.'}</div>`}
   `;
 }
 
@@ -12836,6 +12929,10 @@ function wireProjects(){
      until it is met. So when the studio's switch requires a reason, the dialog
      refuses an empty one where it is asked rather than the server refusing it
      after the fact. */
+  document.querySelectorAll('.projHoldFilter').forEach(b=>b.addEventListener('click', ()=>{
+    projHoldFilter = b.dataset.filter;
+    renderProjects();
+  }));
   document.querySelectorAll('.projHoldBtn').forEach(b=>b.addEventListener('click', async ()=>{
     const name = b.dataset.name;
     const needReason = Boolean((state.projectHold||{}).requireReason);
@@ -16546,6 +16643,11 @@ async function renderSettings(){
     ${can('timesheet.options') ? '<div id="historySettingsSection"></div>' : ''}
     ${can('settings.nudges') ? '<div id="nudgeSettingsSection"></div>' : ''}
     ${can('settings.leave.manage') ? '<div id="leaveSettingsSection"></div>' : ''}
+    ${/* BESIDE LEAVE, because the two answer the same question from opposite
+         ends: Leave marks a PERSON away from work that continues, Hold marks
+         the WORK stopped for people who are still here. A studio deciding
+         about one usually wants to see the other. */''}
+    ${can('settings.project_hold') ? '<div id="projectHoldSection"></div>' : ''}
     ${can('settings.server.manage') ? '<div id="serverSettingsSection"></div>' : ''}
     ${can('chat.settings') ? '<div id="chatSettingsSection"></div>' : ''}
     ${can('settings.asset_rename') ? '<div id="assetNamesSection"></div>' : ''}
@@ -16588,6 +16690,7 @@ async function renderSettings(){
   if(can('timesheet.options')) renderTimesheetOptions();
   if(can('settings.nudges')) renderNudgeSettings();
   if(can('settings.leave.manage')) renderLeaveSettings();
+  if(can('settings.project_hold')) renderProjectHoldSettings();
   if(can('settings.server.manage')) renderServerSettings();
   if(can('chat.settings')) renderChatSettings();
   if(can('settings.asset_rename')) renderAssetNameSettings();
@@ -24459,6 +24562,119 @@ let nudgeState = { data:null, errors:[], busy:false };
  * is what makes the link able to restore anything at all.
  */
 const leaveState = { data:null, errors:[], warnings:[], busy:false, msg:null };
+
+/* ---------- Settings -> Project Hold (Prompt 82 Part A) ----------
+ *
+ * Two switches, and the figures that make them decidable: how many projects
+ * are held right now and when the last hold happened. A Super Admin asked to
+ * turn a feature off should be able to see whether anybody is using it without
+ * going to look.
+ *
+ * THE FORM IS READ BEFORE ANYTHING RE-RENDERS. This is the Prompt 56 bug that
+ * shipped in the Leave panel for eight prompts: putting "Saving…" on the
+ * button re-renders the section, which recreates every checkbox from the
+ * STORED value, so a handler that re-rendered first and read second discarded
+ * the reader's tick and returned 200 having changed nothing. The note above
+ * renderLeaveSettings() has the full account; the ordering below is the same
+ * fix, written the same way on purpose. */
+const phState = { data: null, busy: false, msg: null, errors: [], typed: null };
+
+async function renderProjectHoldSettings(){
+  const el = document.getElementById('projectHoldSection');
+  if(!el) return;
+  if(!phState.data){
+    try{ phState.data = await api('/admin/settings/project-hold'); }
+    catch(err){ el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`; return; }
+  }
+  const d = phState.data;
+  const s = d.settings || {};
+  const shown = {
+    enabled: s.enabled !== false,
+    requireReason: Boolean(s.requireReason),
+    ...(phState.typed || {}),
+  };
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>Project Hold</h3><span class="rh-badge">Super Admin</span></div>
+      <div class="ref-note"><strong>A whole project can be put on Hold</strong> from the project
+        menu or a project row, which stops any timer running on its assets and refuses Accept and
+        Start, Resume and starting a timer while it lasts. It does <strong>not</strong> stop
+        reviews, comments, uploads, submissions already in flight, assignment edits or project
+        edits — work that was done before the pause still needs finishing off.</div>
+      <div class="ref-note">A held project is <strong>not archived and not closed</strong>. It stays
+        visible to exactly the people who could see it, in every list, filter, count and report.
+        Nobody is chased for work they cannot start: its assets drop out of the "not started"
+        lists, the start-of-day nudges and the reminder emails until it is released.</div>
+      <div class="ref-note">Switching this <strong>off hides the Hold button and refuses new
+        holds, and leaves existing holds exactly as they are</strong> — they stay in force and can
+        still be released. A switch that silently restarted a studio's paused work would not be a
+        switch.</div>
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="ph_enabled"${shown.enabled?' checked':''}>
+            <strong>Project Hold</strong></label>
+        </div>
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="ph_reason"${shown.requireReason?' checked':''}>
+            <strong>Require a reason</strong></label>
+        </div>
+        <div class="rh-f rh-act">
+          <button class="btn btn-sm" id="ph_save"${phState.busy?' disabled':''}>${phState.busy?'Saving…':'Save'}</button>
+        </div>
+      </div>
+      <div class="ref-note">A reason is written into the hold log and shown on the project and in
+        the Admin Dashboard either way. Requiring one means the action is refused without it,
+        which is worth turning on for a studio that bills the pause to somebody.</div>
+      <div class="muted" style="font-size:12px">
+        ${d.held
+    ? `<strong>${d.held} project${d.held===1?' is':'s are'} on Hold right now.</strong>`
+    : 'No projects are on Hold right now.'}
+        ${d.lastHoldAt ? ` Last hold or release ${escapeHTML(when(d.lastHoldAt))}.` : ''}
+      </div>
+      ${phState.msg ? `<div class="pm-msg ok">${escapeHTML(phState.msg)}</div>` : ''}
+      ${phState.errors.length ? `<div class="pm-msg err">${escapeHTML(phState.errors[0].message)}</div>` : ''}
+    </div>`;
+
+  const stash = ()=>{
+    phState.typed = {
+      enabled: document.getElementById('ph_enabled').checked,
+      requireReason: document.getElementById('ph_reason').checked,
+    };
+  };
+  ['ph_enabled','ph_reason'].forEach(k=>{
+    const n = document.getElementById(k);
+    if(n) n.addEventListener('change', stash);
+  });
+
+  document.getElementById('ph_save').onclick = async ()=>{
+    /* READ THE FORM FIRST — see the note on this section. */
+    const body = {
+      enabled: document.getElementById('ph_enabled').checked,
+      requireReason: document.getElementById('ph_reason').checked,
+    };
+    phState.busy = true; phState.msg = null; phState.errors = [];
+    renderProjectHoldSettings();
+    try{
+      phState.data = await api('/admin/settings/project-hold', { method:'PUT', body });
+      phState.typed = null;
+      phState.msg = 'Saved.';
+      /* AND THE REST OF THE APPLICATION HEARS ABOUT IT. state.projectHold is
+         what hides the Hold button on a project row, and it is filled from
+         /auth/me at sign-in — so without this the switch saves and the button
+         stays exactly as it was until a reload. */
+      if(phState.data && phState.data.settings){
+        state.projectHold = {
+          enabled: phState.data.settings.enabled !== false,
+          requireReason: Boolean(phState.data.settings.requireReason),
+        };
+      }
+    }catch(err){
+      phState.errors = (err.body && err.body.errors) || [{ message: err.message }];
+    }
+    phState.busy = false;
+    renderProjectHoldSettings();
+  };
+}
 
 async function renderLeaveSettings(){
   const el = document.getElementById('leaveSettingsSection');
