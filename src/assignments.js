@@ -248,6 +248,23 @@ async function listFor(db, assetIds) {
        held asset read as submitted HERE regardless of what the other two said.
        Three readers of one idea, which is two more than there should be; the
        expression is shared so they cannot drift again. */
+    /* ELAPSED, THROUGH THE SHARED EXPRESSION (Prompt 83).
+     *
+     * THE SUBQUERY'S seconds WAS THE BUG, and it was half right. It read the
+     * cached seconds column for a closed session — COUNTED working time, with
+     * the schedule, the breaks and any leave removed — and fell back to a raw
+     * TIMESTAMPDIFF for an open one. So a single episode could mix the two
+     * measures, and the panel built on it disagreed with the Assets List by
+     * exactly one lunch hour per elapsed day.
+     *
+     * workLog.ELAPSED_SECONDS_SQL is now the one expression all three readers
+     * use — this, totalsFor() and roundsFor() — so a figure on one screen
+     * cannot mean something different from the same figure on another. The
+     * counted column is untouched and the four reports go on summing it.
+     *
+     * The comment is HERE rather than inside the template below because that
+     * is a template literal: a stray backtick in prose closes the string, which
+     * is exactly what the first draft of this did. */
     ({ rows } = await workLog.askStamped(db, (stamp) =>
       `SELECT ass.*, u.\`name\` AS user_name, u.avatar_updated_at AS user_photo_at,
               b.\`name\` AS assigned_by_name,
@@ -260,7 +277,7 @@ async function listFor(db, assetIds) {
          LEFT JOIN users b ON b.id = ass.assigned_by_id
          LEFT JOIN (
            SELECT assignment_id,
-                  SUM(COALESCE(seconds, TIMESTAMPDIFF(SECOND, started_at, NOW()))) AS seconds,
+                  ${workLog.ELAPSED_SECONDS_SQL('')} AS seconds,
                   SUM(ended_at IS NULL) AS still_open,
                   MIN(started_at) AS work_started_at,
                   MAX(${stamp()}) AS work_ended_at,

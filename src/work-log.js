@@ -1322,6 +1322,44 @@ async function assetsWorkedOn(db, { userId, day, now = Date.now() }) {
  * `w.` is the alias the callers use; recordedFor uses the unaliased column
  * names, which is why it passes ''. */
 const RECORDED_SECONDS_SQL = (alias = 'w.') => `COALESCE(SUM(COALESCE(${alias}seconds, 0)), 0)`;
+
+/* ELAPSED, AS OPPOSED TO COUNTED — the expression the SCREENS use (Prompt 83).
+ *
+ * ===========================================================================
+ * TWO FIGURES, AND UNTIL THIS PROMPT THEY WERE MIXED TOGETHER.
+ *
+ *   COUNTED   what `work_sessions.seconds` caches: countedSeconds() over the
+ *             session's span, with the studio's recording hours, its breaks,
+ *             its closed days and the person's leave all removed. close()
+ *             writes it; the four reports sum it; it is NOT changed here.
+ *   ELAPSED   wall-clock, from Accept and Start to Submit for Review, breaks
+ *             included. This expression.
+ *
+ * THE BUG THIS ENDS. The Assets List read COUNTED and the asset panel read
+ * ELAPSED for the live part of an open session and COUNTED for its closed
+ * parts — so one asset showed two different "Time Spent" figures, and the gap
+ * was exactly one lunch hour per elapsed day. Measured on a studio with a
+ * 09:30-19:00 day and a 13:00-14:00 lunch: an asset running 30h27m read
+ * "29h 27m" in the list and "30h 27m" in the panel; at 1000h, "959h 00m"
+ * against "1000h 00m".
+ *
+ * A STUDIO WITH NO SCHEDULE SEES NO DIFFERENCE AT ALL, which is why this
+ * survived so long and why every test fixture missed it:
+ * recording_hour_configs ships EMPTY, an empty table means recording 24 hours a
+ * day 7 days a week, and with nothing to remove counted EQUALS elapsed.
+ *
+ * WHY ELAPSED IS THE ONE THE SCREENS KEEP. It is what they already say they
+ * show: the panel's own line reads "elapsed so far, from the start above", the
+ * Efficiency legend reads "Time Spent is elapsed, not worked", and the cutover
+ * note says post-cutover time is "the elapsed span from Accept and Start to
+ * Submit for Review, breaks included". Three labels, one meaning — and the
+ * list was the surface disagreeing with all three.
+ *
+ * NULL ended_at IS THE OPEN SESSION, measured to NOW() — the same arithmetic a
+ * closed row gets, so the figure does not jump when the sweep catches up.
+ */
+const ELAPSED_SECONDS_SQL = (alias = 'w.') => 'COALESCE(SUM(GREATEST(TIMESTAMPDIFF(SECOND, '
+  + `${alias}started_at, COALESCE(${alias}ended_at, NOW())), 0)), 0)`;
 const RECORDED_OPEN_AGE_SQL = (alias = 'w.') =>
   `MIN(CASE WHEN ${alias}ended_at IS NULL THEN ${AGE(`${alias}started_at`)} END)`;
 
@@ -1487,13 +1525,14 @@ async function totalsFor(db, assetIds) {
   if (!assetIds.length) return new Map();
   const { rows } = await askStamped(db, (stamp) =>
     `SELECT w.asset_id,
-            SUM(COALESCE(w.seconds, 0)) AS seconds,
+            ${ELAPSED_SECONDS_SQL('w.')} AS seconds,
             SUM(w.ended_at IS NULL) AS still_open,
             MIN(CASE WHEN w.user_id = a.assignee_id THEN w.started_at END) AS started_at,
             MAX(CASE WHEN w.user_id = a.assignee_id THEN ${stamp('w.')} END) AS ended_at,
             COUNT(DISTINCT CASE WHEN w.user_id = a.assignee_id THEN w.round END) AS rounds,
-            SUM(CASE WHEN w.user_id = a.assignee_id THEN COALESCE(w.seconds, 0) ELSE 0 END)
-              AS current_seconds,
+            COALESCE(SUM(CASE WHEN w.user_id = a.assignee_id
+              THEN GREATEST(TIMESTAMPDIFF(SECOND, w.started_at,
+                COALESCE(w.ended_at, NOW())), 0) ELSE 0 END), 0) AS current_seconds,
             MIN(CASE WHEN w.ended_at IS NULL THEN ${AGE('w.started_at')} END) AS open_age,
             MIN(CASE WHEN w.ended_at IS NULL THEN w.user_id END) AS open_user_id,
             MIN(CASE WHEN w.ended_at IS NULL AND w.user_id = a.assignee_id
@@ -1521,10 +1560,13 @@ async function totalsFor(db, assetIds) {
   const now = Date.now();
 
   return new Map(rows.map((r) => [r.asset_id, {
-    seconds: (Number(r.seconds) || 0)
-      + liveSeconds(r.open_age, now, liveIdx.get(r.open_user_id) || []),
-    currentSeconds: (Number(r.current_seconds) || 0)
-      + liveSeconds(r.current_open_age, now, liveIdx.get(r.open_user_id) || []),
+    /* NO liveSeconds() HERE ANY MORE (Prompt 83). It added the live part of an
+       open session as COUNTED working time on top of a COUNTED stored column,
+       which was self-consistent — and disagreed with every surface that says
+       "elapsed". The expressions above now measure the whole span, open rows
+       included, so there is nothing left to add and nothing to drift. */
+    seconds: Number(r.seconds) || 0,
+    currentSeconds: Number(r.current_seconds) || 0,
     open: Number(r.still_open) > 0,
     startedAt: r.started_at || null,
     submittedAt: Number(r.still_open) > 0 ? null : (r.ended_at || null),
@@ -1556,8 +1598,11 @@ async function totalsFor(db, assetIds) {
 async function roundsFor(db, assetIds) {
   if (!assetIds.length) return new Map();
   const { rows } = await db.query(
+    /* THE SAME MEASURE AS THE TOTAL ABOVE (Prompt 83), or the breakdown would
+       not add up to the figure it explains — which is the whole purpose of
+       offering a breakdown at all. */
     `SELECT w.asset_id, w.round,
-            SUM(COALESCE(w.seconds, 0)) AS seconds,
+            ${ELAPSED_SECONDS_SQL('w.')} AS seconds,
             SUM(w.ended_at IS NULL) AS still_open,
             MIN(CASE WHEN w.ended_at IS NULL THEN ${AGE('w.started_at')} END) AS open_age,
             MIN(CASE WHEN w.ended_at IS NULL THEN w.user_id END) AS open_user_id,
@@ -1704,5 +1749,5 @@ module.exports = {
   /* And the two expressions a grouped reader needs, so there is one definition
      of recorded time rather than one per report. See the note above
      recordedFor. */
-  RECORDED_SECONDS_SQL, RECORDED_OPEN_AGE_SQL,
+  RECORDED_SECONDS_SQL, ELAPSED_SECONDS_SQL, RECORDED_OPEN_AGE_SQL,
 };

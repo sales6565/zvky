@@ -1541,7 +1541,12 @@ async function ensureProjectHold(db, log) {
       .catch(() => { /* an index this deployment's user may not add */ });
   }
 
-  await db.query(`CREATE TABLE IF NOT EXISTS project_hold_log (
+  /* THROUGH applyTableOptions, like every other table in this file. A guard
+     test asserts each one is created with the schema's own collation — a table
+     made with the server's default instead collates its CHAR(36) keys
+     differently from the tables it joins to, which on some deployments makes a
+     join silently match nothing. Mine skipped it; the guard caught it. */
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS project_hold_log (
     id         CHAR(36)    NOT NULL PRIMARY KEY,
     seq        BIGINT      NOT NULL AUTO_INCREMENT UNIQUE,
     project_id CHAR(36)    NOT NULL,
@@ -1550,7 +1555,7 @@ async function ensureProjectHold(db, log) {
     reason     VARCHAR(500) NULL,
     at         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_phl_project (project_id, seq)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
 
   /* THE FOREIGN KEYS TOLERANTLY, the bargain every table in this file makes
      with shared hosting: a deployment whose user cannot create constraints
@@ -1565,14 +1570,14 @@ async function ensureProjectHold(db, log) {
   /* AND THE TWO SWITCHES' OWN ROW. Its own table rather than a column on an
      existing settings row, for the reason src/history-settings.js gives: two
      sections sharing a row is how one silently resets the other's values. */
-  await db.query(`CREATE TABLE IF NOT EXISTS project_hold_settings (
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS project_hold_settings (
     id             TINYINT(1)  NOT NULL PRIMARY KEY,
     enabled        TINYINT(1)  NOT NULL DEFAULT 1,
     require_reason TINYINT(1)  NOT NULL DEFAULT 0,
     updated_by     CHAR(36)    NULL,
     updated_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
                                ON UPDATE CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
   await db.query('ALTER TABLE project_hold_settings ADD CONSTRAINT fk_phs_user '
     + 'FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL')
     .catch(() => {});
