@@ -110,8 +110,10 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
       assert.deepStrictEqual(natives, [], `a native dialog was opened:\n${natives.join('\n')}`);
       assert.deepStrictEqual(errors, [], `the page logged errors:\n${errors.join('\n')}`);
     };
-    return { page, clean, close: () => context.close() };
+    return { page, clean, errors, close: () => context.close() };
   }
+
+  const errorsOf = (v) => v.errors;
 
   await t.test('the Super Admin switch is on the Settings page at all', async () => {
     /* THE MUTATION RUN'S FINDING, pinned. The switch had a column, a payload, a
@@ -119,7 +121,18 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
        could not turn the feature off. No server test could see that. */
     const v = await visit('root@hb.test');
     try {
+      /* THE TAB CLICK HAS TO LAND AFTER THE TAB HANDLERS ARE WIRED.
+         visit() waits for state.token, which bootApp() sets EARLY — before it
+         applies the tab gates and attaches the click handlers. A click in that
+         window does nothing at all, and the symptom is not an error: it is an
+         empty #settingsView, which the dump below reported as
+         sectionInDom:false with sectionsRendered:[] after this test had already
+         passed that point once on a luckier run. So: wait for the button to be
+         visible (the gates have run), click, and then confirm the view actually
+         changed before waiting on anything inside it. */
+      await v.page.waitForSelector('#settingsTabBtn', { state: 'visible', timeout: 45000 });
       await v.page.click('#settingsTabBtn');
+      await v.page.waitForFunction('state.view === "settings"', null, { timeout: 45000 });
       /* NINETY SECONDS, AND A DUMP IF IT STILL IS NOT THERE. Settings is this
          application's most expensive screen — it renders about twenty-five
          sections, most of which fetch their own payload — and
@@ -147,13 +160,16 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
           return {
             sectionInDom: Boolean(el),
             sectionHtml: el ? el.innerHTML.slice(0, 400) : null,
+            settingsViewInDom: Boolean(view),
+            view: typeof state === 'undefined' ? '(no state)' : state.view,
             sectionsRendered: view
               ? [...view.querySelectorAll('div[id]')].map((d) => `${d.id}:${d.innerHTML.trim() ? 'filled' : 'EMPTY'}`)
               : [],
           };
         });
         assert.fail(`the Project Hold settings section never appeared.\n${
-          JSON.stringify(dump, null, 1)}\n${err.message}`);
+          JSON.stringify(dump, null, 1)}\npage errors: ${JSON.stringify(errorsOf(v))
+        }\n${err.message}`);
       }
       /* SETTINGS IS AN ACCORDION: the panel is open now, so its controls can
          finally be seen and clicked. */
@@ -260,12 +276,25 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
     async () => {
       const v = await visit('root@hb.test');
       try {
+        /* THE PANEL, BY NAME, not the page's text. The first version of this
+           waited for the project's NAME to appear in document.body — which was
+           already true from the PROJECT/GAME picker in the header before the
+           dashboard had rendered at all, so the wait passed and the assertion
+           that followed read the board. And the tab click needs the same
+           handlers-are-wired wait as the Settings one above. */
+        await v.page.waitForSelector('#adminDashTabBtn', { state: 'visible', timeout: 45000 });
         await v.page.click('#adminDashTabBtn');
+        await v.page.waitForFunction('state.view === "admin"', null, { timeout: 45000 });
+        await v.page.waitForSelector('#onHoldPanel', { timeout: 45000 });
         await v.page.waitForFunction(
-          (name) => document.body.innerText.includes(name), PROJECT, { timeout: 45000 });
-        const shown = await v.page.innerText('body');
+          (name) => {
+            const el = document.getElementById('onHoldPanel');
+            return el && el.innerText.includes(name);
+          }, PROJECT, { timeout: 45000 });
+        const shown = await v.page.innerText('#onHoldPanel');
         assert.match(shown, new RegExp(REASON.slice(0, 20), 'i'),
-          'the panel carries the reason');
+          `the panel carries the reason: ${shown}`);
+        assert.match(shown, /Root/, `and who held it: ${shown}`);
 
         /* RELEASE, and nothing restarts. */
         const off = await as('root', `/projects/${id.project}/unhold`, {
@@ -278,10 +307,14 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
         await v.page.reload({ waitUntil: 'load' });
         await v.page.waitForFunction('typeof state !== "undefined" && !!state.token',
           null, { timeout: 45000 });
+        await v.page.waitForSelector('#adminDashTabBtn', { state: 'visible', timeout: 45000 });
         await v.page.click('#adminDashTabBtn');
+        await v.page.waitForFunction('state.view === "admin"', null, { timeout: 45000 });
         await v.page.waitForFunction(
-          () => /No projects are on Hold/i.test(document.body.innerText),
-          null, { timeout: 45000 });
+          () => {
+            const el = document.getElementById('onHoldPanel');
+            return el && /No projects are on Hold/i.test(el.innerText);
+          }, null, { timeout: 45000 });
         v.clean();
       } finally { await v.close(); }
     });

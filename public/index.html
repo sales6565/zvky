@@ -17942,7 +17942,13 @@ async function renderAdminDashboard(){
            secret, and the list is scoped to the projects the viewer can already
            see. Empty state included rather than hiding the panel, so "no
            projects are on Hold" is an answer somebody can read. -->
-      <section class="ad-panel">
+      ${/* A STABLE ID ON THE CONTAINER, so a test can ask for this panel by name
+           rather than by searching the page's text. The browser test's first
+           version waited for the project's NAME to appear in document.body,
+           which was satisfied instantly by the PROJECT/GAME picker in the
+           header — a wait that passes without the thing it is waiting for ever
+           having rendered. */''}
+      <section class="ad-panel" id="onHoldPanel">
         <div class="ad-panel-head">
           <h2>On Hold</h2>
           <span class="ref-key">${(d.onHold||[]).length
