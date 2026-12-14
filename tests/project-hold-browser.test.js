@@ -120,8 +120,44 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
     const v = await visit('root@hb.test');
     try {
       await v.page.click('#settingsTabBtn');
-      await v.page.waitForSelector('#projectHoldSection', { timeout: 45000 });
-      await v.page.waitForSelector('#ph_enabled', { timeout: 45000 });
+      /* NINETY SECONDS, AND A DUMP IF IT STILL IS NOT THERE. Settings is this
+         application's most expensive screen — it renders about twenty-five
+         sections, most of which fetch their own payload — and
+         tests/timesheet-worked-browser.test.js already documents needing 90s
+         rather than 45 for its own first render when the machine is busy. The
+         dump is here because a bare "timed out waiting for a selector" cannot
+         tell slowness from a section that never rendered, and this test exists
+         to catch exactly the second thing. */
+      try {
+        /* ATTACHED FIRST, THEN OPENED. renderProjectHoldSettings() is async and
+           replaces the whole section's innerHTML when its fetch returns, which
+           recreates the accordion CLOSED. Clicking the head before that lands
+           opens a panel that is then thrown away and rebuilt shut — the dump
+           from the previous run read "93 x locator resolved to hidden <input
+           checked id=ph_enabled>", which is the form sitting there perfectly
+           rendered inside a collapsed section. So: wait for the controls to
+           EXIST, which proves the render has finished, and only then open it. */
+        await v.page.waitForSelector('#ph_enabled',
+          { state: 'attached', timeout: 90000 });
+        await v.page.click('#projectHoldSection .ref-head');
+      } catch (err) {
+        const dump = await v.page.evaluate(() => {
+          const el = document.getElementById('projectHoldSection');
+          const view = document.getElementById('settingsView');
+          return {
+            sectionInDom: Boolean(el),
+            sectionHtml: el ? el.innerHTML.slice(0, 400) : null,
+            sectionsRendered: view
+              ? [...view.querySelectorAll('div[id]')].map((d) => `${d.id}:${d.innerHTML.trim() ? 'filled' : 'EMPTY'}`)
+              : [],
+          };
+        });
+        assert.fail(`the Project Hold settings section never appeared.\n${
+          JSON.stringify(dump, null, 1)}\n${err.message}`);
+      }
+      /* SETTINGS IS AN ACCORDION: the panel is open now, so its controls can
+         finally be seen and clicked. */
+      await v.page.waitForSelector('#ph_enabled', { state: 'visible', timeout: 45000 });
       assert.strictEqual(await v.page.isChecked('#ph_enabled'), true,
         'Project Hold is on by default');
       assert.strictEqual(await v.page.isChecked('#ph_reason'), false,
@@ -148,7 +184,7 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
   await t.test('an admin holds the project and sees it marked', async () => {
     const v = await visit('root@hb.test');
     try {
-      await v.page.click('#clientsTabBtn');
+      await v.page.click('#projectsTabBtn');
       await v.page.waitForSelector('.client-card', { timeout: 45000 });
       await v.page.click('.client-card');
       await v.page.waitForSelector('.projHoldBtn', { timeout: 45000 });
@@ -186,8 +222,16 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
 
   await t.test('the artist sees the banner, the history, and cannot start',
     async () => {
+      /* SAID OUT LOUD RATHER THAN INHERITED. If the subtest above failed, this
+         one would otherwise fail on a missing banner and read as a second bug
+         rather than as the first one's consequence. */
+      const pre = await as('root', `/projects/${id.project}/hold-log`);
+      assert.strictEqual(pre.body.onHold, true,
+        'precondition: the project is held (the subtest above holds it)');
+
       const v = await visit('ana@hb.test');
       try {
+        await v.page.click('#mainTabs button[data-tab="board"]');
         await v.page.waitForSelector('.ip-banner.open', { timeout: 45000 });
         const banner = await v.page.innerText('.ip-banner.open');
         assert.match(banner, /on Hold/i, `the banner says so: ${banner}`);

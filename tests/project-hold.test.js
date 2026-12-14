@@ -533,6 +533,64 @@ test('a project on hold', { skip: cfg ? false : SKIP_REASON }, async (t) => {
    * groups", exercised here rather than asserted in the abstract), and
    * assigned to the live project and not to the paused one. Everything about
    * her is the same for both projects except reach. */
+  /* BOTH PROJECT PAYLOADS CARRY THE HOLD, in whichever spelling each uses.
+   *
+   * THE BUG THIS PINS. src/routes/clients.js builds rows through
+   * projectFields(), which renames every column, so a held project arrives
+   * there as `onHold`. GET /api/projects answers `{ ...p, ... }` — the raw
+   * database row — so the same project arrives there as `on_hold`. The page's
+   * adapter knew only the camelCase one, and state.projects is filled from the
+   * OTHER route and is what the per-project board reads: so the badge appeared
+   * correctly on a project row and the On Hold banner never appeared on a board
+   * at all, for any project, ever.
+   *
+   * A browser test for the artist's board is what caught it, forty-five seconds
+   * at a time. This is the two-second version: if a route ever stops carrying
+   * the hold, or starts carrying it under a third spelling, it fails here. */
+  await t.test('every project payload says whether it is held', async () => {
+    await hold('root', id.paused, { reason: 'for the payloads' });
+
+    const list = await as('root', '/projects');
+    assert.strictEqual(list.status, 200, JSON.stringify(list.body));
+    const listed = (list.body.projects || []).find((p) => p.id === id.paused);
+    assert.ok(listed, 'the held project is in GET /projects');
+    /* This route spreads the row, so the column's own name is what arrives. */
+    assert.ok('on_hold' in listed || 'onHold' in listed,
+      `GET /projects carries the hold state: ${Object.keys(listed).join(', ')}`);
+    assert.ok(Number(listed.on_hold ?? listed.onHold) === 1,
+      `and says it is held: ${JSON.stringify({ on_hold: listed.on_hold, onHold: listed.onHold })}`);
+
+    /* AND THE CLIENT DETAIL, which renames everything. */
+    const detail = await as('root', `/clients/${id.client}`);
+    assert.strictEqual(detail.status, 200, JSON.stringify(detail.body));
+    const inClient = [...(detail.body.client.projects || []),
+      ...(detail.body.client.archivedProjects || [])].find((p) => p.id === id.paused);
+    assert.ok(inClient, 'the held project is under its client');
+    assert.strictEqual(inClient.onHold, true, 'as onHold');
+    assert.strictEqual(inClient.holdReason, 'for the payloads', 'with the reason');
+    assert.ok(inClient.heldAt, 'and the stamp');
+
+    /* THE PAGE READS WHICHEVER IT IS GIVEN. Both rows through the page's own
+       adapter, so a third spelling or a one-sided adapter fails here too. */
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const page = fs.readFileSync(
+      path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const from = page.indexOf('/* ===== HOLD MIRROR START');
+    const to = page.indexOf('function projectBadge');
+    assert.ok(from > 0 && to > from, 'the hold mirror and its adapter are on the page');
+    // eslint-disable-next-line no-new-func
+    const projectOnHold = new Function(`${page.slice(from, to)}; return projectOnHold;`)();
+    assert.strictEqual(projectOnHold(listed), true,
+      'the page can read GET /projects\' spelling — this is the bug that shipped');
+    assert.strictEqual(projectOnHold(inClient), true,
+      'and the client detail\'s spelling');
+    assert.strictEqual(projectOnHold({ id: 'x' }), false, 'and neither means no');
+    assert.strictEqual(projectOnHold(null), false, 'and nothing means no');
+
+    await unhold('root', id.paused);
+  });
+
   await t.test('holding the key is not reaching the project', async () => {
     const made = await as('root', '/users', { method: 'POST', body: {
       name: 'Dee', email: 'dee@ph.test', role: 'coordinator', password: PASSWORD } });

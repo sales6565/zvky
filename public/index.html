@@ -6942,13 +6942,26 @@ function clientBadge(c){
 const isProjectOnHold = (project) => Boolean(project) && Boolean(Number(project.on_hold));
 /* ===== HOLD MIRROR END ===== */
 
-/* AND THE PAGE'S OWN SHAPE OF THE SAME QUESTION. The payload names the field
-   `onHold` (camelCase, from projectFields in src/routes/clients.js) while the
-   database column is `on_hold`, so the mirrored function above cannot be called
-   on a payload row directly. This adapter is the one place that knows both
-   spellings — and it calls the mirror rather than re-testing the value, so
-   there is still one rule. */
-const projectOnHold = (p) => isProjectOnHold(p && { on_hold: p.onHold ? 1 : 0 });
+/* AND THE PAGE'S OWN SHAPE OF THE SAME QUESTION — in BOTH spellings, because
+   this application serves project rows in two of them and the first version of
+   this adapter knew only one.
+
+   THE BUG THAT FOUND THIS. src/routes/clients.js builds its rows through
+   projectFields(), which renames every column, so a project on the Projects
+   screen arrives as `onHold`. GET /api/projects does not: it answers
+   `{ ...p, my_open_assets, inReach }` — the raw database row — so the same
+   project arrives there as `on_hold`. state.projects is filled from THAT route,
+   and state.projects is what the per-project board reads. So the badge appeared
+   correctly on a project row and the On Hold banner never appeared on a board
+   at all, for any project, ever. A browser test for the artist's board is what
+   caught it; tests/project-hold.test.js now pins both payloads so a server test
+   catches it next time.
+
+   Still one rule: this reads whichever spelling it was given and then calls the
+   mirrored function, rather than re-testing the value itself. */
+const projectOnHold = (p) => isProjectOnHold(p && {
+  on_hold: (p.onHold === undefined ? p.on_hold : p.onHold) ? 1 : 0,
+});
 
 function projectBadge(p){
   if(p.status==='archived') return '<span class="badge badge-archived">archived</span>';
