@@ -115,6 +115,21 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
 
   const errorsOf = (v) => v.errors;
 
+  /* OPEN THE PROJECT HOLD PANEL, whether or not it already is. Settings is an
+     accordion: `.ref-section.acc:not(.acc-open) > *:not(.ref-head)` is
+     `display:none !important`, so every control in a shut section is in the DOM
+     and invisible. Idempotent on purpose — a late re-render shuts it again, and
+     a test that toggled blindly would then CLOSE the one it had just opened. */
+  const ensureOpen = async (page) => {
+    await page.waitForSelector('#ph_enabled', { state: 'attached', timeout: 90000 });
+    const isOpen = () => page.evaluate(() => {
+      const sec = document.querySelector('#projectHoldSection .ref-section');
+      return Boolean(sec && sec.classList.contains('acc-open'));
+    });
+    if (!await isOpen()) await page.click('#projectHoldSection .ref-head');
+    await page.waitForSelector('#ph_enabled', { state: 'visible', timeout: 45000 });
+  };
+
   await t.test('the Super Admin switch is on the Settings page at all', async () => {
     /* THE MUTATION RUN'S FINDING, pinned. The switch had a column, a payload, a
        server rule and a working form, and no control anywhere — so a studio
@@ -142,17 +157,29 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
          tell slowness from a section that never rendered, and this test exists
          to catch exactly the second thing. */
       try {
-        /* ATTACHED FIRST, THEN OPENED. renderProjectHoldSettings() is async and
-           replaces the whole section's innerHTML when its fetch returns, which
-           recreates the accordion CLOSED. Clicking the head before that lands
-           opens a panel that is then thrown away and rebuilt shut — the dump
-           from the previous run read "93 x locator resolved to hidden <input
-           checked id=ph_enabled>", which is the form sitting there perfectly
-           rendered inside a collapsed section. So: wait for the controls to
-           EXIST, which proves the render has finished, and only then open it. */
+        /* ATTACHED FIRST, THEN SETTLED, THEN OPENED — three waits, each for a
+           failure this test actually hit.
+           
+           ATTACHED, because renderProjectHoldSettings() is async: clicking the
+           section head before its fetch lands opens a panel that is then thrown
+           away and rebuilt shut. One run's dump read "93 x locator resolved to
+           hidden <input checked id=ph_enabled>", which is the form sitting
+           there perfectly rendered inside a collapsed section.
+           
+           SETTLED, because this screen renders about twenty-five sections and
+           most of them fetch their own payload — and a section whose data
+           arrives late re-renders, which closes every accordion that was open.
+           The run after the one above got as far as reading both check boxes
+           correctly and then found #ph_reason "not stable", then "not visible":
+           the panel had shut underneath it. Waiting for the requests to stop is
+           waiting for the cause, rather than retrying against it.
+           
+           OPENED last, and through ensureOpen() below so that it is idempotent
+           if anything re-renders anyway. */
         await v.page.waitForSelector('#ph_enabled',
           { state: 'attached', timeout: 90000 });
-        await v.page.click('#projectHoldSection .ref-head');
+        await v.page.waitForLoadState('networkidle', { timeout: 90000 }).catch(() => {});
+        await ensureOpen(v.page);
       } catch (err) {
         const dump = await v.page.evaluate(() => {
           const el = document.getElementById('projectHoldSection');
@@ -171,9 +198,6 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
           JSON.stringify(dump, null, 1)}\npage errors: ${JSON.stringify(errorsOf(v))
         }\n${err.message}`);
       }
-      /* SETTINGS IS AN ACCORDION: the panel is open now, so its controls can
-         finally be seen and clicked. */
-      await v.page.waitForSelector('#ph_enabled', { state: 'visible', timeout: 45000 });
       assert.strictEqual(await v.page.isChecked('#ph_enabled'), true,
         'Project Hold is on by default');
       assert.strictEqual(await v.page.isChecked('#ph_reason'), false,
@@ -181,6 +205,7 @@ test('a project on hold, in the browser', { skip: SKIP }, async (t) => {
 
       /* AND IT SAVES — the Prompt 56 ordering bug, where the handler
          re-rendered before reading and silently discarded the tick. */
+      await ensureOpen(v.page);
       await v.page.check('#ph_reason');
       await v.page.click('#ph_save');
       await v.page.waitForFunction(
