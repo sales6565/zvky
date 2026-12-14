@@ -972,6 +972,36 @@ const GROUPS = [
           + 'work in the studio.',
       },
       {
+        /* THE ON SITE EMPLOYEES TAB (Prompt 84) — and the ONLY new key it
+           needed, which is worth saying because the brief asked for three.
+           
+           It asked for onsite.manage and said to reuse an existing marking key
+           if one existed: followup.mark_onsight above is it, so no duplicate
+           was made. It asked for onsite.edit_past, "change or delete On Site
+           days that have already passed" — which is word for word what
+           followup.mark_past_dates below already governs, so that is reused
+           too. Minting a second key for either would have meant a studio could
+           grant one and not the other and get two answers to the same question.
+           
+           SEEING THE LIST IS A SEPARATE ACT FROM MARKING. The tab is a named
+           list of people, the clients they are at, and the dates — a studio's
+           client relationships and its staff's whereabouts on one screen. A
+           lead who may mark somebody on site for a fortnight is not
+           automatically somebody who may read the whole studio's attendance,
+           and the reverse is just as reasonable: a coordinator may need to read
+           it without being able to change anything. Hence a view key, defaulted
+           to exactly the roles that may mark — pinned against the catalogue in
+           tests/role-groups.test.js rather than against a list of role names,
+           so the two cannot drift. */
+        key: 'onsite.view',
+        label: 'See the On Site Employees Tab',
+        impliedBy: has('managePermissions'),
+        describe: 'Open the On Site Employees tab and read every On Site entry for the people '
+          + 'this designation can already see — who is at which client, from when until when, '
+          + 'who recorded it and what each day did to their timesheet. Adding, editing and '
+          + 'deleting entries needs "Mark On Site" as well.',
+      },
+      {
         key: 'followup.mark_past_dates',
         label: 'Mark Leave On Past Dates',
         /* MARKING LAST TUESDAY IS NOT MARKING TODAY. Today's mark changes a
@@ -2149,6 +2179,17 @@ const GROUPS = [
            MARKED DANGER because switching to Elapsed raises the hours behind
            every Profit & Loss figure: the same work costs more, with no
            change to a single recorded session. */
+        /* THE ON SITE EMPLOYEES TAB SWITCH (Prompt 84). Its own key for the
+           same reason as the two above it: deciding the studio HAS the tab is
+           not the same act as using it. */
+        key: 'settings.onsite_tab',
+        label: 'Manage the On Site Employees Tab',
+        impliedBy: has('managePermissions'),
+        describe: 'Turn the On Site Employees tab on or off for the whole studio. Off hides the '
+          + 'tab and its routes refuse; marking somebody On Site from the Admin Dashboard '
+          + 'carries on working, and no entry is changed.',
+      },
+      {
         key: 'settings.time_measure',
         label: 'Manage How Time Spent Is Measured',
         danger: true,

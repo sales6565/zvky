@@ -41,6 +41,8 @@ const historySettingRoutes = require('./routes/history-settings');
 const chatSettingsRoutes = require('./routes/chat-settings');
 const assetSettingsRoutes = require('./routes/asset-settings');
 const projectHoldSettingsRoutes = require('./routes/project-hold-settings');
+const onsiteRoutes = require('./routes/onsite');
+const onsiteSettingsRoutes = require('./routes/onsite-settings');
 const nudgeRoutes = require('./routes/nudges');
 const leaveSettingsRoutes = require('./routes/leave-settings');
 const serverRoutes = require('./routes/server');
@@ -251,6 +253,8 @@ app.use('/api/admin/settings/asset-names', assetSettingsRoutes);
 /* Prompt 82: the two Project Hold switches. Named const, not an inline
    require, so tests/activity-log.test.js can see a state-changing router. */
 app.use('/api/admin/settings/project-hold', projectHoldSettingsRoutes);
+app.use('/api/onsite', onsiteRoutes);
+app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);
 app.use('/api/admin/settings/chat-group-limit', chatSettingsRoutes);
 /* The attachment retention and the two chat switches. Its own mount because it
    is its own permission — settings.chat_retention rather than the Super Admin

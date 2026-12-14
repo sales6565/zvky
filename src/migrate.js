@@ -1515,6 +1515,150 @@ async function ensureLifecycleColumns(db, log) {
  * nobody can name is not history, it is litter; the audit log keeps the record
  * that matters at studio level.
  */
+/* ON SITE RANGES (Prompt 84) — the header record On Site entries never had.
+ *
+ * WHAT PROMPT 78 LEFT. An On Site range is per-day user_day_status rows and
+ * nothing else: kind 'onsight', the date, onsight_sub (the On Site Client),
+ * note, set_by/set_at, and request_id, which Prompt 78 reused as the range id
+ * rather than adding a second link column. That is enough to materialise a
+ * timesheet and to end a range early, and it is NOT enough to list entries,
+ * because "the entry" exists only as a shape you have to GROUP BY to see: no
+ * from/until, no record of who last changed it, nowhere for a soft delete to
+ * live, and no row to take an optimistic-concurrency version from.
+ *
+ * SO THE HEADER IS ADDITIVE AND THE DAYS STAY AUTHORITATIVE. Every reader that
+ * works today — statusesFor, the follow-up lists, the materialiser, the chip,
+ * countedSeconds — goes on reading user_day_status and knows nothing about
+ * this table. It carries what a LIST needs and what an EDIT needs, and the day
+ * rows remain the truth about whether somebody is on site on a given date.
+ * Nothing here deletes or rewrites an existing row.
+ *
+ * THE BACKFILL HAS TWO CASES, and the second is the one that is easy to miss:
+ *
+ *   with a request_id     Prompt 78's ranges. One header per (user, range id),
+ *                         from MIN(date) to MAX(date), carrying the client,
+ *                         the note and the set_by/set_at of the earliest day.
+ *   without one           a single-day mark from BEFORE Prompt 78, when the On
+ *                         Site Client did not exist and a mark was one day by
+ *                         construction. One header per row, from = until, and
+ *                         a NULL client the tab shows as "—". Dropping these
+ *                         would make the new tab quietly disagree with the
+ *                         Admin Dashboard about who has ever been on site.
+ *
+ * CLEARED DAYS ARE NOT BACKFILLED. A row whose cleared_at is set is a mark
+ * that was taken back; it is history on the day row and would read as a live
+ * entry here.
+ */
+async function ensureOnsiteSettings(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS onsite_settings (
+      id          TINYINT    NOT NULL PRIMARY KEY,
+      -- ON by default. The tab only READS what the Admin Dashboard already
+      -- records, so shipping it off would hide a list of entries a studio
+      -- already has rather than protect it from anything new.
+      tab_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      updated_by  CHAR(36)   NULL,
+      updated_at  DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP
+                             ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  const { rows } = await db.query('SELECT id FROM onsite_settings WHERE id = 1');
+  if (rows.length) return;
+  await db.query('INSERT INTO onsite_settings (id, tab_enabled) VALUES (1, 1)');
+  log('Schema: onsite_settings created — the On Site Employees tab is on.');
+}
+
+async function ensureOnsiteRanges(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS onsite_ranges (
+      id           CHAR(36)     NOT NULL PRIMARY KEY,
+      -- The range id the day rows carry in user_day_status.request_id. NULL is
+      -- impossible here: a backfilled single day is given one, so that every
+      -- header can find its days by the same join as every other.
+      range_id     CHAR(36)     NOT NULL,
+      user_id      CHAR(36)     NOT NULL,
+      -- The On Site Client, as the sub-option KEY the timesheet files against
+      -- (src/timesheets.js subOptionsFor). NULL only for a pre-Prompt-78 mark,
+      -- which the tab shows as an em dash rather than inventing a client.
+      onsight_sub  VARCHAR(96)  NULL,
+      -- The studio client, optional and separate: an admin may record both.
+      client_id    CHAR(36)     NULL,
+      from_date    DATE         NOT NULL,
+      until_date   DATE         NOT NULL,
+      note         VARCHAR(500) NULL,
+      created_by   CHAR(36)     NULL,
+      created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      -- THE OPTIMISTIC-CONCURRENCY VERSION, a counter and NOT updated_at.
+      --
+      -- The first version of this used the timestamp, and the probe caught it
+      -- returning 200 where it should have returned 409: DATETIME keeps
+      -- seconds, so two edits inside the same second carry the same version
+      -- and the second one silently overwrites the first. Two admins saving
+      -- the same entry within a second of each other is not a far-fetched
+      -- case -- it is precisely the race this field exists to catch, and a
+      -- timestamp cannot see it. A counter can, whatever the clock does.
+      version      INT          NOT NULL DEFAULT 1,
+      updated_by   CHAR(36)     NULL,
+      updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                ON UPDATE CURRENT_TIMESTAMP,
+      -- SOFT DELETE ONLY. The brief asks for it and the reason is the same one
+      -- clearRange() makes about past days: the timesheet is a record of what
+      -- was done, and an entry somebody acted on should still be findable.
+      deleted_at   DATETIME     NULL,
+      deleted_by   CHAR(36)     NULL,
+      UNIQUE KEY uq_onsite_range (range_id),
+      KEY idx_onsite_user (user_id, from_date),
+      KEY idx_onsite_until (until_date)
+    )`));
+
+  await db.query('ALTER TABLE onsite_ranges ADD CONSTRAINT fk_osr_user '
+    + 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE')
+    .catch(() => {});
+
+  /* ALREADY BACKFILLED? The table being non-empty is not the test — a studio
+     could have made an entry through the new tab before this step ran on a
+     replica. The test is whether any LIVE on-site day row has no header. */
+  const { rows: orphans } = await db.query(
+    `SELECT s.user_id AS userId, s.request_id AS rangeId, s.id AS rowId,
+            MIN(s.\`date\`) AS fromDate, MAX(s.\`date\`) AS untilDate
+       FROM user_day_status s
+       LEFT JOIN onsite_ranges r
+              ON r.range_id = COALESCE(s.request_id, s.id)
+      WHERE s.kind = 'onsight' AND s.cleared_at IS NULL AND r.id IS NULL
+      GROUP BY s.user_id, s.request_id, s.id`
+  ).catch(() => ({ rows: [] }));
+  if (!orphans.length) return;
+
+  /* ONE HEADER PER GROUP. COALESCE(request_id, id) is the whole of the second
+     case: a pre-Prompt-78 row becomes its own range, keyed by the row's own
+     id, so it is a one-day entry that joins back to exactly itself. */
+  let made = 0;
+  let singles = 0;
+  for (const o of orphans) {
+    const rangeId = o.rangeId || o.rowId;
+    if (!o.rangeId) singles += 1;
+    /* The earliest day's details, which is what the press recorded. */
+    const { rows: first } = await db.query(
+      `SELECT onsight_sub, client_id, note, set_by, set_at
+         FROM user_day_status
+        WHERE kind = 'onsight' AND cleared_at IS NULL
+          AND user_id = $1 AND COALESCE(request_id, id) = $2
+        ORDER BY \`date\` LIMIT 1`,
+      [o.userId, rangeId]
+    ).catch(() => ({ rows: [] }));
+    const d = first[0] || {};
+    await db.query(
+      `INSERT IGNORE INTO onsite_ranges
+         (id, range_id, user_id, onsight_sub, client_id, from_date, until_date,
+          note, created_by, created_at, updated_by, updated_at)
+       VALUES (UUID(), $1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, NOW()), $8,
+               COALESCE($9, NOW()))`,
+      [rangeId, o.userId, d.onsight_sub || null, d.client_id || null,
+        o.fromDate, o.untilDate, d.note || null, d.set_by || null, d.set_at || null]
+    ).catch(() => {});
+    made += 1;
+  }
+  log(`Schema: onsite_ranges backfilled — ${made} entr${made === 1 ? 'y' : 'ies'}`
+    + `${singles ? `, ${singles} of them single days from before the range existed` : ''}.`);
+}
+
 async function ensureProjectHold(db, log) {
   const has = async (table, column) => {
     const { rows } = await db.query(
@@ -6899,6 +7043,9 @@ const STEPS = [
   ['client and project lifecycle', ensureLifecycleColumns],
   /* Prompt 82: the third axis, right after the two it is not. */
   ['project hold', ensureProjectHold],
+  ['onsite settings', ensureOnsiteSettings],
+  ['onsite ranges', ensureOnsiteRanges],
+  ['onsite mirror', (db) => require('./onsite-settings').load(db)],
   ['project hold mirror', (db) => require('./project-hold-settings').load(db)],
   ['asset brief and checklist', ensureAssetPanelColumns],
   ['work sessions table', ensureWorkSessions],

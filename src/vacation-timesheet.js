@@ -485,7 +485,7 @@ async function submitDay(db, userId, date) {
  * range.
  */
 async function clearRange(db, { rangeId, userId, from = null, to = null,
-  now = Date.now() } = {}) {
+  includePast = false, now = Date.now() } = {}) {
   if (!rangeId || !userId) return { removed: [], reopened: [] };
   const today = timesheetGate.istDate(now);
   /* THE LATER OF THE CUT AND TODAY, WHICH IS THE WHOLE OF "THE PAST STAYS".
@@ -494,7 +494,18 @@ async function clearRange(db, { rangeId, userId, from = null, to = null,
      claim about availability that somebody with that key may revise — but the
      TIMESHEET is a record of what was done, and the person really was away on
      Monday. Removing a submitted Monday would be rewriting history. */
-  const edge = from && from > today ? from : today;
+  /* AND THE ONE WAY THROUGH THE FLOOR (Prompt 84). `includePast` is the
+     caller saying, in so many words, that it has checked the actor holds
+     followup.mark_past_dates — the key whose whole purpose is "record or undo
+     a mark on a date that has already passed". It is NOT a convenience flag:
+     with it, this deletes system timesheet lines for days that are over and
+     reopens submissions a studio may already have reported on, which is why
+     the key is Super Admin by default and why no route may pass this without
+     having asked. Default false, so every existing caller keeps the floor it
+     has always had. */
+  const edge = includePast
+    ? (from || '0000-01-01')
+    : (from && from > today ? from : today);
   /* AN UPPER BOUND, FOR UNDOING ONE DAY RATHER THAN A RANGE.
      
      Undoing today's mark on People to follow up must take back today's system
