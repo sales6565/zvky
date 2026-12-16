@@ -731,17 +731,53 @@ test('the dashboard decides its chips against a current project list', () => {
 
 test('the app still has no routing, and this change did not add any', () => {
   /* Checked before anything was written, and recorded because it decides what
-     "back" means: there is no hash, no pushState, no popstate handler anywhere
-     in the page. location is read twice — once for the API base, once for the
-     redirect after signing out. So the destination is not addressable and the
-     browser's Back button does not retrace a tab change; the way back to the
-     Admin Dashboard is the tab bar. Introducing routing for one link would be a
-     navigation model for the whole app, which is a bigger change than this. */
+     "back" means: there is no hash, no pushState and no popstate handler
+     anywhere in the page. So no destination is addressable and the browser's
+     Back button does not retrace a tab change; the way back to the Admin
+     Dashboard is the tab bar. Introducing routing for one link would be a
+     navigation model for the whole app, which is a bigger change than this.
+   *
+   * WHAT PROMPT 88 ADDED, AND WHY IT IS NOT ROUTING. A password-reset link
+   * arrives by email, so it HAS to be a URL — there is no other way to hand
+   * somebody who cannot sign in a way back in. That is one entry point, and it
+   * is the opposite of making the app addressable:
+   *
+   *   - the query is read ONCE, at boot, before any stored token is tried;
+   *   - replaceState is used only to STRIP the token out of the address bar,
+   *     because a reset link left in a URL ends up in history, in a screenshot
+   *     and in the next person's bar. It never pushes a state;
+   *   - nothing listens for popstate or hashchange, so Back still does not
+   *     retrace anything.
+   *
+   * The guard is narrowed to say that rather than widened to allow anything:
+   * pushState is still banned outright, and replaceState is counted, so a
+   * second use of it has to come past this comment.
+   */
   assert.ok(!/location\.hash/.test(PAGE), 'no hash routing');
-  assert.ok(!/history\.(pushState|replaceState)/.test(PAGE), 'no history API');
+  assert.ok(!/history\.pushState/.test(PAGE), 'nothing pushes a history entry');
   assert.ok(!/popstate|hashchange/.test(PAGE), 'and nothing listening for either');
-  /* Three mentions, on two lines: the API base, and the sign-out redirect —
-     `window.location.replace(window.location.pathname)` names it twice. */
+
+  /* replaceState, THREE TIMES, ALL OF THEM CLEARING THE RESET TOKEN: once when
+     the panel opens, once when a dead link offers the way back, and once after
+     the password has been set. Each writes location.pathname and nothing else —
+     a replaceState with a path of its own would be a route. */
+  const replaces = [...PAGE.matchAll(/history\.replaceState\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.strictEqual(replaces.length, 3,
+    `replaceState is used three times, all to strip the reset token: ${replaces.join(' | ')}`);
+  for (const args of replaces) {
+    assert.match(args, /null,\s*'',\s*location\.pathname/,
+      `it clears the query and names no route: ${args}`);
+  }
+
+  /* The query is read in exactly one place, and it is the reset token. */
+  const reads = [...PAGE.matchAll(/location\.search/g)];
+  assert.strictEqual(reads.length, 1, 'the URL is read once, at boot');
+  assert.match(PAGE, /new URLSearchParams\(location\.search\)\.get\('reset'\)/,
+    'and what it reads is the reset token, nothing else');
+
+  /* Four mentions of window.location, on three lines: the API base, the
+     sign-out redirect — `window.location.replace(window.location.pathname)`
+     names it twice — and nothing further. */
   assert.strictEqual((PAGE.match(/window\.location/g) || []).length, 3,
     'location is read for the API base and the sign-out redirect, and nowhere else');
 });

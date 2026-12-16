@@ -49,6 +49,13 @@ const leaveSettingsRoutes = require('./routes/leave-settings');
 const serverRoutes = require('./routes/server');
 const serverSettingsRoutes = require('./routes/server-settings');
 const passwordResetSettingsRoutes = require('./routes/password-reset-settings');
+/* NAMED CONSTS, NOT INLINE REQUIRES, and not only for tidiness: a guard in
+   tests/activity-log.test.js proves every state-changing router is mounted
+   AFTER the recorder, and it can only do that by finding the mount — which it
+   reads as `app.use('<path>', …, <name>Routes)`. Both of these were mounted
+   with an inline require, so the guard could not see them and said so. */
+const authSettingsRoutes = require('./routes/auth-settings');
+const passwordResetRoutes = require('./routes/password-reset');
 const gatewayRoutes = require('./routes/gateway');
 const misAccessRoutes = require('./routes/mis-access');
 const outsourceRoutes = require('./routes/outsource');
@@ -256,7 +263,7 @@ app.use('/api/admin/settings/asset-names', assetSettingsRoutes);
 app.use('/api/admin/settings/project-hold', projectHoldSettingsRoutes);
 app.use('/api/onsite', onsiteRoutes);
 app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);
-app.use('/api/admin/settings/auth', require('./routes/auth-settings'));
+app.use('/api/admin/settings/auth', authSettingsRoutes);
 /* THE PUBLIC RESET ROUTES (Prompt 88 Part B). Pre-login by necessity, so they
    are mounted OUTSIDE anything that authenticates — and limited by address the
    way sign-in is, on top of the per-account tally inside the router. */
@@ -266,7 +273,7 @@ const resetLimiter = rateLimit({
   standardHeaders: true,
   message: { error: 'Too many password reset requests from this network. Try again in a few minutes.' },
 });
-app.use('/api/password-reset', resetLimiter, require('./routes/password-reset'));
+app.use('/api/password-reset', resetLimiter, passwordResetRoutes);
 app.use('/api/admin/settings/freelancer-stage', freelancerSettingsRoutes);
 app.use('/api/admin/settings/chat-group-limit', chatSettingsRoutes);
 /* The attachment retention and the two chat switches. Its own mount because it

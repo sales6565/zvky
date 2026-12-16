@@ -4691,6 +4691,28 @@ const TOUR_STEPS = [
         + 'recording schedule does not apply to any of it. What is agreed is costed into each '
         + 'project\u2019s Profit & Loss at the freelancer\u2019s rate.',
   },
+  /* BESIDE OUTSOURCE IN THE TOUR AS WELL AS IN THE STRIP, because the tour walks
+     the tabs in the order somebody meets them. A guard in
+     tests/quick-tour.test.js requires a step for every permission-gated tab and
+     is what told me this was missing — the tab and its tour step are answered by
+     the same `gate`, so there is one predicate and not two.
+
+     THE COMMENT IS ABOVE THE BRACE AND NOT INSIDE IT, which is this file's
+     convention and is load-bearing: that guard reads the steps with a regex
+     anchored on `id:` coming straight after the `{`, so a step with a block
+     comment in between is not seen at all. I put it inside first and the guard
+     went on reporting the step as missing. */
+  {
+    id: 'onsite',
+    target: '#onsiteTabBtn',
+    gate: 'onsiteTabBtn',
+    title: 'On Site Employees',
+    body: 'Everybody recorded as working at a client\u2019s premises rather than here \u2014 who is '
+        + 'at which client, from when until when, and who recorded it. Marking somebody On Site '
+        + 'from the Admin Dashboard puts them on this list, and each covered working day fills a '
+        + 'Non-Project \u00B7 On Site line on their timesheet, so they are not chased for a day '
+        + 'they were away on the studio\u2019s business. Opening a row shows what each day did.',
+  },
   {
     id: 'pnl',
     target: '#pnlTabBtn',

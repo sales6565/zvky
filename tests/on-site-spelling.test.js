@@ -115,6 +115,12 @@ const COMPOUND = [
      first draft only demanded a slash somewhere, which would have swallowed a
      display string such as 'Leave/Onsight'; anchoring the start closes that. */
   /['"`](?:\.{1,2}\/|\/)[A-Za-z0-9_$.@/-]*(?:onsight|onsite)[A-Za-z0-9_$.@/-]*['"`]/gi,
+  /* AND A PATH BUILT IN A TEMPLATE LITERAL, which is how the page calls its own
+     API: `/onsite?${qs}`, `/onsite/${id}/days`. The shape above wants the path
+     to run to a closing quote, and these run into a ${...} instead — so four
+     ordinary fetch calls read as four misspelt sentences. Anchored the same
+     way, on ./ ../ or / after the backtick, and ended at the interpolation. */
+  /`(?:\.{1,2}\/|\/)[A-Za-z0-9_$.@/?=-]*(?:onsight|onsite)[A-Za-z0-9_$.@/?=-]*(?=\$\{|`)/gi,
 ];
 
 /* AND THE FILES THAT ARE ALLOWED PROSE MATCHES, each with its reason. These are

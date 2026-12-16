@@ -6,13 +6,14 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 357
+# roles: 60   routes: 359
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
 gate teamTabBtn := can('user.view_team')
 gate usersTabBtn := canAnyIn('user')
 gate outsourceTabBtn := can('outsource.view')
+gate onsiteTabBtn := can('onsite.view') && state.onsiteTabEnabled !== false
 gate settingsTabBtn := canOpenSettings()
 gate reportsTabBtn := can('report.view','report.idle','report.artist_report')
 gate adminDashTabBtn := can('report.admin_dashboard')
@@ -71,6 +72,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=yes (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -162,8 +164,6 @@ write routes:
   PATCH /api/role-groups/:id = yes
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = yes
   POST /api/admin-dashboard/follow-up/day-status/clear = yes
   POST /api/admin-dashboard/follow-up/day-status/end-range = yes
@@ -255,6 +255,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = yes
   POST /api/project-reviews = yes
   POST /api/project-reviews/:id/acknowledge = yes
@@ -292,10 +294,10 @@ write routes:
   POST /api/users/:id/reset-password = yes
   POST /api/users/:id/sessions/revoke-all = yes
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = yes
   PUT /api/admin/mis-assignments/:userId = yes
   PUT /api/admin/reporting-api/settings = yes
   PUT /api/admin/settings/asset-names = yes
+  PUT /api/admin/settings/auth = yes
   PUT /api/admin/settings/chat-group-limit = yes
   PUT /api/admin/settings/chat-policy = yes
   PUT /api/admin/settings/freelancer-stage = yes
@@ -323,6 +325,7 @@ write routes:
   PUT /api/role-groups/:id/roles = yes
   PUT /api/role-groups/:id/users = yes
   PUT /api/theme = yes
+  PUT <path> = yes
 
 ## ROLE admin
 keys(45): asset.add asset.assign asset.bulk_upload asset.delete asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.send_to_dev integration.send_to_tech_art leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard review.deliver settings.holidays_view timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.view
@@ -330,6 +333,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -421,8 +425,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -514,6 +516,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -551,10 +555,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -582,6 +586,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE coordinator
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -589,6 +594,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -680,8 +686,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -773,6 +777,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -810,10 +816,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -841,6 +847,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE art_director
 keys(23): asset.hold auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.view project.view review.approve_client review.cd review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -848,6 +855,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -939,8 +947,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1032,6 +1038,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -1069,10 +1077,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -1100,6 +1108,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE creative_art_director
 keys(23): asset.hold auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.view project.view review.approve_client review.cd review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -1107,6 +1116,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -1198,8 +1208,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1291,6 +1299,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -1328,10 +1338,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -1359,6 +1369,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_art_director
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -1366,6 +1377,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -1457,8 +1469,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1550,6 +1560,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -1587,10 +1599,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -1618,6 +1630,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE art_supervisor
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -1625,6 +1638,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -1716,8 +1730,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -1809,6 +1821,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -1846,10 +1860,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -1877,6 +1891,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_animation_supervisor
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -1884,6 +1899,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -1975,8 +1991,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2068,6 +2082,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -2105,10 +2121,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -2136,6 +2152,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_team_lead
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -2143,6 +2160,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -2234,8 +2252,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2327,6 +2343,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -2364,10 +2382,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -2395,6 +2413,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE team_lead
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -2402,6 +2421,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -2493,8 +2513,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2586,6 +2604,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -2623,10 +2643,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -2654,6 +2674,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_team_lead
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -2661,6 +2682,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -2752,8 +2774,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -2845,6 +2865,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -2882,10 +2904,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -2913,6 +2935,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE technical_manager
 keys(31): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
@@ -2920,6 +2943,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -3011,8 +3035,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3104,6 +3126,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -3141,10 +3165,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -3172,6 +3196,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_game_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -3179,6 +3204,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -3270,8 +3296,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3363,6 +3387,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -3400,10 +3426,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -3431,6 +3457,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE game_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -3438,6 +3465,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -3529,8 +3557,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3622,6 +3648,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -3659,10 +3687,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -3690,6 +3718,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_game_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -3697,6 +3726,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -3788,8 +3818,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -3881,6 +3909,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -3918,10 +3948,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -3949,6 +3979,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE trainee_game_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -3956,6 +3987,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -4047,8 +4079,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4140,6 +4170,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -4177,10 +4209,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -4208,6 +4240,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_motion_graphics_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -4215,6 +4248,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -4306,8 +4340,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4399,6 +4431,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -4436,10 +4470,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -4467,6 +4501,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_game_animator
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -4474,6 +4509,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -4565,8 +4601,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4658,6 +4692,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -4695,10 +4731,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -4726,6 +4762,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE game_animator
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -4733,6 +4770,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -4824,8 +4862,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -4917,6 +4953,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -4954,10 +4992,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -4985,6 +5023,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_game_animator
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -4992,6 +5031,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -5083,8 +5123,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5176,6 +5214,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -5213,10 +5253,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -5244,6 +5284,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE trainee_game_animator
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -5251,6 +5292,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -5342,8 +5384,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5435,6 +5475,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -5472,10 +5514,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -5503,6 +5545,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE game_designer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -5510,6 +5553,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -5601,8 +5645,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5694,6 +5736,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -5731,10 +5775,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -5762,6 +5806,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_ui_ux_designer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -5769,6 +5814,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -5860,8 +5906,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -5953,6 +5997,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -5990,10 +6036,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -6021,6 +6067,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_ui_ux_designer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -6028,6 +6075,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -6119,8 +6167,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6212,6 +6258,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -6249,10 +6297,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -6280,6 +6328,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_game_designer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -6287,6 +6336,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -6378,8 +6428,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6471,6 +6519,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -6508,10 +6558,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -6539,6 +6589,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE consultant_lead_game_designer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -6546,6 +6597,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -6637,8 +6689,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6730,6 +6780,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -6767,10 +6819,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -6798,6 +6850,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE head_of_production
 keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
@@ -6805,6 +6858,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -6896,8 +6950,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -6989,6 +7041,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -7026,10 +7080,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -7057,6 +7111,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE cto
 keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
@@ -7064,6 +7119,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -7155,8 +7211,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7248,6 +7302,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -7285,10 +7341,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -7316,6 +7372,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE general_manager
 keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
@@ -7323,6 +7380,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -7414,8 +7472,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7507,6 +7563,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -7544,10 +7602,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -7575,6 +7633,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE managing_director_ceo
 keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
@@ -7582,6 +7641,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -7673,8 +7733,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -7766,6 +7824,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -7803,10 +7863,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -7834,6 +7894,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE vice_president_global_operations_business_development
 keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
@@ -7841,6 +7902,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -7932,8 +7994,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8025,6 +8085,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -8062,10 +8124,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -8093,6 +8155,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_producer
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -8100,6 +8163,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -8191,8 +8255,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8284,6 +8346,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -8321,10 +8385,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -8352,6 +8416,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE producer
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -8359,6 +8424,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -8450,8 +8516,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8543,6 +8607,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -8580,10 +8646,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -8611,6 +8677,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE creative_producer
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -8618,6 +8685,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -8709,8 +8777,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -8802,6 +8868,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -8839,10 +8907,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -8870,6 +8938,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_project_manager
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -8877,6 +8946,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -8968,8 +9038,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9061,6 +9129,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -9098,10 +9168,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -9129,6 +9199,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE project_manager
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -9136,6 +9207,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -9227,8 +9299,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9320,6 +9390,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -9357,10 +9429,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -9388,6 +9460,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_project_manager
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -9395,6 +9468,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -9486,8 +9560,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9579,6 +9651,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -9616,10 +9690,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -9647,6 +9721,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_production_coordinator
 keys(22): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
@@ -9654,6 +9729,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -9745,8 +9821,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -9838,6 +9912,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -9875,10 +9951,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -9906,6 +9982,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_technical_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -9913,6 +9990,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -10004,8 +10082,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10097,6 +10173,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -10134,10 +10212,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -10165,6 +10243,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE technical_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -10172,6 +10251,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -10263,8 +10343,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10356,6 +10434,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -10393,10 +10473,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -10424,6 +10504,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_technical_artist
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -10431,6 +10512,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -10522,8 +10604,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10615,6 +10695,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -10652,10 +10734,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -10683,6 +10765,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_unity_developer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -10690,6 +10773,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -10781,8 +10865,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -10874,6 +10956,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -10911,10 +10995,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -10942,6 +11026,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE unity_developer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -10949,6 +11034,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -11040,8 +11126,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11133,6 +11217,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -11170,10 +11256,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -11201,6 +11287,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_unity_developer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -11208,6 +11295,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -11299,8 +11387,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11392,6 +11478,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -11429,10 +11517,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -11460,6 +11548,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE game_developer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -11467,6 +11556,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -11558,8 +11648,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11651,6 +11739,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -11688,10 +11778,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -11719,6 +11809,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_game_developer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -11726,6 +11817,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -11817,8 +11909,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -11910,6 +12000,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -11947,10 +12039,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -11978,6 +12070,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE test_engineer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -11985,6 +12078,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -12076,8 +12170,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12169,6 +12261,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -12206,10 +12300,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -12237,6 +12331,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_test_engineer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -12244,6 +12339,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -12335,8 +12431,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12428,6 +12522,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -12465,10 +12561,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -12496,6 +12592,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE trainee_test_engineer
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -12503,6 +12600,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -12594,8 +12692,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12687,6 +12783,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -12724,10 +12822,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -12755,6 +12853,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE game_mathematician
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -12762,6 +12861,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -12853,8 +12953,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -12946,6 +13044,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -12983,10 +13083,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -13014,6 +13114,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_game_mathematician
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -13021,6 +13122,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -13112,8 +13214,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13205,6 +13305,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -13242,10 +13344,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -13273,6 +13375,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE associate_math_analyst
 keys(16): asset.assign asset.edit asset.hold assets.rename auth.remember_me chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.view_ingame leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -13280,6 +13383,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -13371,8 +13475,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13464,6 +13566,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -13501,10 +13605,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -13532,6 +13636,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_business_development_executive
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -13539,6 +13644,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -13630,8 +13736,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13723,6 +13827,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -13760,10 +13866,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -13791,6 +13897,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE senior_operations_financial_analyst
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -13798,6 +13905,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -13889,8 +13997,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -13982,6 +14088,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -14019,10 +14127,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -14050,6 +14158,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE account_manager_marketing
 keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
@@ -14057,6 +14166,7 @@ sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
   outsourceTabBtn=yes (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=yes (assumes SRV.enabled)
   adminDashTabBtn=yes (assumes SRV.enabled)
@@ -14148,8 +14258,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = yes
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14241,6 +14349,8 @@ write routes:
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -14278,10 +14388,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -14309,6 +14419,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE mis_analyst
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -14316,6 +14427,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -14407,8 +14519,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14500,6 +14610,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -14537,10 +14649,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -14568,6 +14680,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE junior_accountant
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -14575,6 +14688,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -14666,8 +14780,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -14759,6 +14871,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -14796,10 +14910,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -14827,6 +14941,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE people_culture_partner
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -14834,6 +14949,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -14925,8 +15041,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -15018,6 +15132,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -15055,10 +15171,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -15086,6 +15202,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE assistant_manager_hr_generalist
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -15093,6 +15210,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -15184,8 +15302,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -15277,6 +15393,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -15314,10 +15432,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -15345,6 +15463,7 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
 ## ROLE talent_acquisition_specialist
 keys(11): asset.hold auth.remember_me chat.open_inbox chat.use client.view history.view leave.request project.view settings.holidays_view timesheet.own timesheet.project_meeting
@@ -15352,6 +15471,7 @@ sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
   outsourceTabBtn=no (assumes SRV.enabled)
+  onsiteTabBtn=no (assumes SRV.enabled)
   settingsTabBtn=yes (assumes SRV.enabled)
   reportsTabBtn=no (assumes SRV.enabled)
   adminDashTabBtn=no (assumes SRV.enabled)
@@ -15443,8 +15563,6 @@ write routes:
   PATCH /api/role-groups/:id = no
   PATCH /api/timesheets/entries/:id = yes
   PATCH /api/users/:id = no
-  POST (not mounted: password-reset) = conditional
-  POST (not mounted: password-reset)/:token = conditional
   POST /api/admin-dashboard/follow-up/day-status = no
   POST /api/admin-dashboard/follow-up/day-status/clear = no
   POST /api/admin-dashboard/follow-up/day-status/end-range = no
@@ -15536,6 +15654,8 @@ write routes:
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
+  POST /api/password-reset = conditional
+  POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
@@ -15573,10 +15693,10 @@ write routes:
   POST /api/users/:id/reset-password = no
   POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
-  PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
+  PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/freelancer-stage = no
@@ -15604,4 +15724,5 @@ write routes:
   PUT /api/role-groups/:id/roles = no
   PUT /api/role-groups/:id/users = no
   PUT /api/theme = no
+  PUT <path> = no
 
