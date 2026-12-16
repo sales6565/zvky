@@ -576,7 +576,27 @@ async function normalise(db, assetId, actor = null) {
   const sessionClosed = Boolean(closed && closed.wasOpen);
 
   const move = FREELANCER_MOVE_FOR(was);
-  if (!move) return { changed: false, status: was, sessionClosed };
+  if (!move) {
+    /* NO MOVE, BUT STILL A HANDOVER. In Progress stays In Progress — a handover
+       to a freelancer does what a handover to a user does, and the graph has no
+       edge from here to Assigned to take even if it wanted one. But the clock
+       WAS stopped a few lines up, and a round that ends with nothing in the
+       history is a mystery for whoever reads the task later. So the event is
+       written without a status change: action 'override' to match how the old
+       normalisation recorded itself, from and to the SAME status, which is the
+       honest shape for "nothing moved". */
+    if (sessionClosed) {
+      const who = await freelancerNameFor(db, assetId);
+      await assetTransition.writeEvent(db, [
+        crypto.randomUUID(), assetId, 'override', was, was,
+        (actor && actor.id) || null, (actor && actor.email) || null,
+        `Sent to freelancer ${who} while in ${workflow.label(was)}. `
+          + 'The clock was stopped; they start a new round.',
+        null, null,
+      ]).catch(() => {});
+    }
+    return { changed: false, status: was, sessionClosed };
+  }
 
   const entry = workflow.transitionFor(move);
   /* THE GRAPH'S OWN ANSWER about where this move lands and what it routes to,

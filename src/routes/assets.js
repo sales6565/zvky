@@ -2078,6 +2078,17 @@ router.post('/bulk/assign', requirePermission('asset.bulk_assign'), async (req, 
       /* The scope rule, reported rather than hidden. Somebody who ticked a
          mixed list gets told which ones were left alone and why, instead of
          finding out by noticing the board did not change. */
+      /* THE FREELANCER QUESTION FIRST, BEFORE THE STATUS ONE. Since Prompt 86
+         Part A outsourced work sits in Assigned, which is not bulk-assignable —
+         so the generic "Already Assigned" answered first and told somebody to
+         hand it over one asset at a time, which is advice they cannot take: the
+         task is not in the studio to hand over. Asked here, the refusal names
+         the freelancer and says how to get the task back, wherever it sits. */
+      if (setsAssignee && assigneeId) {
+        const blocked = await oversightOutsource.internalAssignBlocked(db, asset.id);
+        if (blocked) { results.push({ ...label, ok: false, error: blocked }); continue; }
+      }
+
       if (!BULK_ASSIGNABLE.includes(asset.status)) {
         results.push({
           ...label,
@@ -2100,10 +2111,6 @@ router.post('/bulk/assign', requirePermission('asset.bulk_assign'), async (req, 
          out with a freelancer — and that one is refused by name while the other
          nineteen go through, which is what this route's per-row results are
          for. Assigning in bulk must not be the way round the rule. */
-      if (setsAssignee && assigneeId) {
-        const blocked = await oversightOutsource.internalAssignBlocked(db, asset.id);
-        if (blocked) { results.push({ ...label, ok: false, error: blocked }); continue; }
-      }
       if ((setsStart || setsDue) && !(await canEditAsset(req.user, asset))) {
         results.push({ ...label, ok: false, error: 'You cannot edit this asset.' });
         continue;

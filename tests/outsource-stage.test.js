@@ -899,7 +899,11 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
        about a task that has no assignee because a freelancer holds it. */
     const { asset } = await outsourced('Nobody Inside Holds It');
     const row0 = (await as('root', `/assets/project/${id.project}`)).body.assets.find((a) => a.id === asset.id);
-    assert.strictEqual(row0.status, 'not_started');
+    /* ASSIGNED, since Prompt 86 Part A: sending work outside now moves the task
+       to Assigned rather than pushing it back to Not Assigned, because it IS
+       assigned — to somebody outside. The assignee column is still empty, which
+       is the exclusivity rule, and that is what the gates below ask about. */
+    assert.strictEqual(row0.status, 'assigned');
     assert.strictEqual(row0.assignee_id ?? null, null, 'and no assignee, by the exclusivity rule');
 
     /* /start: ONE refusal for everybody now, and it says why.
@@ -909,7 +913,14 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
      * rather than a decision: not_started simply is not in STARTABLE. The moment
      * a task drifted to In Progress, which IS in STARTABLE, anybody with full
      * access could open a clock on a freelancer's work. /start asks about the
-     * assignment first now, so the answer does not depend on the status at all. */
+     * assignment first now, so the answer does not depend on the status at all.
+     *
+     * PROMPT 86 PART A IS WHY THAT HARDENING EARNS ITS KEEP RATHER THAN MERELY
+     * READING WELL. Outsourced work now sits in Assigned, which IS in STARTABLE,
+     * so the luck is gone and only the assignment check is left standing between
+     * a full-access reader and a clock on a freelancer's task. These three 409s
+     * are that check, asked on the status that used to be covered by the other
+     * one. */
     for (const who of ['root', 'priya', 'ana']) {
       const r = await as(who, `/assets/${asset.id}/start`, { method: 'POST' });
       assert.strictEqual(r.status, 409, `${who} cannot start it: ${JSON.stringify(r.body)}`);
@@ -917,13 +928,32 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
         'and is told who has it and where to record the stage');
     }
 
-    /* /submit: 403 for everybody INCLUDING the full-access reader, because
+    /* /submit: REFUSED for everybody INCLUDING the full-access reader, because
        actors.assignee has no tier bypass. This is the finding that made the
-       stages necessary rather than optional. */
+       stages necessary rather than optional.
+     *
+     * In Assigned the STATUS gate answers first ("Start the work before
+     * submitting it"), which is a refusal but not the one this test is about —
+     * so the no-tier-bypass claim is proved below on a status where submit IS
+     * allowed by status, rather than resting on whichever gate happens to speak
+     * first. Both are asserted: the path a person actually takes, and the claim. */
     for (const who of ['root', 'priya', 'ana']) {
       const r = await as(who, `/assets/${asset.id}/submit`, { method: 'POST', body: { link: 'https://x.test/a' } });
-      assert.strictEqual(r.status, 403, `${who} cannot submit on the freelancer's behalf: ${JSON.stringify(r.body)}`);
+      assert.ok(r.status === 403 || r.status === 409,
+        `${who} cannot submit on the freelancer's behalf: ${r.status} ${JSON.stringify(r.body)}`);
     }
+
+    /* THE CLAIM ITSELF, with the status gate taken out of the way. In Progress
+       is a `from` of submit, so the only thing left to refuse is the assignment —
+       and it refuses all three, the full-access reader included. */
+    await as('root', `/assets/${asset.id}`, { method: 'PATCH', body: { status: 'in_progress' } });
+    assert.strictEqual(await statusOf(asset.id), 'in_progress', 'the status gate is out of the way');
+    for (const who of ['root', 'priya', 'ana']) {
+      const r = await as(who, `/assets/${asset.id}/submit`, { method: 'POST', body: { link: 'https://x.test/a' } });
+      assert.strictEqual(r.status, 403,
+        `${who} is refused by the ASSIGNEE gate, with no tier bypass: ${r.status} ${JSON.stringify(r.body)}`);
+    }
+    await as('root', `/assets/${asset.id}`, { method: 'PATCH', body: { status: 'assigned' } });
 
     // /hold: refused because canHoldAsset returns false with no assignee at all.
     const hold = await as('root', `/assets/${asset.id}/hold`, { method: 'POST', body: { reason: 'x' } });
@@ -943,7 +973,7 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
     assert.strictEqual(first.body.stage, 'completed', 'the reply names the stage it recorded');
     assert.strictEqual(first.body.results[0].movedAsset, false,
       'Completed moves no task — that is what makes it a separate state');
-    assert.strictEqual(await statusOf(asset.id), 'not_started', 'and the task is where it was');
+    assert.strictEqual(await statusOf(asset.id), 'assigned', 'and the task is where it was');
 
     const afterCompleted = await row(assignment.id);
     assert.strictEqual(afterCompleted.stage, 'completed');
@@ -1195,7 +1225,7 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
       assert.ok(res.freelancerName, 'the refusal says whose work it was about');
     }
     assert.strictEqual(await statusOf(ready.asset.id), 'delivered');
-    assert.strictEqual(await statusOf(gone.asset.id), 'not_started', 'and the cancelled task is untouched');
+    assert.strictEqual(await statusOf(gone.asset.id), 'assigned', 'and the cancelled task is untouched');
   });
 
   await t.test('the request itself is checked', async () => {
@@ -1304,12 +1334,16 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
     /* AND THE DRIFT, after the assignment — which is the order it happened in
        the studio: the work went out, and somebody moved the card afterwards.
        Normalisation runs on the assignment, so doing it before would be undone. */
-    if (status === 'assigned' || status === 'in_progress') {
-      const moved = await as('root', `/assets/${asset.id}`, { method: 'PATCH', body: { status } });
-      assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
-    }
-    assert.strictEqual(await statusOf(asset.id), status === 'not_started' ? 'not_started' : status,
-      `the fixture really is in ${status}`);
+    /* EVERY STATUS IS NOW FORCED, not only the two that used to count as drift.
+       Since Prompt 86 Part A, sending work outside lands it in Assigned, so
+       NOT ASSIGNED IS NO LONGER REACHABLE for outsourced work by the normal
+       path — a fixture that merely sent it out and asserted not_started was
+       asserting the old normalisation. A task can still BE in Not Assigned (an
+       override, or a row written before this release), which is exactly why the
+       allow-list still carries it and why this fixture still builds it. */
+    const moved = await as('root', `/assets/${asset.id}`, { method: 'PATCH', body: { status } });
+    assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
+    assert.strictEqual(await statusOf(asset.id), status, `the fixture really is in ${status}`);
     return { asset, assignment: r.body.assignment };
   };
 
@@ -1422,10 +1456,21 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
     const r = await as('root', '/outsource/assignments', { method: 'POST',
       body: { freelancerId: id.freelancer, projectId: id.project, assetId: asset.id, decidedManHours: 8 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-    assert.strictEqual(await statusOf(asset.id), 'not_started',
-      'sending it outside put it back where outsourced work belongs');
-    assert.strictEqual(r.body.normalised.from, 'in_progress', 'and the reply says it moved it');
-    assert.strictEqual(r.body.assignment.assetStatus, 'not_started',
+    /* AND IT STAYS IN IN PROGRESS, which is the Prompt 86 Part A rule: a
+       handover to a freelancer does exactly what a handover to a user does, and
+       handing an in-flight task to another artist leaves it in flight. There is
+       no edge from In Progress to Assigned in the graph to take even if this
+       wanted one — reassign_review starts only from the review queues.
+     *
+     * WHAT THIS COSTS, said plainly rather than left for somebody to find: the
+     * task now claims work is under way when the freelancer has not been
+     * recorded as starting, so it skips Part B's "Freelancer started" step. The
+     * clock below is what actually matters — nobody inside is counting time on
+     * it — and that is still stopped. */
+    assert.strictEqual(await statusOf(asset.id), 'in_progress',
+      'a handover leaves in-flight work in flight, as it does for a user');
+    assert.strictEqual(r.body.normalised.changed, false, 'and the reply says it moved nothing');
+    assert.strictEqual(r.body.assignment.assetStatus, 'in_progress',
       'the row the tab gates on carries the status it ended up with');
 
     /* THE CLOCK IS STOPPED AND THE HOURS ARE KEPT. Closed, not deleted: the
@@ -1441,9 +1486,15 @@ test('moving outsourced work through its stages', { skip: cfg ? false : SKIP_REA
 
     // The move is on the record rather than being a mystery later.
     const h = await history(asset.id);
+    /* NOT A STATUS MOVE ANY MORE, BUT STILL ON THE RECORD. Since Prompt 86 Part A
+       the task stays In Progress, so the old note about going back to Not
+       Assigned is gone with the move it described. What has to survive is the
+       reason the artist's round ended — a clock that stops with nothing in the
+       history is a mystery for whoever reads the task later. */
     assert.ok((h.events || []).some((e) => e.action === 'override'
-      && /Sent to a freelancer, so the task went back to Not Assigned/.test(e.note || '')),
-      'the normalisation is in the history');
+      && /Sent to freelancer Ravi K\. while in In Progress\. The clock was stopped; they start a new round\./
+        .test(e.note || '')),
+      'the stopped clock is in the history, with the reason');
   });
 
   await t.test('no clock can be started or resumed on outsourced work, by anybody', async () => {

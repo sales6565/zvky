@@ -63,7 +63,13 @@ test('the two deliveries are two transitions, and neither reaches the other\'s s
      allow-list now, read rather than copied, and what still has to be true is
      the DISJOINTNESS asserted below. */
   assert.deepStrictEqual(back.from, workflow.OUTSOURCE_STAGE_FROM);
-  assert.ok(back.from.includes('not_started'), 'where outsourced work belongs is still on it');
+  /* NOT ASSIGNED IS STILL ON IT, though Prompt 86 Part A means work no longer
+     LANDS there when it goes out — it lands in Assigned. A task can still be in
+     Not Assigned (an override, or a row written before that release), and a
+     stage that refused those would strand exactly the rows this allow-list was
+     widened for. */
+  assert.ok(back.from.includes('not_started'), 'a task left in Not Assigned can still be staged');
+  assert.ok(back.from.includes('assigned'), 'and Assigned, where outsourced work now lands, is on it');
   assert.ok(!back.from.includes('delivered') && !back.from.includes('approved_for_client'),
     'and nothing closed or approved is');
   /* THEY LAND IN THE SAME STATE NOW, and the studio decided that deliberately.
@@ -328,8 +334,9 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
   const outsourced = async (name, projectId = id.project) => {
     const asset = (await as('root', `/assets/project/${projectId}`, {
       method: 'POST', body: { name, type: 'prop' } })).body.asset;
-    assert.strictEqual(asset.status, 'not_started',
-      'an unassigned task is Not Assigned, which is the only status outsourced work holds');
+    /* BEFORE it goes out. A task nobody holds is Not Assigned; sending it outside
+       is what moves it to Assigned, which the caller checks for itself. */
+    assert.strictEqual(asset.status, 'not_started', 'a task nobody holds starts in Not Assigned');
     const r = await as('root', '/outsource/assignments', { method: 'POST',
       body: { freelancerId: id.freelancer, projectId, assetId: asset.id, decidedManHours: 8 } });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
@@ -393,7 +400,7 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.results[0].ok, false);
     assert.match(r.body.results[0].error, /only work the client has approved can be delivered/);
-    assert.strictEqual(await statusOf(asset.id), 'not_started', 'and it did not move');
+    assert.strictEqual(await statusOf(asset.id), 'assigned', 'and it did not move');
     // Left undelivered for nothing else to trip over.
     await as('root', `/outsource/assignments/${assignment.id}/cancel`, { method: 'POST' });
   });
@@ -425,10 +432,17 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
        same asset_events row a single transition writes, carrying the action id
        so "how often does outsourced work come back" is answerable later. */
     const events = await sql(cfg,
+      /* BY ACTION, NOT BY RECENCY. created_at is a DATETIME with one-second
+         granularity, and since Prompt 86 Part A the assignment writes an
+         `assign` event of its own — so two events can share a second and
+         "ORDER BY created_at DESC LIMIT 1" returns whichever MariaDB feels
+         like. Naming the action is what this test was ever about; the count
+         below is what makes it one row rather than several. */
       `SELECT action, from_status, to_status, actor_email, batch_id FROM asset_events
-        WHERE asset_id = '${asset.id}' ORDER BY created_at DESC LIMIT 1`);
+        WHERE asset_id = '${asset.id}' AND action = 'outsource_delivered'`);
+    assert.strictEqual(events.length, 1, 'one delivery row, not several');
     assert.strictEqual(events[0].action, 'outsource_delivered');
-    assert.strictEqual(events[0].from_status, 'not_started');
+    assert.strictEqual(events[0].from_status, 'assigned');
     assert.strictEqual(events[0].to_status, 'delivered');
     assert.strictEqual(events[0].actor_email, 'root@zvky.test');
     assert.strictEqual(events[0].batch_id, r.body.batchId, 'and says which act it was part of');
@@ -519,7 +533,7 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
     /* One sentence for all three stages now, because the reason is the same
        whichever was asked for: there is no stage to record on work nobody holds. */
     assert.match(cancelled.body.results[0].error, /was cancelled, so there is no stage to record/);
-    assert.strictEqual(await statusOf(taken.asset.id), 'not_started', 'and the task did not move');
+    assert.strictEqual(await statusOf(taken.asset.id), 'assigned', 'and the task did not move');
   });
 
   await t.test('a task somebody in the studio has taken on is refused by the table', async () => {
@@ -618,7 +632,7 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
     assert.strictEqual(byId.get(theirs.assignment.id).ok, false);
     assert.match(byId.get(theirs.assignment.id).error,
       /permission to record a stage on outsourced work on that project/);
-    assert.strictEqual(await statusOf(theirs.asset.id, id.other), 'not_started',
+    assert.strictEqual(await statusOf(theirs.asset.id, id.other), 'assigned',
       'and the off-project task is untouched');
   });
 
@@ -633,7 +647,7 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
         'the session the page reads says no');
       const refused = await deliver('lee', [assignment.id]);
       assert.strictEqual(refused.status, 403, JSON.stringify(refused.body));
-      assert.strictEqual(await statusOf(asset.id), 'not_started', 'and nothing moved');
+      assert.strictEqual(await statusOf(asset.id), 'assigned', 'and nothing moved');
     } finally {
       await setPerms('team_lead', held);
     }
@@ -672,7 +686,7 @@ test('delivering a freelancer\'s work', { skip: cfg ? false : SKIP_REASON }, asy
     assert.match(r.body.error, /Use Mark as Delivered/);
     assert.strictEqual(r.body.field, 'status');
     assert.strictEqual((await assignmentRow(assignment.id)).status, 'assigned', 'nothing was written');
-    assert.strictEqual(await statusOf(asset.id), 'not_started');
+    assert.strictEqual(await statusOf(asset.id), 'assigned');
 
     // The other three still save exactly as before.
     const fine = await as('root', `/outsource/assignments/${assignment.id}`, {

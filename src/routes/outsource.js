@@ -29,6 +29,14 @@ const workflow = require('../asset-workflow');
 const activity = require('../activity');
 const { visibleProjects } = require('../permissions');
 
+/* WHAT THE REPLY SAYS HAPPENED. Not only a status move: since Prompt 86 Part A
+   a task already In Progress is left in flight, so the status does not change —
+   but the CLOCK IS STILL STOPPED, and a reply that omitted that left the tab
+   unable to tell the studio a round had been closed. Reported when anything
+   happened, silent only when nothing did. */
+const reportable = (settled) => (settled && (settled.changed || settled.sessionClosed)
+  ? settled : undefined);
+
 router.use(authenticate);
 router.use(requirePermission('outsource.view'));
 
@@ -264,7 +272,7 @@ router.post('/assignments', async (req, res) => {
   /* Re-read when the task moved, so the reply carries the status the tab will
      now gate on rather than the one from before the normalisation. */
   const fresh = settled.changed ? await outsource.getAssignment(db, a.id) : a;
-  res.status(201).json({ assignment: fresh, normalised: settled.changed ? settled : undefined });
+  res.status(201).json({ assignment: fresh, normalised: reportable(settled) });
 });
 
 // PUT /api/outsource/assignments/:id
@@ -350,7 +358,7 @@ router.put('/assignments/:id', async (req, res) => {
     ),
   });
   const fresh = settled.changed ? await outsource.getAssignment(db, after.id) : after;
-  res.json({ assignment: fresh, normalised: settled.changed ? settled : undefined });
+  res.json({ assignment: fresh, normalised: reportable(settled) });
 });
 
 /* POST /api/outsource/assignments/:id/cancel — take the work back.
