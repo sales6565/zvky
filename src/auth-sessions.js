@@ -77,7 +77,8 @@ const unavailable = (err) => /doesn't exist|no such table|Unknown column/i
  * Nobody gains access from it, no rule is relaxed by it, and a person who
  * disagrees with the default simply unticks the box. A weak signal is the right
  * tool for a question whose wrong answer costs one click.
- * ===== MIRROR START ===== */
+ */
+/* ===== MIRROR START: surface ===== */
 function surfaceOf(userAgent, hasNativeBridge) {
   if (hasNativeBridge === true) return 'app';
   const ua = String(userAgent || '');
@@ -93,7 +94,7 @@ function surfaceOf(userAgent, hasNativeBridge) {
 function rememberDefaultFor(surface) {
   return surface === 'desktop' || surface === 'app';
 }
-/* ===== MIRROR END ===== */
+/* ===== MIRROR END: surface ===== */
 
 /* ===========================================================================
  * ISSUING, CHECKING AND ENDING.

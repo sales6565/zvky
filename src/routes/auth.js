@@ -62,6 +62,30 @@ function signToken(userId, passwordChangedAt, remembered = null) {
   );
 }
 
+/* WHAT THE SIGN-IN SCREEN MAY DRAW (Prompt 88).
+ *
+ * UNAUTHENTICATED, BECAUSE THERE IS NOBODY TO AUTHENTICATE — the screen that
+ * needs this is the one nobody has signed in on yet. It answers two booleans
+ * and nothing else: whether this studio allows "Remember me" and whether it
+ * allows "Forgot password". Neither is a fact about any account, so neither
+ * tells an unauthenticated caller anything it should not have; what it saves is
+ * drawing a control that would then be refused, which is worse than one that
+ * was never there.
+ *
+ * It deliberately does NOT answer whether the caller's designation holds
+ * auth.remember_me — that would need to know who they are, which is the thing
+ * nobody here is. The box may therefore be shown to somebody whose role cannot
+ * use it; ticking it then gets them an ordinary session, which is what the key
+ * says should happen anyway.
+ */
+router.get('/sign-in-options', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    remember: authSettings.rememberEnabled(),
+    forgot: authSettings.forgotEnabled(),
+  });
+});
+
 router.post('/login', async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {

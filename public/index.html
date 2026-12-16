@@ -2612,6 +2612,20 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 .tl-remaining{font-size:11.5px;color:var(--ink-muted);margin:3px 0 0;line-height:1.5;}
 .tl-fill{background:none;border:none;padding:0;color:var(--brand-accent);cursor:pointer;font-size:11.5px;text-decoration:underline;}
 #appRoot{display:none;}
+/* THE SIGN-IN SCREEN'S NEW CONTROLS (Prompt 88). The check box is clicked
+   through its LABEL — a bare <input type="checkbox"> renders at zero size in
+   this stylesheet, which tests/onsight-browser.test.js learned the hard way,
+   and a zero-size control is one Playwright is right to refuse to click. */
+.login-row{display:flex;align-items:center;gap:8px;margin-top:10px;}
+.login-check{display:flex;align-items:center;gap:8px;cursor:pointer;
+  font-size:13px;color:var(--ink-muted);margin:0;}
+.login-check input{width:15px;height:15px;margin:0;cursor:pointer;accent-color:var(--brand-accent);}
+.login-link{background:none;border:0;padding:0;font:inherit;font-size:12.5px;
+  color:var(--brand-accent);cursor:pointer;text-decoration:underline;}
+.login-link:hover{opacity:.82;}
+.login-ok{font-size:12.5px;line-height:1.5;margin-top:8px;color:var(--ink);
+  background:var(--series-6-t08);border-left:3px solid var(--series-6);
+  padding:8px 10px;border-radius:7px;}
 @media (max-width:720px){ .drawer{width:100%;} .stats{flex-wrap:wrap;} }
 </style>
 </head>
@@ -2620,14 +2634,92 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 <div id="loginScreen">
   <div class="login-box">
     <div class="wordmark" data-wordmark><div class="mark"></div><div><h1></h1><div class="sub"></div></div></div>
-    <div class="login-panel">
-      <label>Email</label>
-      <input type="text" id="loginEmail" placeholder="you@zvky.studio">
-      <label>Password</label>
-      <input type="password" id="loginPassword" placeholder="••••••••">
+    <!-- A REAL FORM, WITH THE MARKERS A PASSWORD MANAGER LOOKS FOR (Prompt 88
+         item A7). Before this there was no <form>, no submit button, no `name`
+         and no `autocomplete` on either field — so NO password manager on any
+         of the three surfaces was ever offered the chance to save or fill a
+         Forge password. That is the whole of "remember my password": the
+         browser, the desktop app's Chromium and the mobile OS each have a
+         credential store that is better than anything this application could
+         build, and all three of them want the same four attributes.
+
+         THE SUBMIT BUTTON MATTERS AS MUCH AS THE ATTRIBUTES. Chrome and Safari
+         offer to save on a form SUBMISSION; a click handler on a <button> that
+         is not type=submit is not one, which is why the markers alone would not
+         have been enough. -->
+    <form class="login-panel" id="loginForm" autocomplete="on">
+      <label for="loginEmail">Email</label>
+      <input type="text" id="loginEmail" name="username" autocomplete="username"
+        autocapitalize="none" autocorrect="off" spellcheck="false"
+        placeholder="you@zvky.studio">
+      <label for="loginPassword">Password</label>
+      <input type="password" id="loginPassword" name="password"
+        autocomplete="current-password" placeholder="••••••••">
+
+      <!-- REMEMBER ME. Drawn only when the studio allows it and this device's
+           surface is known; the DEFAULT differs by surface and is decided by the
+           mirrored rememberDefaultFor() below, never by a copy of the rule. -->
+      <div class="login-row" id="loginRememberRow" style="display:none">
+        <label class="login-check" for="loginRemember">
+          <input type="checkbox" id="loginRemember">
+          <span>Remember me on this device</span>
+        </label>
+      </div>
+
       <div class="login-err" id="loginErr"></div>
-      <button class="btn btn-brand" id="loginBtn" style="width:100%;margin-top:8px;">Sign in</button>
+      <button class="btn btn-brand" id="loginBtn" type="submit"
+        style="width:100%;margin-top:8px;">Sign in</button>
+
+      <div class="login-row" style="justify-content:center;margin-top:10px">
+        <button type="button" class="login-link" id="forgotOpen" style="display:none">Forgot password?</button>
+      </div>
       <div class="demo-note">Connected to the live API at <span class="mono" id="apiBaseLabel"></span>.</div>
+    </form>
+
+    <!-- FORGOT PASSWORD, IN PAGE. Not a native dialog — the desktop web view has
+         none, which is the standing rule for every other confirmation in this
+         application. It replaces the sign-in panel rather than floating over it,
+         because somebody who cannot get in has nothing to go back to yet. -->
+    <div class="login-panel" id="forgotPanel" style="display:none">
+      <h3 style="margin:0 0 4px;font-size:15px">Reset your password</h3>
+      <div class="demo-note" style="margin:0 0 10px">Type your username or your work email
+        address. If an account matches, we will send a link to the address on it.</div>
+      <label for="forgotWho">Username or work email</label>
+      <input type="text" id="forgotWho" name="username" autocomplete="username"
+        autocapitalize="none" autocorrect="off" spellcheck="false"
+        placeholder="you@zvky.studio">
+      <div class="login-err" id="forgotErr"></div>
+      <div class="login-ok" id="forgotOk" style="display:none"></div>
+      <button class="btn btn-brand" id="forgotSend" type="button"
+        style="width:100%;margin-top:8px;">Send reset link</button>
+      <div class="login-row" style="justify-content:center;margin-top:10px">
+        <button type="button" class="login-link" id="forgotBack">Back to sign in</button>
+      </div>
+    </div>
+
+    <!-- SETTING THE NEW PASSWORD, from the emailed link. Opened by ?reset=… at
+         load, before anything else on the page runs, so somebody arriving on it
+         is never shown a sign-in screen they cannot use. -->
+    <div class="login-panel" id="resetPanel" style="display:none">
+      <h3 style="margin:0 0 4px;font-size:15px">Choose a new password</h3>
+      <div class="demo-note" style="margin:0 0 10px" id="resetHint"></div>
+      <label for="resetPw">New password</label>
+      <input type="password" id="resetPw" name="new-password" autocomplete="new-password"
+        placeholder="••••••••">
+      <label for="resetPw2">New password again</label>
+      <input type="password" id="resetPw2" name="new-password" autocomplete="new-password"
+        placeholder="••••••••">
+      <div class="login-row" style="margin-top:6px">
+        <label class="login-check" for="resetShow">
+          <input type="checkbox" id="resetShow">
+          <span>Show what I am typing</span>
+        </label>
+      </div>
+      <div id="resetRules" class="demo-note" style="margin:8px 0 0"></div>
+      <div class="login-err" id="resetErr"></div>
+      <div class="login-ok" id="resetOk" style="display:none"></div>
+      <button class="btn btn-brand" id="resetGo" type="button"
+        style="width:100%;margin-top:8px;">Set my password</button>
     </div>
   </div>
 </div>
@@ -6619,6 +6711,27 @@ async function boot(){
   /* Read once per page load, whichever way boot goes, so a notice cannot sit
      in storage and reappear on some later visit. */
   showLogoutNotice();
+
+  /* A RESET LINK COMES FIRST, BEFORE ANY STORED TOKEN IS TRIED (Prompt 88).
+   *
+   * Somebody arriving on ?reset=… is here because they cannot get in, and the
+   * token in this browser's storage — if there even is one — belongs to
+   * whoever used it last, which on a shared machine is not them. Trying it
+   * first would show them somebody else's application and no way to do the one
+   * thing they came for.
+   *
+   * THE TOKEN IS TAKEN OUT OF THE ADDRESS BAR as soon as the panel has it, by
+   * replaceState: a reset link left in the URL ends up in history, in a
+   * screenshot, and in whatever the next person types into that bar. */
+  const resetToken = new URLSearchParams(location.search).get('reset');
+  if(resetToken){
+    booting = false;
+    wireForgotPassword();
+    await openResetFromLink(resetToken);
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+
   const saved = localStorage.getItem('zvky_token');
   if(saved){
     state.token = saved;
@@ -6653,16 +6766,243 @@ async function boot(){
     }catch(e){ localStorage.removeItem('zvky_token'); state.token = null; }
   }
   booting = false;
-  document.getElementById('loginBtn').addEventListener('click', attemptLogin);
-  document.getElementById('loginPassword').addEventListener('keydown', e=>{ if(e.key==='Enter') attemptLogin(); });
+  /* THE FORM SUBMITS, which is what makes a password manager offer to save
+     (Prompt 88 item A7): Chrome and Safari watch for a SUBMISSION, and a click
+     handler on a button that is not type=submit is not one. preventDefault()
+     stops the navigation; the submission still happened as far as the browser's
+     credential store is concerned.
+
+     The Enter-key handler is gone with it — a form with a submit button already
+     submits on Enter from any field in it, which is one fewer path to keep
+     working than the two this had. */
+  document.getElementById('loginForm').addEventListener('submit', (e)=>{
+    e.preventDefault();
+    attemptLogin();
+  });
+  wireForgotPassword();
+  loadSignInOptions();
 }
+/* ===========================================================================
+ * STAYING SIGNED IN, AND GETTING BACK IN (Prompt 88) — the page's half.
+ *
+ * THE SURFACE RULE IS A MIRROR of src/auth-sessions.js. There is no build step,
+ * so the block between the markers is a character-for-character copy and a test
+ * compares the two; changing one without the other fails that test.
+ *
+ * It decides a CHECK BOX'S DEFAULT and nothing else. The desktop wrapper
+ * deliberately exposes nothing to this page — desktop/src/preload.js says so in
+ * as many words — so the user agent is the only signal there is, and it is the
+ * right tool for a question whose wrong answer costs one click.
+ */
+/* ===== MIRROR START: surface ===== */
+function surfaceOf(userAgent, hasNativeBridge) {
+  if (hasNativeBridge === true) return 'app';
+  const ua = String(userAgent || '');
+  if (/Electron\//i.test(ua)) return 'desktop';
+  if (/\bForgeApp\b/.test(ua)) return 'app';
+  return 'browser';
+}
+
+/* Ticked where the device belongs to one person, unticked in a browser that may
+   be a shared machine. The desktop app and the installed app are both installed
+   deliberately on a device somebody owns; a browser is where a borrowed
+   computer signs in. */
+function rememberDefaultFor(surface) {
+  return surface === 'desktop' || surface === 'app';
+}
+/* ===== MIRROR END: surface ===== */
+
+const thisSurface = () => surfaceOf(navigator.userAgent,
+  Boolean(window.Capacitor && window.Capacitor.isNativePlatform
+    && window.Capacitor.isNativePlatform()));
+
+/* WHICH CONTROLS THE SIGN-IN SCREEN SHOWS. Asked of the server before anybody
+   types, because both are switchable per studio and a control that is drawn and
+   then refused is worse than one that was never there. Unauthenticated on
+   purpose: there is nobody signed in to ask as. */
+async function loadSignInOptions(){
+  let opts = { remember: false, forgot: false };
+  try{
+    const r = await fetch(`${API_BASE}/auth/sign-in-options`, { headers:{ 'Accept':'application/json' } });
+    if(r.ok) opts = await r.json();
+  }catch(e){
+    /* OFFLINE, OR AN OLDER SERVER: draw neither rather than guess. But SAY SO —
+       the first version of this swallowed everything silently, and what it
+       swallowed was a ReferenceError in this very function (the base is called
+       API_BASE, not API). The controls simply never appeared and nothing on the
+       page or in the console said why, which cost a browser run to find. */
+    console.warn('[sign-in] could not read the sign-in options:', e && e.message);
+  }
+
+  const row = document.getElementById('loginRememberRow');
+  const box = document.getElementById('loginRemember');
+  if(row && box){
+    row.style.display = opts.remember ? '' : 'none';
+    /* THE DEFAULT, FROM THE SHARED RULE. Only when the box has not been touched
+       in this page's life — a person who unticked it and mistyped their password
+       must not have it re-ticked under them on the retry. */
+    if(opts.remember && !box.dataset.touched){
+      box.checked = rememberDefaultFor(thisSurface());
+    }
+    box.addEventListener('change', ()=>{ box.dataset.touched = '1'; }, { once:true });
+  }
+  const forgot = document.getElementById('forgotOpen');
+  if(forgot) forgot.style.display = opts.forgot ? '' : 'none';
+
+  /* REMEMBER THE USERNAME, NEVER THE PASSWORD (item A8). Kept on this device
+     only, and only while the box is ticked; unticking clears it on the next
+     sign-in. localStorage is the right place for a username and would be the
+     wrong place for anything else. */
+  try{
+    const saved = localStorage.getItem('zvky_last_user');
+    const field = document.getElementById('loginEmail');
+    if(saved && field && !field.value) field.value = saved;
+  }catch{ /* private window, or storage switched off */ }
+}
+
+/* ---- Forgot password, in page -------------------------------------------- */
+function showSignInPanel(which){
+  for(const [id, want] of [['loginForm','signin'], ['forgotPanel','forgot'], ['resetPanel','reset']]){
+    const el = document.getElementById(id);
+    if(el) el.style.display = which === want ? '' : 'none';
+  }
+}
+
+function wireForgotPassword(){
+  const open = document.getElementById('forgotOpen');
+  const back = document.getElementById('forgotBack');
+  const send = document.getElementById('forgotSend');
+  if(open) open.onclick = ()=>{
+    const typed = (document.getElementById('loginEmail') || {}).value || '';
+    const who = document.getElementById('forgotWho');
+    if(who && !who.value) who.value = typed.trim();
+    document.getElementById('forgotErr').textContent = '';
+    document.getElementById('forgotOk').style.display = 'none';
+    showSignInPanel('forgot');
+    if(who) who.focus();
+  };
+  if(back) back.onclick = ()=> showSignInPanel('signin');
+  if(send) send.onclick = async ()=>{
+    const err = document.getElementById('forgotErr');
+    const ok = document.getElementById('forgotOk');
+    err.textContent = ''; ok.style.display = 'none';
+    const identifier = (document.getElementById('forgotWho').value || '').trim();
+    if(!identifier){ err.textContent = 'Type your username or work email address.'; return; }
+    send.disabled = true;
+    try{
+      const r = await fetch(`${API_BASE}/password-reset`, {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ identifier }) });
+      const body = await r.json().catch(()=>({}));
+      /* THE SERVER'S OWN SENTENCE, AND THE SAME ONE WHATEVER HAPPENED. The page
+         does not get to know whether an account matched and must not appear to:
+         a different message here would undo the whole point of the route
+         answering identically. */
+      ok.textContent = body.message
+        || 'If an account matches, a reset link has been sent to its email address.';
+      ok.style.display = '';
+    }catch{
+      err.textContent = 'Could not reach the server. Check your connection and try again.';
+    }finally{ send.disabled = false; }
+  };
+}
+
+/* ---- Setting a new password from the emailed link ------------------------ */
+async function openResetFromLink(token){
+  showSignInPanel('reset');
+  const hint = document.getElementById('resetHint');
+  const rules = document.getElementById('resetRules');
+  const go = document.getElementById('resetGo');
+  const err = document.getElementById('resetErr');
+
+  let policy = null;
+  try{
+    const r = await fetch(`${API_BASE}/password-reset/${encodeURIComponent(token)}`);
+    const body = await r.json().catch(()=>({}));
+    if(!r.ok){
+      hint.textContent = '';
+      err.textContent = body.error || 'This link is invalid or has expired. Request a new one.';
+      go.disabled = true;
+      /* AND A WAY ONWARD, because a dead link with no way back is a dead end. */
+      rules.innerHTML = '<button type="button" class="login-link" id="resetBack">Back to sign in</button>';
+      const b = document.getElementById('resetBack');
+      if(b) b.onclick = ()=>{ history.replaceState(null, '', location.pathname); showSignInPanel('signin'); };
+      return;
+    }
+    policy = body.policy || null;
+  }catch{
+    err.textContent = 'Could not reach the server. Check your connection and try again.';
+    go.disabled = true;
+    return;
+  }
+
+  hint.textContent = 'This link works once. Choose a password you have not used here before.';
+  if(policy && Array.isArray(policy.rules)){
+    rules.innerHTML = `Your password needs: ${policy.rules.map(r=>escapeHTML(r.label)).join(', ')}.`;
+  }
+
+  const show = document.getElementById('resetShow');
+  if(show) show.onchange = ()=>{
+    for(const id of ['resetPw','resetPw2']){
+      const f = document.getElementById(id);
+      if(f) f.type = show.checked ? 'text' : 'password';
+    }
+  };
+
+  go.onclick = async ()=>{
+    err.textContent = '';
+    const password = document.getElementById('resetPw').value;
+    const confirm = document.getElementById('resetPw2').value;
+    if(password !== confirm){ err.textContent = 'The two passwords do not match.'; return; }
+    go.disabled = true;
+    try{
+      const r = await fetch(`${API_BASE}/password-reset/${encodeURIComponent(token)}`, {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ password, confirm }) });
+      const body = await r.json().catch(()=>({}));
+      if(!r.ok){ err.textContent = body.error || 'That did not work. Try again.'; return; }
+      /* NO AUTO-LOGIN, which is the server's decision and is honoured here
+         rather than worked around: whoever holds this link has proved they can
+         read the mailbox, which is not the same as being the account's owner,
+         and typing the new password once is the cheapest check that they know
+         it. The fields are cleared on the way out. */
+      document.getElementById('resetPw').value = '';
+      document.getElementById('resetPw2').value = '';
+      const ok = document.getElementById('resetOk');
+      ok.textContent = body.message || 'Your password has been changed. Sign in with it now.';
+      ok.style.display = '';
+      go.style.display = 'none';
+      setTimeout(()=>{
+        history.replaceState(null, '', location.pathname);
+        showSignInPanel('signin');
+      }, 2500);
+    }catch{
+      err.textContent = 'Could not reach the server. Check your connection and try again.';
+    }finally{ go.disabled = false; }
+  };
+}
+
 async function attemptLogin(){
   const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
   const err = document.getElementById('loginErr');
   err.textContent='';
   try{
-    const { token, user } = await api('/auth/login', { method:'POST', body:{ email, password } });
+    /* THE FLAG, AND NOTHING ELSE ABOUT IT. The page says what was ticked; the
+       server decides whether it may be honoured — the studio switch and this
+       designation's key are its business, not this form's, and a page that
+       pre-judged either would be a second copy of a rule. */
+    const box = document.getElementById('loginRemember');
+    const remember = Boolean(box && box.offsetParent !== null && box.checked);
+    const { token, user } = await api('/auth/login', { method:'POST',
+      body:{ email, password, remember } });
+    /* THE USERNAME, ON THIS DEVICE, NEVER THE PASSWORD (item A8). Written only
+       when the box is ticked and cleared the moment it is not, so unticking is
+       how somebody takes it off a machine they are leaving. */
+    try{
+      if(remember) localStorage.setItem('zvky_last_user', email);
+      else localStorage.removeItem('zvky_last_user');
+    }catch{ /* private window, or storage switched off */ }
     state.token = token; state.currentUser = user;
     localStorage.setItem('zvky_token', token);
     /* THE SIGN-IN RESPONSE CARRIES NO DAY STATE — /auth/login answers "who are
