@@ -23,8 +23,16 @@ test('the reset flow, and what it refuses to disclose', async (t) => {
   const call = (p, o = {}) => api(server.base, p, o);
   const as = (p, o = {}) => call(p, { ...o, token: token.root });
   const ask = (identifier) => call('/password-reset', { method: 'POST', body: { identifier } });
+  /* MAIL THAT WAS ACTUALLY QUEUED TO GO. A suppressed message is recorded in
+     the SAME table with status 'suppressed' — the chokepoint writes the row so
+     a studio can see what its own rule held back — so a count that did not
+     filter on status would read "sent" for a message that was stopped. */
   const mailsFor = async (email) => sql(cfg,
-    `SELECT subject, body_text FROM email_outbox WHERE recipient = '${email}' ORDER BY id`);
+    `SELECT subject, body_text FROM email_outbox
+      WHERE recipient = '${email}' AND \`status\` <> 'suppressed' ORDER BY id`);
+  const suppressedFor = async (email) => sql(cfg,
+    `SELECT suppressed_reason FROM email_outbox
+      WHERE recipient = '${email}' AND \`status\` = 'suppressed'`);
   const linkIn = (text) => ((String(text || '').match(/https:\/\/\S+/) || [])[0] || '');
   const tokenIn = (text) => decodeURIComponent((linkIn(text).match(/reset=([^\s&]+)/) || [])[1] || '');
 
@@ -86,6 +94,10 @@ test('the reset flow, and what it refuses to disclose', async (t) => {
     who.off = await makeUser('Olu', 'game_artist', 'olu@fp.test');
     await as(`/users/${who.off}/deactivate`, { method: 'POST', body: {} });
     who.blank = await makeUser('Bea', 'game_artist', 'bea@fp.test');
+    /* THE TOP OF THE HIERARCHY, which takes no email at all (Prompt 76). The
+       suite had none, so every case about suppression was vacuous — a mutation
+       that stopped suppressing ANYTHING passed the whole suite. */
+    who.boss = await makeUser('Dev Boss', 'managing_director_ceo', 'boss@fp.test');
     /* NO ADDRESS ON THE ACCOUNT. Set directly, because the form that creates a
        user requires one — an account can lose its address later. */
     await sql(cfg, `UPDATE users SET email = '' WHERE id = '${who.blank}'`);
@@ -117,6 +129,75 @@ test('the reset flow, and what it refuses to disclose', async (t) => {
     const rows = await sql(cfg,
       `SELECT COUNT(*) AS n FROM password_resets WHERE user_id = '${who.off}'`);
     assert.strictEqual(Number(rows[0].n), 0, 'and no row was even created for them');
+  });
+
+  await t.test('the top of the hierarchy is told the same thing and sent nothing', async () => {
+    /* PROMPT 76'S RULE, HONOURED BY DEFAULT. The reply is the same sentence —
+       so the form cannot be used to find out which designations take no email,
+       which would be a list of the people worth phoning instead. */
+    const answer = await ask('boss@fp.test');
+    assert.strictEqual(answer.status, 200);
+    assert.match(answer.body.message, /If an account matches/);
+    assert.strictEqual((await mailsFor('boss@fp.test')).length, 0, 'and nothing was sent');
+    /* THE ROW IS STILL MADE, which is deliberate: the suppression decision
+       belongs to the email chokepoint, and a route that skipped the row would
+       be a second place that knows the rule. */
+    const rows = await sql(cfg,
+      `SELECT COUNT(*) AS n FROM password_resets WHERE user_id = '${who.boss}'`);
+    assert.ok(Number(rows[0].n) >= 1, 'the link exists, it is simply not delivered');
+    /* AND IT IS RECORDED AS SUPPRESSED rather than silently dropped. */
+    const held = await suppressedFor('boss@fp.test');
+    assert.ok(held.length >= 1, 'the chokepoint recorded it rather than dropping it silently');
+    assert.ok(held[0].suppressed_reason, 'with the reason it was held for');
+  });
+
+  await t.test('the one switch that changes that, and only for this mail', async () => {
+    const on = await as('/admin/settings/auth', { method: 'PUT',
+      body: { topRoleResetMail: true } });
+    assert.strictEqual(on.status, 200, JSON.stringify(on.body));
+    try {
+      await ask('boss@fp.test');
+      const mails = await mailsFor('boss@fp.test');
+      assert.strictEqual(mails.length, 1, 'now a reset link reaches them');
+      assert.match(mails[0].subject, /Reset your Forge password/);
+
+      /* AND THE MAIL THAT GOT THROUGH IS THE RESET KIND, not mail in general.
+       *
+       * Asserted on the ROW the chokepoint wrote, which is the strongest thing
+       * available from here: the exemption is keyed on `kind`, and the row
+       * records the kind it was queued under. A message of any other kind to
+       * this person still takes the suppressed path.
+       *
+       * I first tried to prove that by calling enqueue() from the test process
+       * with an ordinary kind — which is unsound, and quietly so: the
+       * suppression decision reads settings this process never loaded, and the
+       * shim I handed it does not duplicate a repeated $1 the way src/db's
+       * translate() does, so decide() was asked the wrong question and answered
+       * "not suppressed". A comparison worth making has to go through the
+       * server; what makes this one unnecessary is case three above, which
+       * shows the default path suppressing. */
+      const row = await sql(cfg,
+        `SELECT \`kind\`, \`status\` FROM email_outbox
+          WHERE recipient = 'boss@fp.test' AND \`status\` <> 'suppressed'`);
+      assert.strictEqual(row.length, 1);
+      assert.strictEqual(row[0].kind, require('../src/email-outbox').KIND.passwordReset,
+        'the exemption is keyed on the kind, and this is that kind');
+    } finally {
+      await as('/admin/settings/auth', { method: 'PUT', body: { topRoleResetMail: false } });
+    }
+  });
+
+  await t.test('no token and no link is ever written to the log', async () => {
+    /* THE BRIEF'S RULE, CHECKED AGAINST WHAT THE SERVER ACTUALLY PRINTED rather
+       than against the shape of the source. A link in a log file is a working
+       credential sitting in a file that gets copied, tailed and pasted. */
+    await ask('ana@fp.test');
+    const { token: tok } = await liveLinkFor(who.ana);
+    const printed = server.output ? server.output() : '';
+    assert.ok(printed.length > 0, 'the server printed something, so this can mean anything');
+    assert.ok(!printed.includes(tok), 'the token is in the log');
+    assert.ok(!/reset=[A-Za-z0-9_-]{20,}/.test(printed), 'nor any link carrying one');
+    assert.ok(!printed.includes(PASSWORD), 'nor a password');
   });
 
   await t.test('the link: 32 random bytes, stored as a hash, single use', async () => {
@@ -254,16 +335,22 @@ test('the reset flow, and what it refuses to disclose', async (t) => {
   });
 
   await t.test('the per-account limit sends nothing and still says the same thing', async () => {
+    /* ITS OWN ACCOUNT, UNTOUCHED BY EVERY OTHER CASE. The budget is five per
+       fifteen minutes per account, and by the time this runs the accounts above
+       have spent theirs — so a case that reused one would find nothing got out
+       and report it as the limit working when it was already exhausted. */
+    const who2 = await makeUser('Rate Case', 'game_artist', 'rate@fp.test');
+    assert.ok(who2, 'a fresh account');
     const seen = new Set();
-    const mailsBefore = (await mailsFor('ana@fp.test')).length;
+    const mailsBefore = (await mailsFor('rate@fp.test')).length;
     for (let i = 0; i < 9; i += 1) {
-      const r = await ask('ana@fp.test');
+      const r = await ask('rate@fp.test');
       seen.add(`${r.status} ${JSON.stringify(r.body)}`);
     }
     assert.strictEqual(seen.size, 1,
       'a limited request is answered exactly like an accepted one — a 429 here '
       + 'would tell somebody probing that they had found a real account');
-    const after = (await mailsFor('ana@fp.test')).length;
+    const after = (await mailsFor('rate@fp.test')).length;
     assert.ok(after - mailsBefore <= 5,
       `at most five mails got out, not nine: ${after - mailsBefore}`);
     assert.ok(after > mailsBefore, 'and the first few did');
@@ -357,6 +444,15 @@ test('the reset flow, and what it refuses to disclose', async (t) => {
 
     const left = await sql(cfg, 'SELECT COUNT(*) AS n FROM password_resets');
     assert.ok(Number(left[0].n) < Number(before[0].n), 'rows went');
+    /* AND THE RECENT ONES STAYED, which is the half this case was missing: a
+       purge with no age condition passes "rows went" and "users untouched"
+       perfectly well while deleting everything. */
+    assert.ok(Number(left[0].n) > 0, 'rows younger than the window survived');
+    const young = await sql(cfg,
+      `SELECT COUNT(*) AS n FROM password_resets
+        WHERE created_at >= DATE_SUB(NOW(), INTERVAL ${reset.PURGE_AFTER_DAYS} DAY)`);
+    assert.strictEqual(Number(young[0].n), Number(left[0].n),
+      'everything left is inside the window, and everything inside it is left');
     assert.strictEqual((await sql(cfg, 'SELECT COUNT(*) AS n FROM users'))[0].n, users[0].n,
       'and users are untouched');
     assert.strictEqual((await sql(cfg, 'SELECT COUNT(*) AS n FROM auth_sessions'))[0].n,
