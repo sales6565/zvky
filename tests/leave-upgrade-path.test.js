@@ -132,7 +132,7 @@ test('a fresh install has both switches on', { skip: SKIP }, async (t) => {
 
   const read = await api(server.base, '/admin/settings/leave', { token });
   assert.strictEqual(read.status, 200);
-  assert.strictEqual(read.body.settings.enabled, true, 'Leave, Idle & Onsight is on');
+  assert.strictEqual(read.body.settings.enabled, true, 'Leave, Idle & On Site is on');
   assert.strictEqual(read.body.settings.vacationEnabled, true, 'and so is Vacation mode');
   /* AND THE FEATURES ARE USABLE WITH NO FURTHER SETUP, which is what "available
      by default" has to mean: the Super Admin can mark somebody and book a

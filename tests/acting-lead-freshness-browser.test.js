@@ -186,6 +186,22 @@ test('a stand-in named on an open page sees the board fill', { skip: SKIP }, asy
        the rendered text of the view, because the tick boxes an asset row can carry are a
        separate permission and an artist does not get them — asserting on [data-pick] would
        be asserting that the stand-in gained an action, which they must not have. */
+    /* WAITED FOR, NOT SAMPLED ONCE. The wait above is on state.assets — the DATA
+       arriving — and the render is a later step, so reading the DOM on the next
+       line asserts that the paint had already happened in whatever gap the
+       machine left. Under load there is no gap to speak of and this read came
+       back EMPTY, which failed as "A-PENDI is on the screen" with nothing after
+       the colon: a render that had not run yet, reported as a missing row.
+     *
+     * So: wait for the rows, bounded. A render that genuinely never happens
+       still fails, in the same time it used to, and the per-code assertions
+       below still name which row is missing. */
+    const wanted = await page.evaluate(() => (state.assets || [])
+      .filter((a) => listTabOf(a) === state.listGroup).map((a) => a.code));
+    await page.waitForFunction((codes) => {
+      const text = (document.getElementById('listView') || {}).textContent || '';
+      return codes.every((c) => text.includes(c));
+    }, wanted, { timeout: WITHIN }).catch(() => {});
     const onScreen = await page.evaluate(() => document.getElementById('listView').textContent);
     /* WHICH CODES BELONG ON THE TAB BEING LOOKED AT, asked of the page's own listTabOf()
        rather than mapped here. The Assets List is grouped — Active, Inactive, Archived,

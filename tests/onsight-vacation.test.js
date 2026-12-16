@@ -217,7 +217,7 @@ test('self-service starts tomorrow and is bounded, and neither rule applies to a
   assert.strictEqual(ok({ from: FRI, to: TUE }, { forSelf: false }).ok, false);
 });
 
-test('the settings refuse Vacation mode while Leave, Idle & Onsight is off', () => {
+test('the settings refuse Vacation mode while Leave, Idle & On Site is off', () => {
   const base = { ...leaveSettings.DEFAULTS, firstHalfEndMinutes: 780, secondHalfStartMinutes: 840 };
   const off = leaveSettings.validate({ enabled: false, vacationEnabled: true }, { existing: base });
   assert.strictEqual(off.ok, false);

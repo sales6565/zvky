@@ -663,7 +663,7 @@ test('the four buttons, the Onsight modal and Vacation mode in a browser', { ski
 
     // Leave itself off reads differently, and says which switch.
     const p2 = await openProfile({ rules: { ...VAC_RULES, enabled: false, leaveEnabled: false }, vacations: [] });
-    assert.match(await p2.locator('#pf_vac_off').innerText(), /Leave, Idle & Onsight is switched off/);
+    assert.match(await p2.locator('#pf_vac_off').innerText(), /Leave, Idle & On Site is switched off/);
   });
 
   await t.test('without leave.request the section is not drawn at all', async () => {

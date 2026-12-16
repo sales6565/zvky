@@ -207,6 +207,11 @@ test('Settings → Branding → Favicon, in Chrome', { skip: SKIP }, async (t) =
   /* Settings, reached by clicking the tab the way anybody would, then the
      Branding section opened through the page's own accordion function. */
   async function openBranding(page) {
+    /* REVEALED BEFORE PRESSED. The nav button ships display:none and is shown by
+       the gates that run off can(); clicking it earlier does nothing at all, and
+       the failure arrives later as a wait for a section nobody drew. This suite
+       has been passing on timing rather than on the wait being there. */
+    await page.waitForSelector('#settingsTabBtn', { state: 'visible', timeout: 45000 });
     await page.click('#settingsTabBtn');
     await page.waitForSelector('#brandingSection');
     await page.evaluate(() => toggleSettingsSection('Branding', true));

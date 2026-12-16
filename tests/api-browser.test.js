@@ -105,6 +105,15 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
        binding and never a property of window. */
     await page.waitForFunction('typeof state !== "undefined" && !!state.token',
       null, { timeout: 45000 });
+    /* THE BUTTON HAS TO BE REVEALED BEFORE IT CAN BE PRESSED. Every top-level
+       nav button ships display:none and is shown by the UI_GATES pass that runs
+       off can(), so clicking it the instant state.token appears does NOTHING —
+       silently, because Playwright is happy to click a hidden element's box and
+       the handler is not there to hear it. Settings then never renders, and the
+       first thing to notice is a 45-second wait for a section that was never
+       drawn. Waiting for `visible` is what tests/project-hold-browser.test.js
+       does for the same button and the same reason. */
+    await page.waitForSelector('#settingsTabBtn', { state: 'visible', timeout: 45000 });
     await page.click('#settingsTabBtn');
 
     const clean = () => {
