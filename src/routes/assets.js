@@ -2581,11 +2581,15 @@ router.post('/:id/freelancer-stage', async (req, res) => {
   }
 
   const describe = `${move.label} — ${freelancerName}`;
-  await applyTransition(req, res, asset, verdict, {
+  /* applyTransition RETURNS the shaped asset and does NOT send a response —
+     every other caller in this file does the res.json itself. The first draft
+     of this route called it and returned, so the request hung for ever with no
+     error anywhere; the probe found it by stopping dead after one line. */
+  const withDetails = await applyTransition(req, res, asset, verdict, {
     note: note ? `${describe}: ${note}` : describe,
     versionId,
   });
-  return undefined;
+  return res.json({ asset: withDetails, moved: move.label });
 });
 
 router.post('/:id/thumbnail', acceptThumbnail, async (req, res) => {

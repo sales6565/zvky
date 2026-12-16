@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 334
+# roles: 60   routes: 344
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -66,7 +66,7 @@ section settings.chat_activity := Chat Activity
 section mobile.distribute := Mobile Apps
 
 ## ROLE super_admin
-keys(160): api.manage api.view_log asset.add asset.assign asset.assign_any asset.bulk_assign asset.bulk_upload asset.delete asset.edit asset.hold asset.hold_any asset.lead_notes asset.override_stage assets.rename backup.download backup.manage chat.group_create chat.group_manage_any chat.message_protected chat.open_inbox chat.settings chat.settings_view chat.use client.add client.close client.delete client.edit client.view followup.mark_idle followup.mark_leave followup.mark_onsight followup.mark_past_dates history.view history.view_others integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.approve leave.manage_all leave.request leave.view_team mobile.distribute outsource.deliver outsource.manage outsource.rates outsource.reopen outsource.view pending.view pnl.actual pnl.fixed pnl.manage project.add project.close project.delete project.edit project.milestones project.review_mine project.review_queue project.review_respond project.review_send project.view projects.hold report.admin_dashboard report.artist_report report.follow_up report.idle report.remind report.view review.approve_client review.cd review.client_deliver review.client_return review.client_send review.client_view review.deliver review.tl review.tl_feedback review.tl_send_client server.browse_all server.download server.manage_requests server.request_delete server.submit_upload server.upload server.view server.view_audit settings.activity_log settings.asset_rename settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.chat_activity settings.chat_retention settings.chat_retention_view settings.default_password settings.email_config settings.email_config_view settings.email_delivery settings.email_delivery_view settings.holidays settings.holidays_view settings.integrations settings.integrations_view settings.ip_allowlist settings.ip_allowlist_view settings.ip_blocklist settings.ip_blocklist_view settings.leave.manage settings.leave.view settings.milestone_types settings.mis_access settings.mis_access_view settings.nudges settings.nudges_view settings.permissions settings.permissions_view settings.priorities settings.project_categories settings.project_hold settings.recording_hours settings.recording_hours_view settings.reference_view settings.role_groups settings.role_groups_view settings.roles settings.roles_view settings.server.manage settings.server.view settings.theme settings.theme_view settings.time_measure settings.working_hours settings.working_hours_view timesheet.all timesheet.backdate timesheet.export timesheet.min_hours_exempt timesheet.options timesheet.options_view timesheet.own timesheet.project_meeting timesheet.sub_options timesheet.team timesheet.tl_action timesheet.unlock_day user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.deactivate user.delete user.edit user.idle_view user.reset_password user.view user.view_team
+keys(164): api.manage api.view_log asset.add asset.assign asset.assign_any asset.bulk_assign asset.bulk_upload asset.delete asset.edit asset.hold asset.hold_any asset.lead_notes asset.override_stage assets.rename backup.download backup.manage chat.group_create chat.group_manage_any chat.message_protected chat.open_inbox chat.settings chat.settings_view chat.use client.add client.close client.delete client.edit client.view followup.mark_idle followup.mark_leave followup.mark_onsight followup.mark_past_dates freelancers.move_stage history.view history.view_others integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.approve leave.manage_all leave.request leave.view_team mobile.distribute onsite.view outsource.deliver outsource.manage outsource.rates outsource.reopen outsource.view pending.view pnl.actual pnl.fixed pnl.manage project.add project.close project.delete project.edit project.milestones project.review_mine project.review_queue project.review_respond project.review_send project.view projects.hold report.admin_dashboard report.artist_report report.follow_up report.idle report.remind report.view review.approve_client review.cd review.client_deliver review.client_return review.client_send review.client_view review.deliver review.tl review.tl_feedback review.tl_send_client server.browse_all server.download server.manage_requests server.request_delete server.submit_upload server.upload server.view server.view_audit settings.activity_log settings.asset_rename settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.chat_activity settings.chat_retention settings.chat_retention_view settings.default_password settings.email_config settings.email_config_view settings.email_delivery settings.email_delivery_view settings.freelancer_stage settings.holidays settings.holidays_view settings.integrations settings.integrations_view settings.ip_allowlist settings.ip_allowlist_view settings.ip_blocklist settings.ip_blocklist_view settings.leave.manage settings.leave.view settings.milestone_types settings.mis_access settings.mis_access_view settings.nudges settings.nudges_view settings.onsite_tab settings.permissions settings.permissions_view settings.priorities settings.project_categories settings.project_hold settings.recording_hours settings.recording_hours_view settings.reference_view settings.role_groups settings.role_groups_view settings.roles settings.roles_view settings.server.manage settings.server.view settings.theme settings.theme_view settings.time_measure settings.working_hours settings.working_hours_view timesheet.all timesheet.backdate timesheet.export timesheet.min_hours_exempt timesheet.options timesheet.options_view timesheet.own timesheet.project_meeting timesheet.sub_options timesheet.team timesheet.tl_action timesheet.unlock_day user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.deactivate user.delete user.edit user.idle_view user.reset_password user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -136,6 +136,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = yes
   DELETE /api/ip-blocklist/:id = yes
+  DELETE /api/onsite/:id = yes
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -154,6 +155,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = yes
+  PATCH /api/onsite/:id = yes
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = yes
@@ -182,6 +184,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -243,6 +246,7 @@ write routes:
   POST /api/ip-blocklist/repair = yes
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = yes
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -287,9 +291,11 @@ write routes:
   PUT /api/admin/settings/asset-names = yes
   PUT /api/admin/settings/chat-group-limit = yes
   PUT /api/admin/settings/chat-policy = yes
+  PUT /api/admin/settings/freelancer-stage = yes
   PUT /api/admin/settings/holidays/:id = yes
   PUT /api/admin/settings/leave = yes
   PUT /api/admin/settings/nudges = yes
+  PUT /api/admin/settings/onsite = yes
   PUT /api/admin/settings/password-reset = yes
   PUT /api/admin/settings/password-reset/default = yes
   PUT /api/admin/settings/project-hold = yes
@@ -312,7 +318,7 @@ write routes:
   PUT /api/theme = yes
 
 ## ROLE admin
-keys(43): asset.add asset.assign asset.bulk_upload asset.delete asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.send_to_dev integration.send_to_tech_art leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard review.deliver settings.holidays_view timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.view
+keys(44): asset.add asset.assign asset.bulk_upload asset.delete asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.send_to_dev integration.send_to_tech_art leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard review.deliver settings.holidays_view timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.view
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -382,6 +388,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -400,6 +407,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -428,6 +436,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -489,6 +498,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -533,9 +543,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -558,7 +570,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE coordinator
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -628,6 +640,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -646,6 +659,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -674,6 +688,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -735,6 +750,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -779,9 +795,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -804,7 +822,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE art_director
-keys(21): asset.hold chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.view project.view review.approve_client review.cd review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(22): asset.hold chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.view project.view review.approve_client review.cd review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -874,6 +892,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -892,6 +911,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -920,6 +940,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -981,6 +1002,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -1025,9 +1047,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -1050,7 +1074,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE creative_art_director
-keys(21): asset.hold chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.view project.view review.approve_client review.cd review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(22): asset.hold chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.view project.view review.approve_client review.cd review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -1120,6 +1144,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -1138,6 +1163,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -1166,6 +1192,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -1227,6 +1254,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -1271,9 +1299,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -1296,7 +1326,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE associate_art_director
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -1366,6 +1396,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -1384,6 +1415,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -1412,6 +1444,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -1473,6 +1506,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -1517,9 +1551,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -1542,7 +1578,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE art_supervisor
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -1612,6 +1648,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -1630,6 +1667,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -1658,6 +1696,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -1719,6 +1758,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -1763,9 +1803,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -1788,7 +1830,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE associate_animation_supervisor
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -1858,6 +1900,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -1876,6 +1919,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -1904,6 +1948,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -1965,6 +2010,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -2009,9 +2055,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -2034,7 +2082,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE senior_team_lead
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -2104,6 +2152,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -2122,6 +2171,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -2150,6 +2200,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -2211,6 +2262,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -2255,9 +2307,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -2280,7 +2334,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE team_lead
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -2350,6 +2404,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -2368,6 +2423,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -2396,6 +2452,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -2457,6 +2514,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -2501,9 +2559,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -2526,7 +2586,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE associate_team_lead
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -2596,6 +2656,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -2614,6 +2675,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -2642,6 +2704,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -2703,6 +2766,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -2747,9 +2811,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -2772,7 +2838,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE technical_manager
-keys(29): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
+keys(30): asset.add asset.assign asset.bulk_upload asset.edit asset.hold asset.hold_any assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request leave.view_team outsource.deliver outsource.manage outsource.view project.view review.tl review.tl_feedback settings.holidays_view timesheet.own timesheet.project_meeting timesheet.tl_action user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -2842,6 +2908,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -2860,6 +2927,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -2888,6 +2956,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -2949,6 +3018,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -2993,9 +3063,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -3088,6 +3160,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -3106,6 +3179,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -3134,6 +3208,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -3195,6 +3270,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -3239,9 +3315,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -3334,6 +3412,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -3352,6 +3431,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -3380,6 +3460,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -3441,6 +3522,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -3485,9 +3567,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -3580,6 +3664,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -3598,6 +3683,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -3626,6 +3712,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -3687,6 +3774,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -3731,9 +3819,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -3826,6 +3916,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -3844,6 +3935,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -3872,6 +3964,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -3933,6 +4026,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -3977,9 +4071,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -4072,6 +4168,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -4090,6 +4187,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -4118,6 +4216,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -4179,6 +4278,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -4223,9 +4323,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -4318,6 +4420,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -4336,6 +4439,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -4364,6 +4468,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -4425,6 +4530,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -4469,9 +4575,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -4564,6 +4672,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -4582,6 +4691,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -4610,6 +4720,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -4671,6 +4782,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -4715,9 +4827,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -4810,6 +4924,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -4828,6 +4943,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -4856,6 +4972,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -4917,6 +5034,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -4961,9 +5079,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -5056,6 +5176,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -5074,6 +5195,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -5102,6 +5224,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -5163,6 +5286,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -5207,9 +5331,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -5302,6 +5428,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -5320,6 +5447,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -5348,6 +5476,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -5409,6 +5538,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -5453,9 +5583,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -5548,6 +5680,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -5566,6 +5699,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -5594,6 +5728,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -5655,6 +5790,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -5699,9 +5835,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -5794,6 +5932,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -5812,6 +5951,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -5840,6 +5980,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -5901,6 +6042,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -5945,9 +6087,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -6040,6 +6184,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -6058,6 +6203,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -6086,6 +6232,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -6147,6 +6294,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -6191,9 +6339,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -6286,6 +6436,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -6304,6 +6455,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -6332,6 +6484,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -6393,6 +6546,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -6437,9 +6591,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -6462,7 +6618,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE head_of_production
-keys(71): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(72): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -6532,6 +6688,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -6550,6 +6707,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -6578,6 +6736,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -6639,6 +6798,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -6683,9 +6843,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -6708,7 +6870,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE cto
-keys(71): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(72): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -6778,6 +6940,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -6796,6 +6959,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -6824,6 +6988,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -6885,6 +7050,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -6929,9 +7095,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -6954,7 +7122,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE general_manager
-keys(71): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(72): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -7024,6 +7192,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -7042,6 +7211,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -7070,6 +7240,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -7131,6 +7302,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -7175,9 +7347,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -7200,7 +7374,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE managing_director_ceo
-keys(71): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(72): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -7270,6 +7444,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -7288,6 +7463,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -7316,6 +7492,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -7377,6 +7554,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -7421,9 +7599,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -7446,7 +7626,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE vice_president_global_operations_business_development
-keys(71): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(72): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -7516,6 +7696,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -7534,6 +7715,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -7562,6 +7744,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -7623,6 +7806,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -7667,9 +7851,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -7692,7 +7878,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE senior_producer
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -7762,6 +7948,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -7780,6 +7967,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -7808,6 +7996,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -7869,6 +8058,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -7913,9 +8103,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -7938,7 +8130,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE producer
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -8008,6 +8200,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -8026,6 +8219,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -8054,6 +8248,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -8115,6 +8310,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -8159,9 +8355,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -8184,7 +8382,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE creative_producer
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -8254,6 +8452,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -8272,6 +8471,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -8300,6 +8500,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -8361,6 +8562,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -8405,9 +8607,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -8430,7 +8634,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE senior_project_manager
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -8500,6 +8704,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -8518,6 +8723,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -8546,6 +8752,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -8607,6 +8814,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -8651,9 +8859,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -8676,7 +8886,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE project_manager
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -8746,6 +8956,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -8764,6 +8975,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -8792,6 +9004,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -8853,6 +9066,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -8897,9 +9111,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -8922,7 +9138,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE associate_project_manager
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -8992,6 +9208,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -9010,6 +9227,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -9038,6 +9256,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -9099,6 +9318,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -9143,9 +9363,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -9168,7 +9390,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE senior_production_coordinator
-keys(20): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
+keys(21): asset.add asset.assign asset.bulk_upload asset.edit asset.hold assets.rename chat.group_create chat.open_inbox chat.use client.view freelancers.move_stage history.view leave.request outsource.deliver outsource.manage outsource.view project.view review.deliver settings.holidays_view timesheet.own timesheet.project_meeting
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=no (assumes SRV.enabled)
@@ -9238,6 +9460,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -9256,6 +9479,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -9284,6 +9508,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -9345,6 +9570,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -9389,9 +9615,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -9484,6 +9712,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -9502,6 +9731,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -9530,6 +9760,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -9591,6 +9822,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -9635,9 +9867,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -9730,6 +9964,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -9748,6 +9983,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -9776,6 +10012,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -9837,6 +10074,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -9881,9 +10119,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -9976,6 +10216,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -9994,6 +10235,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -10022,6 +10264,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -10083,6 +10326,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -10127,9 +10371,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -10222,6 +10468,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -10240,6 +10487,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -10268,6 +10516,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -10329,6 +10578,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -10373,9 +10623,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -10468,6 +10720,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -10486,6 +10739,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -10514,6 +10768,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -10575,6 +10830,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -10619,9 +10875,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -10714,6 +10972,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -10732,6 +10991,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -10760,6 +11020,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -10821,6 +11082,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -10865,9 +11127,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -10960,6 +11224,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -10978,6 +11243,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -11006,6 +11272,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -11067,6 +11334,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -11111,9 +11379,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -11206,6 +11476,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -11224,6 +11495,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -11252,6 +11524,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -11313,6 +11586,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -11357,9 +11631,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -11452,6 +11728,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -11470,6 +11747,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -11498,6 +11776,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -11559,6 +11838,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -11603,9 +11883,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -11698,6 +11980,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -11716,6 +11999,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -11744,6 +12028,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -11805,6 +12090,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -11849,9 +12135,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -11944,6 +12232,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -11962,6 +12251,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -11990,6 +12280,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -12051,6 +12342,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -12095,9 +12387,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -12190,6 +12484,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -12208,6 +12503,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -12236,6 +12532,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -12297,6 +12594,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -12341,9 +12639,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -12436,6 +12736,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -12454,6 +12755,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -12482,6 +12784,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -12543,6 +12846,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -12587,9 +12891,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -12682,6 +12988,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -12700,6 +13007,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -12728,6 +13036,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -12789,6 +13098,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -12833,9 +13143,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -12928,6 +13240,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -12946,6 +13259,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -12974,6 +13288,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -13035,6 +13350,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -13079,9 +13395,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -13174,6 +13492,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -13192,6 +13511,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -13220,6 +13540,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -13281,6 +13602,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -13325,9 +13647,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -13350,7 +13674,7 @@ write routes:
   PUT /api/theme = no
 
 ## ROLE account_manager_marketing
-keys(71): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(72): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -13420,6 +13744,7 @@ write routes:
   DELETE /api/clients/:id = yes
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = yes
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -13438,6 +13763,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = yes
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = yes
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -13466,6 +13792,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -13527,6 +13854,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = yes
   POST /api/outsource/assignments/:id/cancel = yes
   POST /api/outsource/freelancers = yes
@@ -13571,9 +13899,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -13666,6 +13996,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -13684,6 +14015,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -13712,6 +14044,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -13773,6 +14106,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -13817,9 +14151,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -13912,6 +14248,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -13930,6 +14267,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -13958,6 +14296,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -14019,6 +14358,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -14063,9 +14403,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -14158,6 +14500,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -14176,6 +14519,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -14204,6 +14548,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -14265,6 +14610,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -14309,9 +14655,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -14404,6 +14752,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -14422,6 +14771,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -14450,6 +14800,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -14511,6 +14862,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -14555,9 +14907,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no
@@ -14650,6 +15004,7 @@ write routes:
   DELETE /api/clients/:id = no
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
+  DELETE /api/onsite/:id = no
   DELETE /api/projects/:id = no
   DELETE /api/push/devices/:token = conditional
   DELETE /api/reference/:collection/:key = conditional
@@ -14668,6 +15023,7 @@ write routes:
   PATCH /api/chat/groups/:id/members/:userId = yes
   PATCH /api/clients/:id = no
   PATCH /api/ip-allowlist/:id = no
+  PATCH /api/onsite/:id = no
   PATCH /api/projects/:id = no
   PATCH /api/reference/:collection/:key = conditional
   PATCH /api/role-groups/:id = no
@@ -14696,6 +15052,7 @@ write routes:
   POST /api/assets/:id/client-approved = conditional
   POST /api/assets/:id/client-changes = conditional
   POST /api/assets/:id/deliver = conditional
+  POST /api/assets/:id/freelancer-stage = conditional
   POST /api/assets/:id/game-feedback = conditional
   POST /api/assets/:id/hold = yes
   POST /api/assets/:id/notes = conditional
@@ -14757,6 +15114,7 @@ write routes:
   POST /api/ip-blocklist/repair = no
   POST /api/notifications/read = conditional
   POST /api/notifications/read-all = conditional
+  POST /api/onsite = no
   POST /api/outsource/assignments = no
   POST /api/outsource/assignments/:id/cancel = no
   POST /api/outsource/freelancers = no
@@ -14801,9 +15159,11 @@ write routes:
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
   PUT /api/admin/settings/leave = no
   PUT /api/admin/settings/nudges = no
+  PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
   PUT /api/admin/settings/project-hold = no

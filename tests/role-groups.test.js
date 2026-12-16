@@ -203,7 +203,19 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
      changes when it moves — the same work is simply costed against a longer or
      shorter figure — which is precisely why it is dangerous: there is no new
      row anywhere to notice. */
-  'settings.time_measure'];
+  'settings.time_measure',
+  /* THE ON SITE EMPLOYEES TAB (Prompt 84) and FREELANCER STAGE MOVES
+     (Prompt 86) switches. Both Super Admin only, both their own key for the
+     same reason: deciding the studio HAS a feature is not the same act as
+     using it, and the keys that govern using them are held by people who
+     should not be able to take the screen or the controls away from everybody
+     else. */
+  'settings.onsite_tab',
+  'settings.freelancer_stage',
+  /* SEEING THE ON SITE EMPLOYEES TAB (Prompt 84) — the only new key that
+     prompt needed, since followup.mark_onsight already governs marking and
+     followup.mark_past_dates already governs past dates. */
+  'onsite.view'];
 
 /* THE KEYS THAT ARE DELIBERATELY NOT SUPER-ADMIN-ONLY, listed separately so
  * each exception is argued rather than hidden in the list above.
@@ -308,7 +320,25 @@ const WIDER_THAN_SUPER_ADMIN = ['leave.request', 'leave.view_team', 'timesheet.t
      
      A test below asserts this key's holders are EXACTLY project.edit's, so
      "the same as editing" is pinned rather than described. */
-  'projects.hold'];
+  'projects.hold',
+  /* freelancers.move_stage IS WIDER ON PURPOSE TOO (Prompt 86 Part B), and for
+     a reason with no alternative: Accept and Start and Submit are the
+     assignee's own acts, and a freelancer has no login — so on their work
+     those two can never be pressed by the person doing it, and the asset sits
+     in Assigned for ever unless somebody internal presses them.
+     
+     Its default derives from outsource.manage rather than copying that key's
+     list of twenty-five designations: whoever may hand work to a freelancer is
+     who knows when that freelancer has started and finished it. A test below
+     asserts the two sets are EXACTLY equal, so "as wide as outsourcing" is
+     pinned rather than described.
+     
+     IT ALSO CARRIES THE MOVE-BACK, which is a genuine widening and is reported
+     as one: moving an asset against the flow is otherwise the forced-status
+     edit, which refuses anybody without asset.override_stage. It is confined
+     to an asset a freelancer actually holds, to one step along the named
+     table's own edges, and to a move that carries a reason. */
+  'freelancers.move_stage'];
 
 /* PROMPT 72'S SPLIT KEY: a fourth category, and it needs one for the same reason the
  * third did.
