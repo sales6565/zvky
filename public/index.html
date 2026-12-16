@@ -4257,9 +4257,22 @@ async function refreshPermissions(){
        — an older build, or one whose history_settings migration has not run —
        must leave the tab as it was rather than hiding it, which is the rule
        every other switch on this payload follows. */
+    /* THE TWO TAB SWITCHES, AND WHETHER EITHER MOVED.
+     *
+     * Read the same way as the two below — `undefined` leaves what is there, so
+     * a server too old to send the field does not take a tab away — but ALSO
+     * compared, which historyEnabled was not. It was assigned into state and
+     * left out of the change detection at the bottom of this function, so
+     * turning My History off left its tab on every open page until something
+     * else happened to change: a permission, or the Server switch, or a reload.
+     * That is older than this prompt and my own onsiteTabEnabled inherited it
+     * by being written in its image, which is how a browser case for the new
+     * tab found the old bug. */
+    const historyMoved = historyEnabled !== undefined
+      && (historyEnabled !== false) !== (state.historyEnabled !== false);
     if(historyEnabled !== undefined) state.historyEnabled = historyEnabled !== false;
-    /* AND THE ON SITE EMPLOYEES SWITCH, read the same way: `undefined` leaves
-       what is there, so a server too old to send it does not take the tab away. */
+    const onsiteMoved = onsiteTabEnabled !== undefined
+      && (onsiteTabEnabled !== false) !== (state.onsiteTabEnabled !== false);
     if(onsiteTabEnabled !== undefined) state.onsiteTabEnabled = onsiteTabEnabled !== false;
     /* WHERE THE DAY STANDS, on the poll the indicator's "normal refresh cycle"
        already is. A timer started in another tab, a Settings change, lunch
@@ -4297,7 +4310,7 @@ async function refreshPermissions(){
       // The tab's own cached state is about to be wrong if the switch moved.
       if(switchMoved) SRV.loaded = false;
     }
-    if(switchMoved || renameMoved) return true;
+    if(switchMoved || renameMoved || historyMoved || onsiteMoved) return true;
   }catch(e){ return false; }          /* a blip must not blank the screen */
   return perms().join(',') !== before;
 }
