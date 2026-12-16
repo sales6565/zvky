@@ -172,9 +172,20 @@ const ASSIGNEE_STATUSES = ['not_started', 'assigned', 'in_progress', 'tl_changes
 const OUTSOURCE_STAGE_FROM = ['not_started', 'assigned', 'in_progress',
   'tl_changes_requested', 'cd_changes_requested'];
 
-/* The statuses a drifted assignment is pulled OUT of when work is sent outside.
-   The free stages minus the one that is already right — see normalise() in
-   src/outsource.js, which is the only caller. */
+/* SUPERSEDED BY PROMPT 86, and kept only so the decision is readable.
+ *
+ * These were the statuses a drifted assignment was pulled OUT of when work was
+ * sent outside: normalise() in src/outsource.js pushed an 'assigned' or
+ * 'in_progress' task back to Not Assigned, because neither state meant
+ * anything without an internal assignee.
+ *
+ * Prompt 86 reversed that. Assigned now means assigned to somebody, internal
+ * or freelancer, and normalise() moves a task TOWARDS Assigned instead of away
+ * from it — through FREELANCER_MOVE_FOR, which mirrors the table
+ * src/routes/assets.js uses for reassigning to a user. Nothing reads this any
+ * more; it is here because a reader finding the reversal in the git history
+ * deserves to find the reasoning it reversed, and deleting the constant would
+ * leave the comment above its old body as the only trace. */
 const OUTSOURCE_NORMALISE_FROM = ['assigned', 'in_progress'];
 
 /* WHERE Mark delivered LANDS A FREELANCER'S TASK: the pipeline's own terminal

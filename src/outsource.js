@@ -30,6 +30,7 @@ const workingTime = require('./working-time');
 // how, and the status set it pulls a task out of is the workflow's, not a copy.
 const workLog = require('./work-log');
 const workflow = require('./asset-workflow');
+const assetTransition = require('./asset-transition');
 
 /* The statuses an assignment may be PUT INTO by hand. 'cancelled' is not among
    them on purpose: it is not a state somebody types, it is what unassigning
@@ -505,56 +506,117 @@ async function costForProject(db, projectId) {
  * there is one.
  * ------------------------------------------------------------------------- */
 
-/* PUTTING A DRIFTED TASK BACK WHERE OUTSOURCED WORK BELONGS, when work is sent
- * outside. The cause-fix for the stray In Progress rows, as opposed to the
- * allow-list, which is the symptom-fix for the ones already out there.
+/* WHERE A TASK GOES WHEN THE WORK IS SENT OUTSIDE (Prompt 86).
  *
- * THE SEQUENCE THIS CLOSES: an artist is given a task and starts it, so it is In
- * Progress; the assignee is cleared with a status in the same request, which the
- * PATCH route honours over its own backToPool normalisation; the task is then
- * sent to a freelancer, and outsourceBlocked() lets it through because it asks
- * only about assignee_id and never about the status. The task is now In Progress
- * with nobody on it.
+ * THIS FUNCTION USED TO DO THE OPPOSITE, and the reversal is the whole of
+ * Prompt 86 Part A. It pushed the task back to Not Assigned and wrote an
+ * override event reading "Sent to a freelancer, so the task went back to Not
+ * Assigned", on the reasoning — written out above its old body — that
+ * `assigned` and `in_progress` "are meaningless once there is no internal
+ * assignee: assigned to nobody, in progress by nobody".
  *
- * ONLY FROM assigned AND in_progress — workflow.OUTSOURCE_NORMALISE_FROM. Those
- * two are meaningless once there is no internal assignee: assigned to nobody, in
- * progress by nobody. A REWORK STATUS IS LEFT ALONE on purpose: tl_changes_
- * requested says a lead asked for changes, which is true of the round whoever
- * picks it up is doing, and not_started would destroy it. The allow-list accepts
- * those statuses instead.
+ * That reasoning was coherent and the owner has overruled it. `Assigned` now
+ * means assigned to SOMEBODY, internal or freelancer, which is what a studio
+ * looking at its board expects of a task it has just given away. It is a
+ * change of meaning rather than a bug fix, and it is recorded as one.
+ *
+ * THE SAME FOUR-ROW TABLE AS REASSIGNING TO A USER, which src/routes/assets.js
+ * states in those terms and which this now mirrors:
+ *
+ *   from Not Assigned      'assign'          -> Assigned
+ *   from a review queue    'reassign_review' -> Assigned, a fresh round
+ *   anything else          the status stays; only the trail moves
+ *   (and always)           any open clock is stopped, hours kept
+ *
+ * A REWORK STATUS IS STILL LEFT ALONE, for the reason the old body gave and
+ * which survives the reversal: tl_changes_requested says a lead asked for
+ * changes, which is true of the round whoever picks it up is doing, and
+ * moving it would destroy that. in_progress is left alone too, and now means
+ * something true — the freelancer is working on it, which is exactly what
+ * Prompt 86 Part B's "Freelancer started" move writes.
  *
  * THE CLOCK IS STOPPED, NOT ERASED. workLog.close() computes the session's
- * seconds and stores them, which is the same thing unassigning already does —
- * so an artist who worked two hours before the job went outside keeps those two
- * hours on their round, and nothing after this point adds to them. An open
- * session left running on a task nobody holds is what would have kept the
- * studio's clock ticking against a freelancer.
+ * seconds and stores them, the same thing unassigning does — so an artist who
+ * worked two hours before the job went outside keeps those two hours, and
+ * nothing after this point adds to them. An open session left running on a
+ * task nobody in the studio holds is what would have kept the clock ticking
+ * against a freelancer.
  *
- * Recorded as an 'override' event rather than silently, for the reason the PATCH
- * route records a forced status: a task that changed status without anybody
- * clicking it should not be a mystery three weeks later.
+ * AND IT MOVES THROUGH src/asset-transition.js, the same code every other
+ * status change in the application goes through. What this does NOT reuse is
+ * workflow.evaluate()'s `who` gate: `assign` asks for a planner, and two roles
+ * that hold outsource.manage — Art Director and Creative Art Director — are
+ * not planners. Asking that question here would mean their assignments created
+ * the outsource row and left the asset at Not Assigned, which is the bug this
+ * prompt exists to remove, for two of the roles most likely to hit it. The
+ * authority for outsourced work is outsource.manage and the route has already
+ * checked it; the graph still decides WHAT the move is, by being asked for its
+ * own entry rather than having one written out here.
  */
+const FREELANCER_MOVE_FOR = (status) => {
+  if (status === 'not_started') return 'assign';
+  if (['pending_tl_review', 'pending_cd_review'].includes(status)) return 'reassign_review';
+  return null;
+};
+
 async function normalise(db, assetId, actor = null) {
   if (!assetId) return { changed: false };
-  const { rows } = await db.query('SELECT id, `status`, routed_to_id FROM assets WHERE id = $1', [assetId]);
+  const { rows } = await db.query(
+    'SELECT * FROM assets WHERE id = $1', [assetId]
+  );
   if (!rows.length) return { changed: false };
-  const was = rows[0].status;
-  const closed = await workLog.close(db, assetId, 'unassigned').catch(() => ({ wasOpen: false }));
-  if (!workflow.OUTSOURCE_NORMALISE_FROM.includes(was)) {
-    return { changed: false, status: was, sessionClosed: Boolean(closed && closed.wasOpen) };
-  }
-  await db.query('UPDATE assets SET `status` = $1, routed_to_id = NULL WHERE id = $2',
-    ['not_started', assetId]);
-  if (actor) {
-    await db.query(
-      `INSERT INTO asset_events (id, asset_id, action, from_status, to_status, actor_id, actor_email, note, routed_to_id)
-       VALUES ($1,$2,'override',$3,'not_started',$4,$5,$6,NULL)`,
-      [crypto.randomUUID(), assetId, was, actor.id, actor.email,
-        'Sent to a freelancer, so the task went back to Not Assigned']
-    ).catch((err) => console.warn(`[outsource] could not record the normalisation of ${assetId}: ${err.message}`));
-  }
-  return { changed: true, from: was, status: 'not_started',
-    sessionClosed: Boolean(closed && closed.wasOpen) };
+  const asset = rows[0];
+  const was = asset.status;
+
+  /* THE CLOCK FIRST, whatever the status does next: the studio stops counting
+     the moment the work leaves, and 'reassigned' is the honest reason — this
+     IS a handover, to somebody outside. */
+  const closed = await workLog.close(db, assetId, 'reassigned')
+    .catch(() => ({ wasOpen: false }));
+  const sessionClosed = Boolean(closed && closed.wasOpen);
+
+  const move = FREELANCER_MOVE_FOR(was);
+  if (!move) return { changed: false, status: was, sessionClosed };
+
+  const entry = workflow.transitionFor(move);
+  /* THE GRAPH'S OWN ANSWER about where this move lands and what it routes to,
+     and its own guard on where it may start. A status the entry does not
+     accept is not moved — which is how this stays a transition rather than a
+     status write wearing one's clothes. */
+  if (!entry.from.includes(was)) return { changed: false, status: was, sessionClosed };
+
+  const name = await freelancerNameFor(db, assetId);
+  const note = was === 'not_started'
+    ? `Assigned to freelancer ${name}`
+    : `Reassigned to freelancer ${name} while in ${workflow.label(was)}. `
+      + 'They start a new round.';
+
+  await assetTransition.apply(db, {
+    asset,
+    /* routed_to_id is NULL on purpose: routeTo is 'assignee' and there is no
+       internal assignee. Nobody in the studio is routed a freelancer's task,
+       which is true and is what the board needs to know. */
+    verdict: { action: entry.action, to: entry.to, routedTo: null },
+    actor,
+    note,
+  });
+
+  return { changed: true, from: was, status: entry.to, sessionClosed, note };
+}
+
+/* Whoever the task is actually with, for the trail. Falls back to a neutral
+   word rather than inventing a name: an event reading "Assigned to freelancer
+   undefined" is worse than one that does not name them. */
+async function freelancerNameFor(db, assetId) {
+  const { rows } = await db.query(
+    `SELECT f.\`name\` AS name
+       FROM outsource_assignments oa
+       JOIN freelancers f ON f.id = oa.freelancer_id
+      WHERE oa.asset_id = $1 AND oa.status <> 'cancelled'
+      ORDER BY oa.assigned_at DESC LIMIT 1`,
+    [assetId]
+  ).catch(() => ({ rows: [] }));
+  return (rows[0] && rows[0].name) || 'a freelancer';
 }
 
 /* The live outsource assignment on this task, or null. Cancelled ones do not
