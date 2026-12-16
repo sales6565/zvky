@@ -274,6 +274,54 @@ test('a remembered session, and everything that ends one', async (t) => {
     assert.deepStrictEqual(without, [], 'every designation may stay signed in');
   });
 
+  await t.test('a designation the studio withheld it from gets an ordinary session', async () => {
+    /* THE CASE THAT MAKES THE SERVER'S KEY CHECK REACHABLE AT ALL.
+     *
+     * The key's default is "every role", so a mutation deleting the check
+     * survived the whole suite — I took that for unobservable at first, the way
+     * Prompt 86's F8 genuinely is. It is not: src/role-permissions.js reads a
+     * role's EXPLICIT rows when it has them, so a Super Admin editing a
+     * designation on the Role Permissions screen can leave this key out, and
+     * from then on the check decides something.
+     *
+     * AND WHAT IT DECIDES IS NOT A REFUSAL. An ordinary session is issued —
+     * locking somebody out of the application to enforce a preference about its
+     * convenience would be the wrong trade, and the person at the screen cannot
+     * tell a withheld check box from a broken password. */
+    /* WITHHELD IS AN EXPLICIT `enabled = 0`, NOT A MISSING ROW. An absent row is
+       a GAP, and ownFor() tops gaps up at their catalogue default on purpose —
+       so that a key added to the catalogue after a role was edited reads as its
+       default rather than as "not allowed". My first version of this deleted
+       every row and inserted the others, which left this key absent and
+       therefore still held. */
+    await sql(cfg,
+      `REPLACE INTO role_permissions (role_key, permission_key, enabled) VALUES (?, ?, 0)`,
+      ['game_artist', 'auth.remember_me']);
+    /* AND FROM A KNOWN NUMBER — the third case in this suite to need it. Every
+       case that COUNTS rows has to clear them first, because the cases above
+       leave live sessions behind by design; a count is only an assertion about
+       this case if this case is the only thing that could have made a row. */
+    await sql(cfg, `UPDATE auth_sessions SET revoked_at = NOW()
+      WHERE user_id = '${who.ana}' AND revoked_at IS NULL`);
+
+    const r = await login('ana@rm.test', { remember: true });
+    assert.strictEqual(r.status, 200, `still signed in: ${JSON.stringify(r.body)}`);
+    assert.strictEqual(jwt.decode(r.body.token).sid, undefined,
+      'and with an ordinary session rather than a remembered one');
+    assert.strictEqual(await liveSessions(who.ana), 0, 'nothing was recorded');
+
+    /* AND GRANTING IT BACK IS ENOUGH — no restart, no new catalogue, because
+       the check reads the effective set per sign-in. */
+    await sql(cfg,
+      `REPLACE INTO role_permissions (role_key, permission_key, enabled) VALUES (?, ?, 1)`,
+      ['game_artist', 'auth.remember_me']);
+    const again = await login('ana@rm.test', { remember: true });
+    assert.ok(jwt.decode(again.body.token).sid, 'remembered again');
+    await sql(cfg,
+      `DELETE FROM role_permissions WHERE role_key = 'game_artist'
+        AND permission_key = 'auth.remember_me'`);
+  });
+
   await t.test('the page and the server agree about which surfaces tick it', () => {
     /* THE MIRROR, CHARACTER FOR CHARACTER. There is no build step, so the page
        carries a copy; this is what stops the two drifting. Named markers
