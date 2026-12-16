@@ -164,11 +164,33 @@ test('no report outside the Time Sheet reads timesheet hours', () => {
        its scopes and project restriction before this module runs, and it never
        resolves a user itself. */
     'src/api-custom.js',
+    /* THE ON SITE EMPLOYEES TAB'S DAY EXPANSION (Prompt 84), and the decision it
+       makes is: IDLE MEANS NOTHING TO IT, because it reads no hours.
+     *
+     * Expanding a row asks one question per covered day — is there a line on
+       this day, and is it a system line? — and answers it from `id` and
+       `leave_request_id` alone. It names no hour column, sums nothing, and
+       shows the day's SUBMISSION STATE from timesheet_days rather than any
+       figure. There is no second decision about Idle here to make.
+     *
+     * That claim is asserted below rather than merely written, because it is
+     * the whole of this entry's reasoning: the moment this route selects an
+     * hours column it is making a decision and belongs back on the list. */
+    'src/routes/onsite.js',
   ]);
   const readers = files.filter((f) => !allowed.has(f)
     && fs.readFileSync(path.join(root, f), 'utf8').includes('timesheet_entries'));
   assert.deepStrictEqual(readers, [],
     'something new reads timesheet hours — decide what Idle means to it');
+
+  /* AND THE ON SITE TAB REALLY READS NO HOURS, which is the claim its entry
+     above rests on. A `SELECT ... hours` there would be a new decision about
+     what Idle means, made silently. */
+  const onsiteRoute = fs.readFileSync(path.join(root, 'src/routes/onsite.js'), 'utf8');
+  for (const column of ['hours', 'idle_hours', 'required_minutes']) {
+    assert.ok(!new RegExp(`\\b${column}\\b`).test(onsiteRoute),
+      `src/routes/onsite.js names ${column} — it now reads hours, so decide what Idle means to it`);
+  }
 
   /* AND THE API REALLY DOES DELEGATE, which is the claim its two entries above
      rest on. If either stopped calling the exporter and grew hour logic of its

@@ -141,7 +141,7 @@ async function save(db, input, userId) {
 /* One line a person reads, for the audit trail — the job timesheet-settings'
    summarise() and chat-settings' describeAttachmentPolicy() do, same reason. */
 const summarise = (s) => `asset name editing ${s.renameEnabled ? 'on' : 'off'}, `
-  + `time spent measured as ${s.timeMeasure === 'elapsed' ? 'elapsed' : 'working time'}`;
+  + `time spent measured as ${s.timeMeasure === 'elapsed' ? 'elapsed time' : 'working time'}`;
 
 module.exports = { DEFAULTS, MEASURES, load, isLoaded, current, renameEnabled,
   timeMeasure, measuresElapsed, validate, save, summarise };

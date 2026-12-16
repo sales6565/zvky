@@ -96,6 +96,25 @@ const COMPOUND = [
      the hole was found. A key cannot follow a backtick. */
   /(?:^\s*|[{,]\s*)(?:onsight|onsite)\s*:/gim,
   /['"`](?:onsight|onsite)['"`]/gi,
+  /* A MODULE OBJECT OR A DOTTED KEY — the spelling followed by a dot and a
+     name, which Prompt 84 added in two shapes this test had not met:
+       onsite.iso(d)                  the required module, by its variable name
+       requirePermission('onsite.view')   a permission key, whose text IS the key
+       action: 'onsite.add'           the Activity Log's action name
+     The dot plus a name is what makes it a path to something rather than a word
+     in a sentence; a person never reads "On Site.view". */
+  /(?:onsight|onsite)\.[A-Za-z0-9_$]+/gi,
+  /* AND THE BINDING THAT NAMES IT — `const onsite = require('../onsite-ranges')`.
+     Only in a declaration, so a bare `Onsite` in prose is still caught. */
+  /\b(?:const|let|var)\s+(?:onsight|onsite)\b/gi,
+  /* A QUOTED PATH — a module path or a mounted route, which src/server.js has
+     three of:
+       require('./routes/onsite')
+       app.use('/api/onsite', onsiteRoutes)
+     A path STARTS LIKE A PATH — with ./ ../ or / — and holds no spaces. The
+     first draft only demanded a slash somewhere, which would have swallowed a
+     display string such as 'Leave/Onsight'; anchoring the start closes that. */
+  /['"`](?:\.{1,2}\/|\/)[A-Za-z0-9_$.@/-]*(?:onsight|onsite)[A-Za-z0-9_$.@/-]*['"`]/gi,
 ];
 
 /* AND THE FILES THAT ARE ALLOWED PROSE MATCHES, each with its reason. These are

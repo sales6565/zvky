@@ -412,8 +412,14 @@ test('the studio switch ships on, and an absent row or table does not mean off',
   // Before anything has loaded — which is what a request arriving during boot
   // sees — the answer is the shipped default rather than false.
   assert.strictEqual(assetSettings.renameEnabled(), true);
-  assert.strictEqual(assetSettings.summarise({ renameEnabled: true }), 'asset name editing on');
-  assert.strictEqual(assetSettings.summarise({ renameEnabled: false }), 'asset name editing off');
+  // Prompt 85 added the time measure to the same summary, so the audit entry
+  // for a settings change names both switches.
+  assert.strictEqual(assetSettings.summarise({ renameEnabled: true, timeMeasure: 'working' }),
+    'asset name editing on, time spent measured as working time');
+  assert.strictEqual(assetSettings.summarise({ renameEnabled: true, timeMeasure: 'elapsed' }),
+    'asset name editing on, time spent measured as elapsed time');
+  assert.strictEqual(assetSettings.summarise({ renameEnabled: false }),
+    'asset name editing off, time spent measured as working time');
 
   // A database with no table at all: still on, and marked loaded so nothing
   // retries it on every request.
