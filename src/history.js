@@ -133,6 +133,7 @@ async function recordedByDay(db, userId, from, to) {
       `SELECT DATE_FORMAT(DATE_ADD(w.started_at, INTERVAL 330 MINUTE), '%Y-%m-%d') AS day,
               w.asset_id AS assetId,
               ${workLog.MEASURE_SQL('w.')} AS seconds,
+              ${workLog.RECORDED_OPEN_AGE_SQL('w.')} AS openAge,
               COUNT(*) AS sessions,
               SUM(w.ended_at IS NULL) AS stillOpen
          FROM work_sessions w
@@ -147,11 +148,30 @@ async function recordedByDay(db, userId, from, to) {
     if (!unavailable(err)) throw err;
     return out;
   }
+  /* THE RUNNING SESSION, TOPPED UP — which this did not do, and which made My
+   * History report 0 h for a task the artist has had running all day.
+   *
+   * Under WORKING TIME (the default) MEASURE_SQL sums the cached `seconds`
+   * column, and that column is NULL until a session is closed: an open one
+   * contributes nothing. Every other reader adds liveSeconds() for exactly that
+   * reason — src/work-log.js's own header says the caller MUST — and this one
+   * knew the session was open (it reports `stillOpen`) while still calling its
+   * seconds zero. Under ELAPSED the expression computes from the stamps with
+   * COALESCE(ended_at, NOW()), so the running part is already in it and adding
+   * would double count; measureAddsLive() is the one place that answers which.
+   *
+   * Found by the surface-equality test (Prompt 85 item 5) once My History was
+   * actually added to it rather than merely listed in its header.
+   */
+  const addLive = workLog.measureAddsLive();
+  const liveIdx = addLive ? await workLog.liveLeaveIndex(db).catch(() => new Map()) : new Map();
+  const now = Date.now();
   for (const row of rows) {
     if (!out.has(row.day)) out.set(row.day, []);
     out.get(row.day).push({
       assetId: row.assetId,
-      seconds: Number(row.seconds) || 0,
+      seconds: (Number(row.seconds) || 0)
+        + (addLive ? workLog.liveSeconds(row.openAge, now, liveIdx.get(userId) || []) : 0),
       sessions: Number(row.sessions) || 0,
       open: Number(row.stillOpen) > 0,
     });

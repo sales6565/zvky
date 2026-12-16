@@ -150,6 +150,15 @@ test('time spent reads the same on every surface', async (t) => {
         [secs, a.body.asset.id]);
       await q('UPDATE asset_assignments SET assigned_at = NOW() - INTERVAL ? SECOND WHERE asset_id = ?',
         [secs, a.body.asset.id]);
+      /* AND THE ARTIST, who has to have existed when they sat down to it.
+         My History never draws a day before somebody joined — deliberately, and
+         there is a case for it in tests/history.test.js — so an artist created
+         just now with a session backdated six weeks has no history at all for
+         it. Backdating the session and not the person made the fixture describe
+         something that cannot have happened, which read as My History
+         disagreeing with the list rather than as the fixture being wrong. */
+      await q('UPDATE users SET created_at = NOW() - INTERVAL ? SECOND WHERE id = ?',
+        [secs + 86400, made.body.user.id]);
     }
   });
   t.after(async () => { if (server) await stopServer(server); });
@@ -265,7 +274,7 @@ test('time spent reads the same on every surface', async (t) => {
    *   My History         its own grouped query
    *   Artist Report      its own grouped query
    */
-  const surfacesFor = async (assetId) => {
+  const surfacesFor = async (assetId, userId = null) => {
     const board = await as('root', `/assets/project/${id.project}`);
     assert.strictEqual(board.status, 200, JSON.stringify(board.body));
     const row = (board.body.assets || []).find((x) => x.id === assetId);
@@ -276,9 +285,43 @@ test('time spent reads the same on every surface', async (t) => {
     const work = panel.body.work || {};
     const rounds = Array.isArray(work.rounds) ? work.rounds : [];
 
+    /* MY HISTORY, WHICH THIS COMMENT CLAIMED AND THIS FUNCTION DID NOT FETCH.
+     * The header above has listed it as a surface since the suite was written,
+     * and nothing here ever asked it anything — a mutation that pointed
+     * src/history.js at the other expression survived the whole suite, which is
+     * how the gap was found. It reads one user over a date range and groups by
+     * day and asset, so the asset's figure is the sum of its days. */
+    /* THE STUDIO'S OWN CALENDAR DAY, from the module that decides it, not from
+     * this process's clock: a session started at 23:50 UTC belongs to
+     * tomorrow in IST, and a test that computed the date itself would be a
+     * second definition of which day a session falls on. */
+    /* READ AS THE PERSON WHOSE WORK IT IS, OVER A RANGE WIDE ENOUGH TO HOLD IT.
+     *
+     * Two things the first version of this got wrong, both of which read as a
+     * disagreement between surfaces when they were facts about the fixture:
+     * one artist per case, so ROOT'S own history is empty by construction
+     * (userId needs history.view_others, which root holds); and My History
+     * attributes a session to the day it STARTED, so a one-day range misses the
+     * 1000-hour case entirely. The ceiling is 366 days, which holds all nine.
+     */
+    const gate = require('../src/timesheet-gate');
+    const today = gate.istDate();
+    const hist = userId
+      ? await as('root', `/history?userId=${userId}&from=${gate.shiftDays(today, -200)}&to=${today}`)
+      : null;
+    assert.ok(!hist || hist.status === 200, JSON.stringify(hist && hist.body));
+    const historySeconds = !hist ? null : (hist.body.days || [])
+      .flatMap((d) => d.workedOn || [])
+      .filter((w) => w.assetId === assetId)
+      .reduce((n, w) => n + (Number(w.seconds) || 0), 0);
+
     return {
       /* The whole-asset figure, which is what the list column shows. */
       list: Number(row.time_spent_seconds) || 0,
+      /* And the same asset as My History reports it, for the same day. Null
+         when the caller did not say whose work it is, so a case that cannot
+         ask is skipped rather than compared against nothing. */
+      history: historySeconds,
       /* The current episode, which is what the panel shows under the stamps. */
       panel: Number(typeof row.round_seconds === 'number'
         ? row.round_seconds : work.roundSeconds) || 0,
@@ -311,7 +354,7 @@ test('time spent reads the same on every surface', async (t) => {
       for (const measure of ['working', 'elapsed']) {
         await setMeasure(measure);
         for (const [label, secs] of CASES) {
-          const f = await surfacesFor(id.assets[label]);
+          const f = await surfacesFor(id.assets[label], who[label]);
 
           /* THE BREAKDOWN EXPLAINS THE FIGURE ABOVE IT. If the rounds do not
              sum to the list total, one of them is on a different measure —
@@ -324,6 +367,16 @@ test('time spent reads the same on every surface', async (t) => {
 
           /* AND THE PANEL'S EPISODE IS THE SAME MEASURE. These assets have one
              episode each, so it is the whole figure. */
+          /* MY HISTORY AGAINST THE LIST, under whichever measure is set. The
+             fixture's work is all on one day, so the asset's history total is
+             the asset's total. Compared on SECONDS, not on the formatted
+             string: two figures a minute apart format identically, which is
+             exactly the near-agreement this has to refuse. */
+          if (f.history !== null) {
+            assert.ok(Math.abs(f.history - f.list) <= 2,
+              `${measure}/${label}: My History says ${f.history}s and the list says `
+              + `${f.list}s — two surfaces, two measures`);
+          }
           assert.ok(Math.abs(f.panel - f.list) <= 2,
             `${measure}/${label}: the panel says ${f.panel}s and the list says `
             + `${f.list}s for the same asset at the same instant.`);
@@ -337,7 +390,16 @@ test('time spent reads the same on every surface', async (t) => {
                any span long enough to contain one — which is every case here
                but the shortest. A measure that removed nothing would mean the
                fixture's schedule is not in force. */
-            assert.ok(f.list <= secs + 2,
+            /* THE SAME TOLERANCE THE ELAPSED BRANCH ABOVE USES, and for the
+               same reason: these sessions are STILL OPEN, so both figures grow
+               with the suite's own runtime while `secs` stays the nominal
+               backdate. ±2 held only while the two reads happened close
+               together, and broke the moment a third surface was added to each
+               read — a fact about how long the test takes, not about the
+               measure. What this assertion is really for, that the schedule
+               removes something from a long span, is unaffected: the cases
+               longer than a day are far outside any tolerance. */
+            assert.ok(f.list <= secs + 10,
               `${label}: working time (${f.list}s) cannot exceed the `
               + `${secs}s that elapsed`);
             if (secs >= 24 * H) {
