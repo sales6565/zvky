@@ -167,10 +167,29 @@ function apiAuth(db) {
       });
     }
 
-    /* 3. THE HEADER. */
-    const header = String(req.get('authorization') || '');
-    const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
-    const token = match ? match[1] : null;
+    /* 3. THE HEADER — EITHER OF TWO (Prompt 87).
+     *
+     * Authorization: Bearer <key> is the one this was built for and remains the
+     * one documented first. X-API-Key carries the same key under the same
+     * rules because some shared hosts — Passenger behind Apache among them —
+     * strip or rewrite Authorization before it reaches Node, and a studio
+     * cannot tell that apart from a bad key: both answer with the same 401,
+     * which is deliberate and which makes this exact fault invisible.
+     *
+     * I HAVE NOT VERIFIED THAT THIS STUDIO'S HOST STRIPS IT. I cannot reach
+     * their server from here, and claiming either way would be a guess
+     * presented as a finding. The second header is added because it costs one
+     * line and removes a whole class of unfalsifiable support question.
+     *
+     * AUTHORIZATION WINS WHEN BOTH ARE SENT, and the answer says which was
+     * used, so a tool sending a stale key in one header and a fresh one in the
+     * other finds out rather than guessing. X-API-Key is the raw key with no
+     * scheme word in front of it — that is the convention every host that
+     * recommends this header uses. */
+    const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.get('authorization') || '').trim());
+    const apiKeyHeader = String(req.get('x-api-key') || '').trim();
+    const token = bearer ? bearer[1] : (apiKeyHeader || null);
+    req.apiKeyVia = bearer ? 'authorization' : (apiKeyHeader ? 'x-api-key' : null);
 
     /* 4. THE THROTTLE, before the lookup. */
     if (throttled(ip)) {

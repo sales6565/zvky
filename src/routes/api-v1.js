@@ -49,10 +49,107 @@ const router = asyncRouter();
  * at all. The same reasoning the Dev & QA integration's own first endpoint was
  * built on.
  */
+/* ===========================================================================
+ * GET /api/v1 (and /api/v1/) — what this key can do.
+ *
+ * WHY IT DID NOT EXIST, and why the absence mattered more than it looks.
+ * Nothing matched `/` in this router, so the request fell to the catch-all
+ * below. That answered honestly — "There is nothing at that path", with the
+ * dataset list in it — but only once a key had got past the auth middleware.
+ * With the studio switch OFF, which is how Prompt 80 ships, every path here
+ * answers {"error":"Not found.","code":"not_found"} instead, and that is
+ * indistinguishable from nothing being deployed. The owner read it as a broken
+ * API. The switch was off.
+ *
+ * THE LIST IS GENERATED FROM THE ROUTER'S OWN STACK, not written out. Express
+ * records every path registered on a router; this reads them back and names
+ * them, so a route added without a line here appears by itself, and
+ * tests/api-root.test.js fails if one somehow does not. A hand-kept list is a
+ * second description of the API, and this file already argues against those
+ * for the OpenAPI spec.
+ *
+ * SCOPED TO THE KEY. The dataset routes a client has no scope for are left out
+ * — not as a security measure, since asking for one answers 403 either way,
+ * but because a discovery endpoint listing things the caller cannot call is a
+ * worse answer than one listing what it can.
+ */
+function literalPaths() {
+  /* The router's own registered paths, minus the parameterised dataset route
+     (expanded per dataset below) and minus middleware with no path of its
+     own. Read at request time rather than at load, because a route registered
+     after this file's top-level code would be invisible otherwise. */
+  const out = [];
+  for (const layer of router.stack) {
+    if (!layer.route || !layer.route.path) continue;
+    const path = String(layer.route.path);
+    if (path.includes(':')) continue;
+    if (!out.includes(path)) out.push(path);
+  }
+  return out;
+}
+
+const ROOT_DESCRIPTIONS = {
+  '/': 'This list: what this key may call, and the server\'s time.',
+  '/ping': 'Check the key works. Returns the client name, its scopes, how much '
+    + 'of the rate limit is left and when the key expires. No data.',
+  '/openapi.json': 'The OpenAPI 3.0 description of every dataset and field, '
+    + 'generated from the same registry the data routes read.',
+};
+
+async function rootPayload(req) {
+  const client = req.apiClient;
+  const reachable = registry.DATASETS
+    .filter((d) => client.scopes.includes(d.scope))
+    .filter((d) => !(client.projectIds.length && !registry.restrictable(d)));
+
+  const endpoints = literalPaths().map((path) => ({
+    path: `/api/v1${path === '/' ? '' : path}`,
+    description: ROOT_DESCRIPTIONS[path] || 'No description recorded.',
+    /* null, not omitted: "this endpoint needs no scope" is an answer, and a
+       missing key reads as "we did not say". */
+    scope: null,
+  }));
+  for (const d of reachable) {
+    endpoints.push({
+      path: `/api/v1/${d.name}`,
+      description: d.describe || `The ${d.name} dataset.`,
+      scope: d.scope,
+    });
+  }
+
+  return {
+    name: 'Forge Reporting API',
+    version: `1.${serialise.SCHEMA_VERSION}`,
+    time: new Date().toISOString(),
+    /* THE CLIENT, NEVER THE KEY. Not the token, not a prefix of it, not a hash
+       — the name and the scopes are what a caller needs to confirm it is using
+       the credential it thinks it is. */
+    client: { name: client.name, scopes: client.scopes },
+    /* WHICH HEADER THIS REQUEST ARRIVED WITH, so a tool that set both, or that
+       is on a host which strips Authorization, can see what actually got
+       through rather than inferring it from a 401. */
+    authenticated_via: req.apiKeyVia || null,
+    endpoints,
+    /* The two headers, so a tool that cannot send one knows about the other
+       without reading the README. */
+    authentication: {
+      headers: ['Authorization: Bearer <your-key>', 'X-API-Key: <your-key>'],
+      note: 'Either header works. If both are sent, Authorization wins.',
+    },
+  };
+}
+
+router.get('/', async (req, res) => { res.json(await rootPayload(req)); });
+
 router.get('/ping', async (req, res) => {
   const client = req.apiClient;
   res.json({
     ok: true,
+    /* THE SERVER'S OWN CLOCK, in UTC (Prompt 87). A reporting tool comparing
+       its machine's time with the studio's is the commonest cause of an
+       incremental pull that silently misses a row, and this is the cheapest
+       place to let it check. */
+    time: new Date().toISOString(),
     client: client.name,
     scopes: client.scopes,
     /* WHICH DATASETS THOSE SCOPES ACTUALLY REACH, resolved rather than left for
@@ -388,8 +485,12 @@ router.use((req, res) => {
   res.status(404).json({
     error: 'There is nothing at that path.',
     code: 'not_found',
+    /* THE HINT POINTS AT THE ROOT (Prompt 87) rather than repeating a list that
+       is now generated there and scoped to the caller's own key. The dataset
+       names stay because a typo in a dataset name is the commonest cause of
+       reaching here and the answer is one line away. */
+    hint: 'GET /api/v1 lists the endpoints available to your key.',
     datasets: registry.NAMES,
-    endpoints: ['/api/v1/ping', '/api/v1/openapi.json', '/api/v1/<dataset>'],
   });
 });
 
