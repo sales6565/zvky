@@ -172,23 +172,42 @@ test('an asset handed on is still in the artist\'s Time Sheet', { skip: SKIP }, 
        binding and never a property of window. */
     await page.waitForFunction('typeof state !== "undefined" && !!state.token',
       null, { timeout: 45000 });
+    /* BOOT FINISHES BEFORE THE TAB IS CLICKED, and that — not patience — is what
+       stopped this suite timing out under load.
+
+       bootApp() ends with setTab('board'), its very last UI act, and the wait
+       above is on state.token, which login sets long before boot finishes. A
+       click sent in that gap is silently overridden: the app stays on the
+       Dashboard, the week is never rendered, and the wait below times out on a
+       selector that was never going to appear.
+
+       I DIAGNOSED THIS WRONG ONCE, and the note that used to sit here said so
+       at length: that a failure moving between subtests and vanishing on an
+       idle machine was "the suite competing with itself for a CPU, not a fault
+       in the page". It is a fault in the test. Load does not cause it, it only
+       widens the window — and the note's own evidence, that
+       asset-required-browser waits for the same selector with less patience and
+       survived those runs, was the race not firing rather than proof of
+       contention. tests/acting-lead-freshness-browser.test.js failed the same
+       way, was diagnosed properly, and this is that fix.
+
+       #projectSelect IS THE SIGNAL, and it is race-free rather than a sleep.
+       renderContextPickers() fills it — with "Choose a client first" at worst,
+       so it is filled for everybody, including somebody with no projects at
+       all — and from there to setTab('board') there is not one await. A
+       page-side poll cannot observe a moment inside a synchronous stretch, so
+       once an option exists, boot's setTab has already run and cannot come
+       back. Waiting on state.view after the click would be the opposite
+       mistake: it is satisfied immediately and the stomp lands after it. */
+    await page.waitForFunction(
+      'document.querySelectorAll("#projectSelect option").length > 0',
+      null, { timeout: 45000 });
     await page.click('#timesheetTabBtn');
-    /* NINETY SECONDS FOR THE WEEK TO RENDER, not the 45 every other wait in
-       this file uses, and the reason is measured rather than guessed.
-       
-       This wait timed out in two consecutive frozen full-suite runs — in a
-       DIFFERENT subtest each time — while the suite passed nine times in a row
-       on its own and tests/asset-required-browser.test.js, which waits for the
-       same selector with the same 45 seconds, passed in both of those runs.
-       A failure that moves between subtests and disappears when the machine is
-       idle is the suite competing with itself for a CPU, not a fault in the
-       page.
-       
-       This suite is the most expensive in the set at this: two full sign-ins,
-       each followed by a week render. Raising one wait costs nothing when the
-       machine is free and removes a known intermittent failure when it is not.
-       It masks nothing — the selector still has to appear, just with more
-       patience. */
+    await page.waitForFunction('state.view === "timesheet"', null, { timeout: 45000 });
+    /* The ninety seconds stay. This suite signs in twice and renders a week each
+       time, which is the most expensive thing any suite here does, and patience
+       costs nothing on an idle machine. It masks nothing now that the click is
+       guaranteed to have landed: the selector still has to appear. */
     await page.waitForSelector(`.ts-add[data-day="${DAY}"]`, { timeout: 90000 });
     await page.click(`.ts-add[data-day="${DAY}"]`);
     await page.waitForSelector('#tl_asset', { state: 'visible', timeout: 45000 });

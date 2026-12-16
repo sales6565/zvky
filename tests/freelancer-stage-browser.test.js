@@ -106,7 +106,21 @@ test('a freelancer\'s stages, from the asset panel', { skip: SKIP }, async (t) =
        which found nothing and timed out waiting for a panel that had no asset
        to draw. Two of its cases "passed" through that, because asserting a
        panel is ABSENT is also true of a page that never loaded one. */
+    /* BOOT FINISHES BEFORE THE TAB IS CLICKED. bootApp() ends with
+       setTab('board'), its last UI act, so a click sent while boot is still
+       running is silently overridden and the app stays on the Dashboard — the
+       screen this then reads is one the renderer never touched.
+       #projectSelect is the race-free signal: renderContextPickers() fills it
+       for everybody (with "Choose a client first" at worst) and nothing awaits
+       between that and setTab('board'), so once an option exists the stomp has
+       already happened. Waiting on state.view after the click instead is the
+       opposite mistake — satisfied at once, with the stomp landing after it.
+       tests/timesheet-worked-browser.test.js carries the long version. */
+    await page.waitForFunction(
+      'document.querySelectorAll("#projectSelect option").length > 0',
+      null, { timeout: 45000 });
     await page.click('[data-tab="list"]');
+    await page.waitForFunction('state.view === "list"', null, { timeout: 45000 });
     /* TOLERATED, NOT REQUIRED: an artist with no work has no project to open, so
        currentProjectId never arrives for them — and that is the state their case
        is about rather than a failure to reach the screen. */

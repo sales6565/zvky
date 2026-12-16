@@ -80,7 +80,20 @@ test('the On Site Employees tab, from a browser', { skip: SKIP }, async (t) => {
     await page.click('#loginBtn');
     await page.waitForFunction('typeof state !== "undefined" && !!state.token',
       null, { timeout: 45000 });
-    await page.waitForTimeout(1200);
+    /* AND THEN BOOT FINISHES, which state.token does not mean. bootApp() sets the
+       token early and ends with setTab('board'), its last UI act, so any tab
+       click sent in between is silently overridden and the app sits on the
+       Dashboard while the test waits for a section nobody drew.
+       #projectSelect is the race-free signal: renderContextPickers() fills it
+       for everybody — "Choose a client first" at worst — and nothing awaits
+       between that and setTab('board'), so once an option exists the stomp has
+       already happened and cannot come back. Waiting on state.view after the
+       click instead is the opposite mistake: satisfied at once, with the stomp
+       landing after it. tests/timesheet-worked-browser.test.js has the long
+       version and the wrong diagnosis it replaced. */
+    await page.waitForFunction(
+      'document.querySelectorAll("#projectSelect option").length > 0',
+      null, { timeout: 45000 });
     return {
       page,
       /* THE STRIP AS IT IS ACTUALLY DRAWN, in order, shown ones only. */

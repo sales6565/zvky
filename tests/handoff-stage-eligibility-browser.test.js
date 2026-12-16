@@ -128,7 +128,21 @@ test('the five production stages send without a REFUSED, in Chrome', { skip: SKI
    * The tab is asked of the page's own listTabOf() rather than mapped here, so this cannot
    * disagree with where the row really went. */
   async function select(assetId) {
+    /* BOOT FINISHES BEFORE THE TAB IS CLICKED. bootApp() ends with
+       setTab('board'), its last UI act, so a click sent while boot is still
+       running is silently overridden and the app stays on the Dashboard — the
+       screen this then reads is one the renderer never touched.
+       #projectSelect is the race-free signal: renderContextPickers() fills it
+       for everybody (with "Choose a client first" at worst) and nothing awaits
+       between that and setTab('board'), so once an option exists the stomp has
+       already happened. Waiting on state.view after the click instead is the
+       opposite mistake — satisfied at once, with the stomp landing after it.
+       tests/timesheet-worked-browser.test.js carries the long version. */
+    await page.waitForFunction(
+      'document.querySelectorAll("#projectSelect option").length > 0',
+      null, { timeout: 45000 });
     await page.click('[data-tab="list"]');
+    await page.waitForFunction('state.view === "list"', null, { timeout: 45000 });
     const group = await page.evaluate((id) => {
       const a = (state.assets || []).find((x) => x.id === id);
       return a ? listTabOf(a) : 'active';

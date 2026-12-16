@@ -70,6 +70,21 @@ test('a stand-in named on an open page sees the board fill', { skip: SKIP }, asy
   const as = (who, p, o = {}) => api(server.base, p, { ...o, token: token[who] });
   const shown = () => page.evaluate(() => (typeof state === 'undefined' ? -1 : (state.assets || []).length));
 
+  /* WHAT THE SCREEN WAS DRAWN FROM, for the two assertions that read the rendered
+     text. "No projects assigned to you yet" is renderList()'s answer to a FALSY
+     state.currentProjectId and to nothing else, so a failure that reports only
+     the text cannot tell a board drawn from a cleared project apart from an
+     early paint that was never replaced — and those want opposite fixes. Both
+     failures carry this now; it is the thing I went looking for by hand. */
+  const drawnFrom = () => page.evaluate(() => ({
+    currentProjectId: state.currentProjectId,
+    clientContextId: state.clientContextId,
+    projects: (state.projects || []).map((p) => p.id),
+    assets: (state.assets || []).length,
+    view: state.view,
+    listGroup: state.listGroup,
+  }));
+
   t.before(async () => {
     await resetSchema(cfg);
     server = await startServer(cfg, { BOOTSTRAP_TOKEN: 'fresh', WORK_HOURS_SWEEP_MINUTES: '0' });
@@ -131,10 +146,37 @@ test('a stand-in named on an open page sees the board fill', { skip: SKIP }, asy
     if (server) await stopServer(server);
   });
 
-  await t.test('before: the Assets List shows their own work and nothing else', async () => {
-    await page.click('[data-tab="list"]');
-    await page.waitForFunction('typeof state !== "undefined" && state.currentProjectId',
+  /* BOOT FINISHES, AND ONLY THEN IS THE TAB CLICKED. bootApp() ends with
+     setTab('board') — its very last UI act — and t.before() waits only for
+     state.token, which login sets long before that. So a click sent in the gap
+     is silently overridden and the app stays on the Dashboard.
+
+     WAITING ON state.currentProjectId IS WHAT MAKES THIS RACE-FREE, not a
+     retry or a sleep. restoreContext() sets it, and from there to
+     setTab('board') there is not one await: renderContextPickers(),
+     applyGate() and the two innerHTML writes are all synchronous. A page-side
+     poll cannot observe a moment inside a synchronous stretch, so by the time
+     this predicate reads true, boot's setTab has already run and cannot come
+     back. My first attempt clicked and waited for the view to be 'list', which
+     fails for the opposite reason: the wait is satisfied immediately and the
+     stomp lands after it.
+
+     AND THE VIEW IS THEN ASSERTED, which is the fault actually being fixed
+     here. The two waits below are satisfied on EITHER screen — the Dashboard
+     decides the project and loads state.assets exactly as the Assets List does
+     — so the suite ran happily on the wrong view and only failed 140 seconds
+     later, in subtest 2, reading a #listView that renderList() had never
+     touched. The [data-group] click further down always waited on
+     state.listGroup; this one never waited on state.view. */
+  const openList = async () => {
+    await page.waitForFunction('typeof state !== "undefined" && !!state.currentProjectId',
       null, { timeout: 45000 });
+    await page.click('[data-tab="list"]');
+    await page.waitForFunction('state.view === "list"', null, { timeout: 45000 });
+  };
+
+  await t.test('before: the Assets List shows their own work and nothing else', async () => {
+    await openList();
     await page.waitForFunction('(state.assets || []).length === 1', null, { timeout: 45000 });
     const codes = await page.evaluate(() => (state.assets || []).map((a) => a.code));
     assert.deepStrictEqual(codes, ['A-MINE'], 'the project is theirs to open, the work is not');
@@ -211,8 +253,11 @@ test('a stand-in named on an open page sees the board fill', { skip: SKIP }, asy
       .filter((a) => listTabOf(a) === state.listGroup).map((a) => a.code));
     assert.ok(expected.length > 1, `the tab has more than the one row it had: ${expected}`);
     for (const code of expected) {
-      assert.ok(onScreen.includes(code),
-        `${code} is on the screen, not only in state: ${onScreen.slice(0, 240)}`);
+      if (!onScreen.includes(code)) {
+        throw new assert.AssertionError({ operator: '==', expected: true, actual: false,
+          message: `${code} is on the screen, not only in state: ${onScreen.slice(0, 240)}`
+            + `\n  drawn from: ${JSON.stringify(await drawnFrom())}` });
+      }
     }
     assert.ok(expected.some((c) => c !== 'A-MINE'),
       'and at least one of them is somebody else\'s work');
@@ -301,8 +346,11 @@ test('a stand-in named on an open page sees the board fill', { skip: SKIP }, asy
          tick: the board still shows their own work, and nowhere does it claim
          they have no projects. */
       const text = await page.evaluate(() => document.getElementById('listView').textContent);
-      assert.ok(!/No projects assigned to you yet/.test(text),
-        `a failed refetch must not tell them they have no projects: ${text.slice(0, 160)}`);
+      if (/No projects assigned to you yet/.test(text)) {
+        throw new assert.AssertionError({ operator: '==', expected: true, actual: false,
+          message: 'a failed refetch must not tell them they have no projects: '
+            + `${text.slice(0, 160)}\n  drawn from: ${JSON.stringify(await drawnFrom())}` });
+      }
       assert.ok(await page.evaluate(() => (state.projects || []).length > 0),
         'and the project list it already had is still there');
     } finally {

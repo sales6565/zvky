@@ -105,6 +105,20 @@ test('the Reporting API, from the Settings screen', { skip: SKIP }, async (t) =>
        binding and never a property of window. */
     await page.waitForFunction('typeof state !== "undefined" && !!state.token',
       null, { timeout: 45000 });
+    /* AND THEN BOOT FINISHES, which state.token does not mean. bootApp() sets the
+       token early and ends with setTab('board'), its last UI act, so any tab
+       click sent in between is silently overridden and the app sits on the
+       Dashboard while the test waits for a section nobody drew.
+       #projectSelect is the race-free signal: renderContextPickers() fills it
+       for everybody — "Choose a client first" at worst — and nothing awaits
+       between that and setTab('board'), so once an option exists the stomp has
+       already happened and cannot come back. Waiting on state.view after the
+       click instead is the opposite mistake: satisfied at once, with the stomp
+       landing after it. tests/timesheet-worked-browser.test.js has the long
+       version and the wrong diagnosis it replaced. */
+    await page.waitForFunction(
+      'document.querySelectorAll("#projectSelect option").length > 0',
+      null, { timeout: 45000 });
     /* THE BUTTON HAS TO BE REVEALED BEFORE IT CAN BE PRESSED. Every top-level
        nav button ships display:none and is shown by the UI_GATES pass that runs
        off can(), so clicking it the instant state.token appears does NOTHING —

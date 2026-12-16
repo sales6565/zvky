@@ -142,7 +142,21 @@ test('Send to Dev and Send to Tech Art, in Chrome', { skip: SKIP }, async (t) =>
 
   /* The Assets List, which is where the bulk actions live, with one asset ticked. */
   async function pick(assetId) {
+    /* BOOT FINISHES BEFORE THE TAB IS CLICKED. bootApp() ends with
+       setTab('board'), its last UI act, so a click sent while boot is still
+       running is silently overridden and the app stays on the Dashboard — the
+       screen this then reads is one the renderer never touched.
+       #projectSelect is the race-free signal: renderContextPickers() fills it
+       for everybody (with "Choose a client first" at worst) and nothing awaits
+       between that and setTab('board'), so once an option exists the stomp has
+       already happened. Waiting on state.view after the click instead is the
+       opposite mistake — satisfied at once, with the stomp landing after it.
+       tests/timesheet-worked-browser.test.js carries the long version. */
+    await page.waitForFunction(
+      'document.querySelectorAll("#projectSelect option").length > 0',
+      null, { timeout: 45000 });
     await page.click('[data-tab="list"]');
+    await page.waitForFunction('state.view === "list"', null, { timeout: 45000 });
     await page.waitForSelector(`[data-pick="${assetId}"]`, { timeout: 45000 });
     const already = await page.$eval(`[data-pick="${assetId}"]`, (el) => el.checked);
     if (!already) await page.click(`[data-pick="${assetId}"]`);
