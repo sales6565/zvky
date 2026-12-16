@@ -91,6 +91,20 @@ function renderBoard({ assets, lensId = 'art', statuses = PAGE_STATUSES, realCar
     grab('let boardLensArrival = null;', ';'),
     grab('function arrivalLens(pool, statuses, current)'),
     realCards ? grab('function cardHTML(a)') : '',
+    /* THE HELD-PROJECT BANNER (Prompt 82), which renderBoard draws above the
+       columns on every one of its exits. Grabbed rather than stubbed, because
+       this file's whole claim is that it runs the board AS IT SHIPS — a stub
+       would let the real one throw in a browser and this test still pass,
+       which is exactly what happened: the banner went in, renderBoard called
+       it, and every case here failed with "holdBannerHTML is not defined". */
+    grab('const isProjectOnHold = (project)', ';'),
+    grab('const projectOnHold = (p) => isProjectOnHold(p && {', '});'),
+    grab('function holdBannerHTML(p)'),
+    /* And its wiring, which renderBoard calls on each exit to attach the
+       history disclosure. The sandbox's querySelectorAll returns nothing, so
+       it attaches to nothing here — but it is real code on a real exit path
+       and leaving it out is how the previous line got missed. */
+    grab('function wireHoldBanner()'),
     grab('function renderBoard()'),
     grab('function wireBoardLens(el)'),
   ].join('\n');
@@ -104,6 +118,13 @@ function renderBoard({ assets, lensId = 'art', statuses = PAGE_STATUSES, realCar
     console,
     document: { getElementById: () => node, querySelectorAll: () => [] },
     state: { currentProjectId: 'p1', assets },
+    /* NO PROJECT ROW HERE, so the banner renders as nothing and the columns
+       below are what this file measures. The banner's own behaviour — that it
+       appears, carries the reason and the date, and opens its history — is
+       tested in tests/project-hold.test.js and the browser suite, where there
+       is a real held project to draw it for. */
+    currentProject: () => null,
+    when: (v) => `W:${String(v)}`,
     filteredAssets: () => assets,
     emptyBoardReason: () => 'No assets here yet.',
     visibleStatuses: () => statuses,

@@ -104,6 +104,11 @@ function select(nodes, sel) {
      asserts on those — tests/dashboard-lens.test.js and the drag tests own them
      — so they answer empty, as they do in that harness. */
   if (sel === '.card' || sel === '.column') return [];
+  /* THE HELD-PROJECT BANNER'S HISTORY DISCLOSURE (Prompt 82). renderBoard
+     wires it on every exit; nothing here asserts on it — tests/project-hold.
+     test.js and the browser suite own it — so it answers empty, deliberately,
+     which is what this guard asks for. */
+  if (sel === 'details.hold-log') return [];
   throw new Error(`the stub DOM does not know the selector ${sel} — update the test deliberately`);
 }
 
@@ -148,6 +153,18 @@ function harness({ projects, clients = [], assets = {}, currentProject = null, c
     grab('let boardLensArrival = null;', ';'),
     grab('function arrivalLens(pool, statuses, current)'),
     columnSource,
+    /* THE HELD-PROJECT BANNER (Prompt 82) and its wiring, which renderBoard
+       draws above the columns on every exit. Grabbed rather than stubbed,
+       because this harness has a real state.projects for currentProject() to
+       read — so the banner is genuinely exercised here, drawing nothing for a
+       project that is not held, which is what these cases use. Leaving them
+       out is how every board case in this file failed with "holdBannerHTML is
+       not defined" the moment the banner shipped. */
+    grab('function currentProject()'),
+    grab('const isProjectOnHold = (project)', ';'),
+    grab('const projectOnHold = (p) => isProjectOnHold(p && {', '});'),
+    grab('function holdBannerHTML(p)'),
+    grab('function wireHoldBanner()'),
     grab('function renderBoard()'),
     grab('function wireBoardLens(el)'),
     grab('function contextKey()'),

@@ -37,6 +37,21 @@ function grab(opener, closer = '\n}') {
   return rest.slice(0, rest.indexOf(closer) + closer.length);
 }
 
+/* THE HELD-PROJECT BANNER (Prompt 82), which renderBoard draws above the
+   columns on every one of its exits. Every grab of renderBoard in this file
+   needs it, so it is assembled once here rather than three times: when the
+   banner shipped, every board case in this file failed with "holdBannerHTML is
+   not defined", because a page slice is only as honest as its dependency list.
+   currentProject is stubbed to null in these harnesses, so the banner renders
+   as nothing and the columns below are what each case measures. */
+const BANNER_SOURCE = () => [
+  grab('const isProjectOnHold = (project)', ';'),
+  grab('const projectOnHold = (p) => isProjectOnHold(p && {', '});'),
+  grab('function holdBannerHTML(p)'),
+  grab('function wireHoldBanner()'),
+].join('\n');
+
+
 /* assetDiscipline() comes with it, because the lens calls it rather than
    repeating the rule — one definition, read by the sub-tabs here and by the
    upload folder on the server. See src/asset-discipline.js and
@@ -224,7 +239,7 @@ function renderWith({ assets, lensId, statuses }) {
        on every draw in this file, which is what an ordinary draw sees. */
     + '\n' + grab('let boardLensArrival = null;', ';')
     + '\n' + grab('function arrivalLens(pool, statuses, current)')
-    + '\n' + grab('function renderBoard()')
+    + '\n' + BANNER_SOURCE() + '\n' + grab('function renderBoard()')
     + '\n' + grab('function wireBoardLens(el)');
   const captured = { html: '' };
   const node = {
@@ -242,6 +257,9 @@ function renderWith({ assets, lensId, statuses }) {
   const fn = new Function(
     'document', 'state', 'filteredAssets', 'emptyBoardReason', 'visibleStatuses',
     'cardHTML', 'escapeHTML', 'BOARD_LENS', 'boardLens', 'boardLensMatch',
+    /* The banner's two dependencies. currentProject answers null here, so it
+       draws nothing and the columns are what this case measures. */
+    'currentProject', 'when',
     `${source}; return renderBoard;`
   )(
     document, state,
@@ -252,7 +270,9 @@ function renderWith({ assets, lensId, statuses }) {
     escapeHTML,
     lens().BOARD_LENS,
     lensId,
-    () => (lens().BOARD_LENS.find((l) => l.id === lensId) || lens().BOARD_LENS[0]).match
+    () => (lens().BOARD_LENS.find((l) => l.id === lensId) || lens().BOARD_LENS[0]).match,
+    () => null,
+    (v) => `W:${String(v)}`
   );
   fn();
   return captured.html;
@@ -342,7 +362,7 @@ test('the lens narrows by type only — the board keeps the scope it had', () =>
      comment says the pickers "narrow the Board with it". So the thing to guard is that the
      lens did not become a second, accidental narrowing: same project, same statuses, same
      assets, minus one type. */
-  const source = grab('function renderBoard()');
+  const source = BANNER_SOURCE() + '\n' + grab('function renderBoard()');
   assert.ok(!/project_id|projectId\s*===|clientContext/.test(source.replace(/\/\*[\s\S]*?\*\//g, '')),
     'renderBoard does not filter by project — state.assets is already this project');
   assert.match(source, /const pool = filteredAssets\(\);/,
@@ -377,7 +397,7 @@ test('nobody gains or loses the Dashboard: the split carries no permission', () 
 
   // And no permission is consulted anywhere in the lens or the board it draws.
   const source = grab('const BOARD_LENS = [', '\n];')
-    + grab('function renderBoard()') + grab('function wireBoardLens(el)');
+    + BANNER_SOURCE() + '\n' + grab('function renderBoard()') + grab('function wireBoardLens(el)');
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   for (const gate of ['can(', 'caps(', 'hasFullAccess', 'requirePermission', 'holds(']) {
     assert.ok(!code.includes(gate), `the lens must not gate on anything — found ${gate}`);

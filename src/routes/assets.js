@@ -76,6 +76,7 @@ const handoffDestination = require('../handoff-destination');
 const { assetDiscipline } = require('../asset-discipline');
 const integrationEvents = require('../integration-events');
 const feedbackLifecycle = require('../feedback-lifecycle');
+const assetTransition = require('../asset-transition');
 
 /* --- the asset's preview image --------------------------------------------
 
@@ -1521,22 +1522,6 @@ async function contextFor(req, asset) {
 // so a transition that fails takes the rest of that transaction down with it.
 async function applyTransition(req, res, asset, verdict, { note, versionId, conn, batchId } = {}) {
   const run = conn || db;
-  await run.query(
-    'UPDATE assets SET `status` = $1, routed_to_id = $2 WHERE id = $3',
-    [verdict.to, verdict.routedTo, asset.id]
-  );
-  /* An asset that has left the states somebody works in has no open stretch of
-     work on it. Here rather than in each route because this is where every
-     workflow transition writes a status — the same reason the Activity Log
-     entry is written here. Submitting closes its own session a few lines
-     earlier and with the reason that belongs to it, so this finds nothing to do
-     on that path; it is the transitions nobody thought to close that it is for. */
-  await workLog.closeIfWorkStopped(run, asset.id, asset.status, verdict.to);
-  /* batch_id is the only thing a bulk action adds to an event, and it is
-     nullable: a bulk delivery writes the SAME row a single delivery writes,
-     and additionally says which act it was part of. Falls back to the older
-     INSERT on a deployment whose migration has not added the column, so a
-     missing repair costs the batch link rather than the delivery. */
   /* IN WHAT CAPACITY, for the transitions where the answer is not obvious.
    *
    * acted_via has been written since Prompt 36 on exactly one path — the
@@ -1550,43 +1535,25 @@ async function applyTransition(req, res, asset, verdict, { note, versionId, conn
    * ASKED ONLY FOR THE GATES IT IS ABOUT. tlGateAuthority answers "what got
    * this person through the FIRST review gate", so asking it of a transition
    * nobody reviews — an assignment, a delivery — would attach an answer to a
-   * question that was not asked. TL_GATED is the set of actions whose actor
-   * predicate is that gate; everything else keeps the null it has always had.
+   * question that was not put.
    *
    * NEVER FAILS THE MOVE. A label is worth less than the transition it
-   * describes, so a failure here leaves the column null and the work proceeds. */
+   * describes, so a failure here leaves the column null and the work
+   * proceeds. */
   let actedVia = null;
   if (TL_GATED.has(verdict.action)) {
     actedVia = await tlGateAuthority(req.user, asset).catch(() => null);
   }
-  const columns = 'id, asset_id, action, from_status, to_status, actor_id, actor_email, note, version_id, routed_to_id';
-  const values = [uuid(), asset.id, verdict.action, asset.status, verdict.to, req.user.id, req.user.email,
-    String(note || '').trim() || null, versionId || null, verdict.routedTo];
-  try {
-    await run.query(
-      `INSERT INTO asset_events (${columns}, batch_id, acted_via) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [...values, batchId || null, actedVia]
-    );
-  } catch (err) {
-    if (err.code !== 'ER_BAD_FIELD_ERROR') throw err;
-    try {
-      await run.query(
-        `INSERT INTO asset_events (${columns}, batch_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [...values, batchId || null]
-      );
-    } catch (err2) {
-      if (err2.code !== 'ER_BAD_FIELD_ERROR') throw err2;
-      await run.query(
-        `INSERT INTO asset_events (${columns}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        values
-      );
-    }
-  }
 
-  /* A game bug from Dev & QA moves with the asset: a fix submitted, sent back, or
-     approved. Written on the same connection as the move, and a no-op for an asset
-     carrying no open bug. See src/feedback-lifecycle.js. */
-  await feedbackLifecycle.onTransition(run, asset, verdict.action, verdict.to);
+  /* THE MOVE ITSELF, in src/asset-transition.js — the status, the session
+     close, the asset_events row and the game-bug follow-on. Extracted in
+     Prompt 86 so that the freelancer flow could move a status through the SAME
+     code rather than hand-rolling a second write beside it. What is left in
+     this function is the request-shaped part: the capacity above, the Activity
+     Log entry below, the notifications and the reply. */
+  await assetTransition.apply(run, {
+    asset, verdict, actor: req.user, note, versionId, batchId, actedVia,
+  });
   /* The Activity Log's copy of the same transition.
    *
    * Here rather than in each route because every status change in the
