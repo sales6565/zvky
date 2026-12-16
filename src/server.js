@@ -704,6 +704,30 @@ process.on('uncaughtException', (err) => {
 //
 // Set REFERENCE_REFRESH_SECONDS=0 to switch it off on a single-process
 // deployment where nothing else writes to the database.
+/* OLD RESET ROWS, SWEPT (Prompt 88 Part B item 8).
+ *
+ * Touches password_resets and nothing else — the DELETE is in
+ * src/password-reset.js and names that one table. A used or expired row is kept
+ * for a week because it is the only record that a reset happened; the audit
+ * entry names the act but not the row, so deleting these on use would leave no
+ * way to answer "how often is this being asked for" after the fact.
+ *
+ * ONCE A DAY IS PLENTY and the interval is unref'd like every other sweep here,
+ * so it never holds the process open. Zero switches it off, which is what a
+ * deployment that prunes with its own cron wants.
+ */
+function startResetPurge(db) {
+  const hours = Number(process.env.PASSWORD_RESET_PURGE_HOURS ?? 24);
+  if (!Number.isFinite(hours) || hours <= 0) return null;
+  const timer = setInterval(() => {
+    require('./password-reset').purge(db)
+      .then((n) => { if (n) console.log(`[password reset] purged ${n} expired or used row(s).`); })
+      .catch((err) => console.error(`[password reset] purge failed: ${err.sqlMessage || err.message}`));
+  }, hours * 3600 * 1000);
+  timer.unref();
+  return timer;
+}
+
 function startReferenceRefresh(db) {
   const seconds = Number(process.env.REFERENCE_REFRESH_SECONDS ?? 30);
   if (!Number.isFinite(seconds) || seconds <= 0) return null;
@@ -798,6 +822,7 @@ async function start() {
     require('./integration-secrets').describeAtStartup();
     startReferenceRefresh(db);
     startAllowlistRefresh(db);
+    startResetPurge(db);
     /* WHERE CHAT FILES GO, SAID OUT LOUD, BEFORE ANY OF THEM MOVE.
      *
      * The second report of vanishing attachments was a storage path inside the
