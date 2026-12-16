@@ -382,7 +382,17 @@ test('recording against the studio clock', { skip: cfg ? false : SKIP_REASON }, 
     await backdateStart(asset, 180);
 
     const live = await workOf(asset, 'ana');
-    assert.strictEqual(live.currentSeconds, 3 * 3600, 'three hours, all of them inside the window');
+    /* THE SAME ONE SECOND THE STORED FIGURE BELOW ALREADY TOLERATES, and for
+       exactly the reason written there: backdateStart() moves the stamp and this
+       reads NOW minus it, so a second ticking between the UPDATE and this
+       request makes it 10801. The author of that note tolerated the second for
+       the stored figure and left this one exact; under a loaded full-suite run
+       it is this one that goes, with the same one-in-sixty shape and the same
+       "passes on its own immediately after" — which is what the note predicted.
+       The property is that NOTHING WAS EXCLUDED, and the window is 00:00 to
+       24:00, so the rule could only ever differ by hundreds of seconds. */
+    assert.ok(Math.abs(live.currentSeconds - 3 * 3600) <= 1,
+      `three hours, all of them inside the window: ${live.currentSeconds}`);
 
     await as('ana', `/assets/${asset}/submit`, { method: 'POST', body: { link: 'https://example.com/v1' } });
     const rows = await sessions(asset);
