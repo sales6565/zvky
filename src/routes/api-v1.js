@@ -96,11 +96,18 @@ const ROOT_DESCRIPTIONS = {
     + 'generated from the same registry the data routes read.',
 };
 
+/* WHAT THIS KEY CAN REACH — its scopes, minus the datasets a project-restricted
+   client cannot be restricted to. The root, the spec and the unknown-dataset
+   refusal all answer from this one predicate: each of them names datasets back
+   to a caller, and a list that was right in two of the three and a directory of
+   everything in the third is how an unscoped list gets out. */
+const reachableFor = (client) => registry.DATASETS
+  .filter((d) => client.scopes.includes(d.scope))
+  .filter((d) => !(client.projectIds.length && !registry.restrictable(d)));
+
 async function rootPayload(req) {
   const client = req.apiClient;
-  const reachable = registry.DATASETS
-    .filter((d) => client.scopes.includes(d.scope))
-    .filter((d) => !(client.projectIds.length && !registry.restrictable(d)));
+  const reachable = reachableFor(client);
 
   const endpoints = literalPaths().map((path) => ({
     path: `/api/v1${path === '/' ? '' : path}`,
@@ -325,10 +332,16 @@ router.get('/:dataset', async (req, res) => {
   /* 1. THE DATASET EXISTS, and the 404 says what does. */
   const dataset = registry.get(name);
   if (!dataset) {
+    /* THE DATASETS THIS KEY MAY CALL, not every dataset that exists. The root
+       and the spec both scope their lists on purpose — "one list for every key
+       would be a directory of what exists" — and this refusal was handing that
+       directory to anybody with any valid key, which is the common path for a
+       mistyped name. */
     return res.status(404).json({
       error: `There is no dataset called "${name}".`,
       code: 'unknown_dataset',
-      datasets: registry.NAMES,
+      datasets: reachableFor(client).map((d) => d.name),
+      hint: 'GET /api/v1 lists the endpoints available to your key.',
     });
   }
 
