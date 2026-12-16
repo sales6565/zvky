@@ -295,6 +295,18 @@ test('the reset flow, and what it refuses to disclose', async (t) => {
       email: 'lee@fp.test', password: 'Lee-Brand-New-7!' } })).status, 200, 'and the new one works');
     assert.strictEqual((await call('/auth/me', { token: remembered })).status, 401,
       'the remembered session is gone');
+    /* AND THE ROW WITH IT, which is a separate claim and was unasserted: the
+       `pwd` claim already refuses every token minted under the old password, so
+       ACCESS ends whether or not anything revokes the row. What the revocation
+       is for is the device list — a session whose token is dead but whose row is
+       live still shows in Profile as a place this person is signed in, which is
+       how somebody comes to believe an account they have just secured is still
+       open somewhere. A mutation that dropped the revocation passed every other
+       assertion here. */
+    const rowsLeft = await sql(cfg, `SELECT COUNT(*) AS n FROM auth_sessions
+      WHERE user_id = '${who.lee}' AND revoked_at IS NULL AND expires_at > NOW()`);
+    assert.strictEqual(Number(rowsLeft[0].n), 0,
+      'no row is left claiming they are signed in somewhere');
 
     assert.strictEqual((await call(`/password-reset/${encodeURIComponent(link)}`, { method: 'POST',
       body: { password: 'Lee-Brand-New-9!', confirm: 'Lee-Brand-New-9!' } })).status, 400,
