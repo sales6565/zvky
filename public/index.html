@@ -1211,6 +1211,15 @@ tr.past-round{opacity:0.62;}
 /* The IP allowlist section. Mostly borrows the reference-list styling; the
    extra pieces are the banners, which have to be hard to miss — this is the
    screen where a careless change locks someone out. */
+/* THE PROXY STAGE PANEL (Prompt 86 Part B). Set apart from the studio's own
+   start/hold controls on purpose: these are presses made FOR somebody, and a
+   row of buttons that looked like the ordinary ones would invite somebody to
+   use them without noticing whose work they are moving. */
+.fl-stage{margin:12px 0 0;padding:11px 13px;border-radius:10px;
+  border:1px dashed var(--border);background:var(--surface-2,var(--surface));}
+.fl-stage-head{font-size:12.5px;color:var(--ink);margin-bottom:3px;}
+.fl-stage-note{font-size:11.5px;line-height:1.5;color:var(--ink-muted);margin-bottom:9px;}
+.fl-stage-actions{display:flex;flex-wrap:wrap;gap:7px;}
 .ip-banner{font-size:12px;line-height:1.5;padding:11px 14px;border-radius:10px;margin-bottom:14px;border:1px solid transparent;}
 .ip-banner strong{font-family:'IBM Plex Mono';}
 .ip-banner.open{background:var(--warning-wash-t10);border-color:var(--warning-wash-t32);color:var(--warning-ink);}
@@ -4048,7 +4057,8 @@ async function refreshPermissions(){
   const before = perms().join(',');
   try{
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
-      assetRenameEnabled, historyEnabled, projectTeams, projectHold } = await api('/auth/me');
+      assetRenameEnabled, historyEnabled, projectTeams, projectHold,
+      freelancerStage } = await api('/auth/me');
     state.currentUser = user;
     /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
        reason they ride this endpoint: a Super Admin turning the feature off
@@ -4056,6 +4066,9 @@ async function refreshPermissions(){
        with no reload and no sign-out, exactly as serverEnabled and
        assetRenameEnabled above it do. */
     if(projectHold) state.projectHold = projectHold;
+    /* AND THE FREELANCER STAGE TABLE (Prompt 86), on the same poll and for
+       the same reason: the switch can move while a panel is open. */
+    if(freelancerStage) state.freelancerStage = freelancerStage;
     /* BEING ADDED TO A PROJECT'S TEAM — OR TAKEN OFF IT — ON THIS SAME POLL.
      *
      * THE GAP THIS CLOSES. An owner names somebody Acting Team Lead in the project edit
@@ -6589,7 +6602,7 @@ async function boot(){
     state.token = saved;
     try{
       const { user, timesheetGate, dayState, serverEnabled,
-        assetRenameEnabled, projectHold } = await api('/auth/me');
+        assetRenameEnabled, projectHold, freelancerStage } = await api('/auth/me');
       state.currentUser = user;
       state.timesheetGate = timesheetGate || null;
       // Read by bootApp() before it applies the nav gates; see the note there.
@@ -6598,6 +6611,7 @@ async function boot(){
          object the server sent rather than two flags, so a third switch later
          is a server change and nothing here. */
       if(projectHold) state.projectHold = projectHold;
+      if(freelancerStage) state.freelancerStage = freelancerStage;
       /* In hand before the first paint, so the first board drawn either has the
          pencils on it or does not — rather than growing them a moment later. */
       if(assetRenameEnabled !== undefined) state.assetRenameEnabled = Boolean(assetRenameEnabled);
@@ -6983,6 +6997,133 @@ function projectBadge(p){
  *
  * Warning colours, not error ones: a hold is a decision somebody made on
  * purpose, not a fault. */
+/* THE FREELANCER CHIP AND THE STAGE ACTIONS (Prompt 86 Part B).
+ *
+ * ONE COMPONENT, DRIVEN BY THE SERVER'S TABLE. state.freelancerStage.moves is
+ * src/freelancer-stage.js's own rows, which are themselves derived from the
+ * workflow graph — so the buttons drawn here, the moves the route accepts and
+ * the pipeline itself are one answer rather than three. A copy of the table in
+ * this file is exactly how a button row and a route come to disagree about
+ * what is allowed.
+ *
+ * WHAT IT DRAWS: only the moves this status permits, and only when the switch
+ * is on and the viewer holds the key. The route checks all three again on the
+ * write, so the worst a stale page can do is offer a button that answers 409
+ * with the current status in it — which the handler reads back and reports.
+ */
+const freelancerOf = (a) => (a && a.outsourced_to) || null;
+
+function freelancerChipHTML(a){
+  const fl = freelancerOf(a);
+  if(!fl) return '';
+  return `<span class="badge badge-hold" title="Out with a freelancer">Freelancer: ${
+    escapeHTML(fl.freelancerName || 'unnamed')}</span>`;
+}
+
+/* The moves offered from this asset's status, as the server described them. */
+function freelancerMovesFor(a){
+  const fs = state.freelancerStage || {};
+  if(!fs.enabled || !fs.mayMove) return [];
+  if(!freelancerOf(a)) return [];
+  return (fs.moves || []).filter(m => m.from === a.status);
+}
+function freelancerBackFor(a){
+  const fs = state.freelancerStage || {};
+  if(!fs.enabled || !fs.mayMove) return [];
+  if(!freelancerOf(a)) return [];
+  return ((fs.back || {})[a.status]) || [];
+}
+
+function freelancerStageHTML(a){
+  const moves = freelancerMovesFor(a);
+  const back = freelancerBackFor(a);
+  if(!moves.length && !back.length) return '';
+  const fl = freelancerOf(a);
+  return `
+    <div class="fl-stage" data-asset="${a.id}">
+      <div class="fl-stage-head">On behalf of <strong>${
+        escapeHTML(fl.freelancerName || 'the freelancer')}</strong></div>
+      <div class="fl-stage-note">They have no login, so these are pressed for them. No timer
+        runs on a freelancer's work and none is recorded.</div>
+      <div class="fl-stage-actions">
+        ${moves.map(m => `<button class="btn btn-brand btn-sm flMove" data-asset="${a.id}" `
+          + `data-to="${escapeHTML(m.to || '')}" data-link="${m.needsLink ? '1' : ''}" `
+          + `data-label="${escapeHTML(m.label)}">${escapeHTML(m.label)}</button>`).join('')}
+        ${back.map(t => `<button class="btn btn-ghost btn-sm flBack" data-asset="${a.id}" `
+          + `data-to="${escapeHTML(t)}">Move back to ${escapeHTML(statusOf(t).label)}</button>`).join('')}
+      </div>
+    </div>`;
+}
+
+/* ONE HANDLER FOR BOTH KINDS OF BUTTON, wired wherever the component is drawn.
+   A move back asks for its reason and will not proceed without one — the server
+   refuses it too, and the two agree on purpose. */
+function wireFreelancerStage(root){
+  const scope = root || document;
+  scope.querySelectorAll('.flMove').forEach(b=>{
+    if(b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.addEventListener('click', async ()=>{
+      const needsLink = b.dataset.link === '1';
+      const answer = await openAsk({
+        title: b.dataset.label,
+        message: needsLink
+          ? 'Paste the link to the work the freelancer handed in. It goes into the review '
+            + 'queue as their submission, numbered as any other round.'
+          : 'This records that the freelancer has started. No clock is started — the studio '
+            + 'does not run its timer on somebody it does not employ.',
+        confirmLabel: b.dataset.label,
+        input: needsLink
+          ? { label: 'Link to the work', placeholder: 'https://…', minLength: 1 }
+          : { label: 'Note (optional)', placeholder: 'anything worth recording', maxLength: 500 },
+      });
+      if(answer === null || answer === false) return;
+      const body = { to: b.dataset.to };
+      if(needsLink) body.link = typeof answer === 'string' ? answer : '';
+      else if(typeof answer === 'string' && answer.trim()) body.note = answer.trim();
+      try{
+        await api(`/assets/${b.dataset.asset}/freelancer-stage`, { method:'POST', body });
+        await loadAssets();
+        showToast(`${b.dataset.label}.`);
+      }catch(err){
+        /* A 409 CARRIES THE CURRENT STATUS, which is the whole reason the route
+           puts it in the body: somebody opened this panel when it said one
+           thing and pressed a button after a colleague had moved it. */
+        const now = err.body && err.body.status;
+        showToast(now
+          ? `${err.message} It is now ${statusOf(now)}.`
+          : err.message);
+        if(now) await loadAssets();
+      }
+    });
+  });
+
+  scope.querySelectorAll('.flBack').forEach(b=>{
+    if(b.dataset.wired) return;
+    b.dataset.wired = '1';
+    b.addEventListener('click', async ()=>{
+      const answer = await openAsk({
+        title: `Move back to ${statusOf(b.dataset.to)}?`,
+        message: 'This moves the asset AGAINST the normal flow, to correct a mistake. It is '
+          + 'recorded in the asset\'s history with your reason and your name.',
+        confirmLabel: 'Move back',
+        danger: true,
+        /* REQUIRED, and the server requires it too. An asset that went
+           backwards without a reason is a mystery three weeks later. */
+        input: { label: 'Why? (required)', placeholder: 'e.g. the wrong file was submitted',
+          multiline: true, maxLength: 500, minLength: 1 },
+      });
+      if(answer === null || answer === false) return;
+      try{
+        await api(`/assets/${b.dataset.asset}/freelancer-stage`, { method:'POST',
+          body: { to: b.dataset.to, back: true, note: String(answer || '') } });
+        await loadAssets();
+        showToast(`Moved back to ${statusOf(b.dataset.to)}.`);
+      }catch(err){ showToast(err.message); }
+    });
+  });
+}
+
 function holdBannerHTML(p){
   if(!p || !projectOnHold(p)) return '';
   /* THE REASON AND THE DATE, AND NOT WHO. The project rows this reads come from
@@ -13848,6 +13989,10 @@ async function openDrawer(id){
     <div class="type-tag" style="display:inline-block;">${t.label}</div>
     <div class="field-lbl">Status</div>
     <div class="status-pill" style="background:${statusOf(a.status).color}22;color:${statusOf(a.status).color};font-size:12px;padding:5px 11px;"><span class="d" style="background:${statusOf(a.status).color}"></span>${statusOf(a.status).label}</div>
+    ${/* WHOSE WORK IT IS, when it is not the studio's (Prompt 86). Beside the
+         status pill because that is the pair somebody reads first: what stage
+         it is at, and who is doing it. */''}
+    ${freelancerChipHTML(a)}
 
     ${(a.time_spent_seconds || mayStart) ? `
       <div class="worklog-box">
@@ -13914,6 +14059,12 @@ async function openDrawer(id){
       </div>
       <div class="ref-err" id="d_startErr"></div>
     ` : ''}
+    ${/* THE PROXY STAGE ACTIONS (Prompt 86 Part B), after the studio's own
+         start/hold controls and never mixed in with them. A freelancer asset
+         has no Accept and Start of its own — the person doing the work cannot
+         press one — so this block is what replaces it, drawn from the server's
+         own table and empty for every asset that is not a freelancer's. */''}
+    ${freelancerStageHTML(a)}
 
     <div class="field-lbl">Requirement / Reference Link</div>
     <div style="font-size:11px;color:var(--ink-faint);margin-bottom:5px;">
@@ -14270,6 +14421,10 @@ async function openDrawer(id){
   `;
   document.getElementById('overlay').classList.add('show'); drawer.classList.add('show');
   document.getElementById('closeDrawer').onclick = closeDrawer;
+  /* AND THE PROXY STAGE BUTTONS (Prompt 86). Wired here because this is where
+     the drawer wires everything else it just drew; the helper is idempotent, so
+     a redraw does not stack handlers. */
+  wireFreelancerStage(drawer);
   document.getElementById('overlay').onclick = closeDrawer;
 
   /* Renaming, and reading what it has been called. Both wired OUTSIDE the

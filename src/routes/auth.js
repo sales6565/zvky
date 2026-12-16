@@ -275,6 +275,33 @@ router.get('/me', authenticate, async (req, res) => {
        what kind of dialog to be would be a round trip inside a click. Two
        booleans is a cheaper thing to send than a reason somebody typed and lost
        to a 422. */
+    /* THE FREELANCER STAGE MOVES SWITCH AND THE NAMED TABLE (Prompt 86 Part B).
+     *
+     * The TABLE is sent, not re-derived on the page: it is the graph's own
+     * answer about which moves exist from which status, and a second copy in
+     * the browser is how the button row and the route come to disagree about
+     * what is allowed. The page draws exactly what this says and the route
+     * checks it again on the write, so the worst a stale page can do is offer
+     * a button that answers 409 with the current status in it.
+     *
+     * Sent to everybody, gated by `mayMove`: the page needs to know the shape
+     * of the pipeline to draw a panel at all, and which moves are OFFERED is
+     * the permission's business. */
+    freelancerStage: {
+      enabled: require('../freelancer-settings').stageMoves(),
+      mayMove: Boolean(req.permissions && req.permissions.has('freelancers.move_stage')),
+      moves: require('../freelancer-stage').MOVES.map((m) => ({
+        from: m.from,
+        to: typeof m.to === 'string' ? m.to : null,
+        label: m.label,
+        needsLink: Boolean(m.needsLink),
+      })),
+      /* The back edges, so "Move back" knows where it may go without the page
+         working it out from the forward list and getting it subtly wrong. */
+      back: Object.fromEntries(require('../asset-workflow').STATE_IDS
+        .map((sid) => [sid, require('../freelancer-stage').backFrom(sid)])
+        .filter(([, v]) => v.length)),
+    },
     projectHold: {
       enabled: require('../project-hold-settings').enabled(),
       requireReason: require('../project-hold-settings').requireReason(),
