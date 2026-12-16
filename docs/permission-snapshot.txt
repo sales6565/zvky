@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 345
+# roles: 60   routes: 346
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -176,6 +176,7 @@ write routes:
   POST /api/admin/reporting-api/clients = yes
   POST /api/admin/reporting-api/clients/:id/revoke = yes
   POST /api/admin/reporting-api/clients/:id/rotate = yes
+  POST /api/admin/reporting-api/clients/:id/test = yes
   POST /api/admin/settings/holidays = yes
   POST /api/admin/settings/recording-hours = yes
   POST /api/admin/settings/server/keys = yes
@@ -428,6 +429,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -680,6 +682,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -932,6 +935,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1184,6 +1188,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1436,6 +1441,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1688,6 +1694,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -1940,6 +1947,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2192,6 +2200,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2444,6 +2453,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2696,6 +2706,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -2948,6 +2959,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3200,6 +3212,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3452,6 +3465,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3704,6 +3718,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -3956,6 +3971,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4208,6 +4224,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4460,6 +4477,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4712,6 +4730,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -4964,6 +4983,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5216,6 +5236,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5468,6 +5489,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5720,6 +5742,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -5972,6 +5995,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6224,6 +6248,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6476,6 +6501,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6728,6 +6754,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -6980,6 +7007,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7232,6 +7260,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7484,6 +7513,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7736,6 +7766,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -7988,6 +8019,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8240,6 +8272,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8492,6 +8525,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8744,6 +8778,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -8996,6 +9031,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9248,6 +9284,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9500,6 +9537,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -9752,6 +9790,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10004,6 +10043,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10256,6 +10296,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10508,6 +10549,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -10760,6 +10802,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11012,6 +11055,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11264,6 +11308,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11516,6 +11561,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -11768,6 +11814,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12020,6 +12067,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12272,6 +12320,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12524,6 +12573,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -12776,6 +12826,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13028,6 +13079,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13280,6 +13332,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13532,6 +13585,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -13784,6 +13838,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14036,6 +14091,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14288,6 +14344,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14540,6 +14597,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -14792,6 +14850,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no
@@ -15044,6 +15103,7 @@ write routes:
   POST /api/admin/reporting-api/clients = no
   POST /api/admin/reporting-api/clients/:id/revoke = no
   POST /api/admin/reporting-api/clients/:id/rotate = no
+  POST /api/admin/reporting-api/clients/:id/test = no
   POST /api/admin/settings/holidays = no
   POST /api/admin/settings/recording-hours = no
   POST /api/admin/settings/server/keys = no

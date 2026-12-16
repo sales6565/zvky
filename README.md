@@ -7788,6 +7788,56 @@ Two permissions, Super Admin only by default: **`api.manage`** (issue, rotate, r
 without being able to issue anything). They are separate on purpose: noticing a token being used
 from an address nobody expected is a job worth giving to people who may not create tokens.
 
+### Using it
+
+**Start at the root.** `GET /api/v1` needs a valid key like every other path and answers with
+this studio's name, the server's time in UTC, the client the key belongs to, its scopes and
+expiry, and **the list of endpoints that key may call**. The list is generated from the router's
+own table, so an endpoint added without a line in it appears by itself rather than being
+forgotten. There is nothing to read before calling it: it tells a caller what it can do.
+
+`GET /api/v1/ping` answers `{"ok":true,"time":"…"}` and touches no data — the cheapest way to ask
+"is my key live". `GET /api/v1/openapi.json` is the full specification. Any path that does not
+exist answers **404** with a hint pointing at the root; a path requested with **no key at all**
+answers **401**, not 404, so nothing reveals which paths exist.
+
+**Two headers, either one.** `Authorization: Bearer <key>` is the normal form. `X-API-Key: <key>`
+is accepted identically — same validation, same logging — because some shared hosts strip the
+Authorization header before it reaches the application. If both arrive, Authorization wins, and
+the root's `authenticated_via` says which one actually got through. A key in the **query string
+is refused**: URLs end up in access logs, proxy logs and browser history.
+
+| | |
+| --- | --- |
+| `401` | missing, malformed, unknown, revoked, expired, out of its rotation grace, or from an address not on the client's allowlist — **one body for all seven**, so nothing tells a holder of a stolen token which to work around |
+| `404` | the API is switched off, or that path does not exist |
+| `405` | anything but GET |
+| `429` | too many failed attempts from this address, too many at once, or over the rate limit |
+
+**"Test connection"**, on every client's row in Settings, asks the server to run every check a
+real request meets — switch, status, expiry, address, rate headroom — and says in plain words
+what would happen. It asks for your own password first. It cannot check the **token itself**:
+only a one-way hash of that is stored, so nobody can read one back, including you. A client it
+reports as ready is still refused a caller holding the wrong token, and the screen says so rather
+than implying otherwise.
+
+**From the command line.** `scripts/api-selftest.js` calls the root, the ping and one dataset the
+key is actually scoped for, and prints PASS or FAIL per check with the status code and the reason:
+
+```
+FORGE_API_URL=https://forge.example  FORGE_API_KEY=…  node scripts/api-selftest.js
+```
+
+It reads the key from the environment only — never an argument, never a file in this repository —
+and never prints it, so everything it writes can be pasted into a bug report as it stands. Set
+`FORGE_API_HEADER=x-api-key` to test the other header. It exits 0 on success, 1 on a failed check
+and 2 when the environment is not set.
+
+The Settings panel carries ready-to-paste **curl**, **PowerShell** and **Power Query** snippets
+with this site's real base URL in them. All three read the key from outside the request — an
+environment variable or a named parameter — so a snippet can be shared, screenshotted or committed
+without carrying a key with it.
+
 ### Why this is not the Dev & QA integration
 
 Forge already has an external API, and this is deliberately a second one. Three reasons about the

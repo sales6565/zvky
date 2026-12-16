@@ -104,7 +104,15 @@ const resetFailures = () => failures.clear();
 const buckets = new Map();
 const inFlight = new Map();
 
-function rateCheck(clientId, perMin) {
+/* THIS CHECK CONSUMES, which is what a check on a real request has to do — it is
+ * both the question and the tally. `consume: false` asks the same question
+ * WITHOUT spending anything, for Settings' "Test connection" (Prompt 87): a
+ * diagnostic that ate one of the client's requests every time somebody pressed
+ * it would, on a client limited to a few a minute, lock out the very caller it
+ * was pressed to help. The default is the consuming form so that no existing
+ * caller changes behaviour by being left alone.
+ */
+function rateCheck(clientId, perMin, { consume = true } = {}) {
   const now = Date.now();
   const windowMs = 60 * 1000;
   const bucket = (buckets.get(clientId) || []).filter((t) => now - t < windowMs);
@@ -117,6 +125,9 @@ function rateCheck(clientId, perMin) {
       remaining: 0,
       resetSeconds: Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000)),
     };
+  }
+  if (!consume) {
+    return { ok: true, limit, remaining: Math.max(0, limit - bucket.length), resetSeconds: 60 };
   }
   bucket.push(now);
   buckets.set(clientId, bucket);

@@ -35,6 +35,10 @@ const { authenticate, requirePermission } = require('../middleware/auth');
 const stepUp = require('../step-up');
 const clients = require('../api-clients');
 const apiSettings = require('../api-settings');
+/* THE MIDDLEWARE'S OWN RATE COUNTER, so "Test connection" reports the same
+   headroom a real request would meet rather than a second tally of its own.
+   No cycle: api-auth requires api-settings, api-clients and api-log, not this. */
+const apiAuth = require('../middleware/api-auth');
 const registry = require('../api-registry');
 const log = require('../api-log');
 const activity = require('../activity');
@@ -217,6 +221,96 @@ router.post('/clients/:id/revoke', requirePermission('api.manage'), async (req, 
 });
 
 /* ===========================================================================
+ * POST /clients/:id/test — "Test connection" (Prompt 87).
+ *
+ * WHAT IT CAN AND CANNOT ANSWER, said here because the screen has to say it
+ * too. Only a one-way hash of a token is stored, so nobody — the studio
+ * included — can read one back to present it. What this asks is every OTHER
+ * question the API asks of a request, in the API's own order and through the
+ * API's own code (api-clients.dryRun, which shares its ladder with verify):
+ * is the API switched on, is this client revoked, has it expired, would this
+ * address be allowed, is there rate headroom left. A caller holding the WRONG
+ * token is still refused, and the reply carries tokenChecked:false so the
+ * screen cannot imply otherwise.
+ *
+ * THE STEP-UP IS THE BRIEF'S CALL, and there is an argument for it: an answer
+ * about whether a credential is live is reconnaissance, and this route will
+ * answer it for any client in the studio. It changes nothing, which is the
+ * argument the other way.
+ */
+router.post('/clients/:id/test', requirePermission('api.manage'), async (req, res) => {
+  const step = await stepUp.verify(db, req.user, (req.body || {})[stepUp.FIELD]);
+  if (!step.ok) return res.status(step.status).json({ error: step.error, field: step.field });
+
+  const client = await clients.byId(db, req.params.id);
+  if (!client) return res.status(404).json({ error: 'That client no longer exists.' });
+
+  /* THE SWITCH FIRST, because it is what the middleware asks first: with the
+     API off every path answers 404 and no token validates, so a client that is
+     otherwise perfect still cannot be reached. */
+  if (!apiSettings.current().enabled) {
+    return res.json({
+      ok: false,
+      status: 404,
+      reason: 'switched_off',
+      tokenChecked: false,
+      message: 'The Reporting API is switched off for this studio, so every path answers '
+        + '404 and no token is accepted. Turn on "Enable the Reporting API" above.',
+    });
+  }
+
+  const verdict = await clients.dryRun(db, req.params.id, { ip: req.ip });
+  /* READ, NOT SPEND. See the note on rateCheck: the consuming form is what a
+     real request uses, and a diagnostic must not take a request away from the
+     caller it is being run for. */
+  const rate = apiAuth.rateCheck(req.params.id, client.ratePerMin, { consume: false });
+
+  const SAID = {
+    revoked: [401, 'This client has been revoked, so its tokens are refused. Issue a new client.'],
+    expired: [401, 'This client expired, so its token is refused. Rotate it to set a new expiry.'],
+    rotated: [401, 'The grace period after the last rotation has ended, so only the newest token works.'],
+    ip: [401, 'This address is not on the client\'s IP allowlist. The list is checked against the '
+      + 'address the request arrives from — note that this test ran from the SERVER, so a client '
+      + 'calling from elsewhere is judged on its own address, not this one.'],
+    unknown: [401, 'That client no longer exists.'],
+  };
+
+  if (!verdict.ok) {
+    const [status, message] = SAID[verdict.reason] || [401, 'This client would be refused.'];
+    return res.json({ ok: false, status, reason: verdict.reason, tokenChecked: false, message });
+  }
+
+  if (!rate.ok) {
+    return res.json({
+      ok: false,
+      status: 429,
+      reason: 'rate_limited',
+      tokenChecked: false,
+      message: `This client has used its ${rate.limit} requests for this minute. It will be `
+        + `accepted again in ${rate.resetSeconds} seconds.`,
+    });
+  }
+
+  res.json({
+    ok: true,
+    status: 200,
+    reason: 'ready',
+    tokenChecked: false,
+    message: 'Ready. Everything this studio controls is in order: the API is on, the client is '
+      + 'active and in date, and it has rate headroom. The token itself cannot be checked from '
+      + 'here — only a one-way hash of it is stored — so a caller presenting the wrong token is '
+      + 'still refused.',
+    client: {
+      name: verdict.client.name,
+      scopes: verdict.client.scopes,
+      expiresAt: verdict.client.expiresAt,
+      rateLimit: rate.limit,
+      rateRemaining: rate.remaining,
+    },
+  });
+});
+
+/* ===========================================================================
  * THE DOCS PANEL, GENERATED FROM THE REGISTRY.
  *
  * WHY GENERATED AND NOT WRITTEN. A written page is a second description of the
@@ -295,8 +389,35 @@ function docs(base) {
         scope: field.scope || null,
       })),
     })),
-    curl: `curl -sS -H "Authorization: Bearer $FORGE_API_TOKEN" \\\n`
+    curl: `# The token goes in the environment, not in the command: a key typed into a\n`
+      + `# command line is a key in the shell history and in every screenshot of it.\n`
+      + `export FORGE_API_TOKEN='<your-key>'\n\n`
+      + `# What this key may call, straight from the server:\n`
+      + `curl -sS -H "Authorization: Bearer $FORGE_API_TOKEN" "${url}/api/v1"\n\n`
+      + `# And a dataset:\n`
+      + `curl -sS -H "Authorization: Bearer $FORGE_API_TOKEN" \\\n`
       + `  "${url}/api/v1/assets?limit=100&updated_since=2026-01-01T00:00:00Z"`,
+    /* POWERSHELL, FOR A STUDIO ON WINDOWS — the same shape as the curl above and
+       for the same reason: the key is put in the environment on its own line,
+       with <your-key> as the placeholder, and the request lines never contain
+       it. Invoke-RestMethod parses the JSON, so $r.data is a usable array. */
+    powershell: [
+      '# Paste the key here once. It stays out of the request lines below, so a',
+      '# screenshot of the commands does not carry it.',
+      "$env:FORGE_API_TOKEN = '<your-key>'",
+      '$headers = @{ Authorization = \"Bearer $env:FORGE_API_TOKEN\" }',
+      '',
+      '# What this key may call:',
+      `Invoke-RestMethod -Uri "${url}/api/v1" -Headers $headers | ConvertTo-Json -Depth 6`,
+      '',
+      '# A dataset, and the first row of it:',
+      `$r = Invoke-RestMethod -Uri "${url}/api/v1/assets?limit=100" -Headers $headers`,
+      '\"$($r.count) rows, next_cursor = $($r.next_cursor)\"',
+      '$r.data[0]',
+      '',
+      '# If this host strips the Authorization header, send the key the other way:',
+      `# Invoke-RestMethod -Uri "${url}/api/v1/ping" -Headers @{ 'X-API-Key' = $env:FORGE_API_TOKEN }`,
+    ].join('\n'),
     /* POWER QUERY, READING THE TOKEN FROM A PARAMETER. Written to page through
        with the cursor rather than to fetch one page, because a report built on
        one page of 500 is a report that quietly stops being complete. */

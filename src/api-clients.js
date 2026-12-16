@@ -278,19 +278,31 @@ async function verify(db, token, { ip = null, now = Date.now() } = {}) {
   const isPrevious = !isCurrent && sameDigest(row.prev_token_hash || '', hash);
   if (!isCurrent && !isPrevious) return { ok: false, reason: 'unknown' };
 
-  if (!Number(row.is_active)) return { ok: false, reason: 'revoked', clientId: row.id, name: row.name };
+  return judge(row, { ip, now, isPrevious });
+}
+
+/* EVERYTHING A PRESENTED TOKEN IS JUDGED ON EXCEPT THE TOKEN ITSELF — revoked,
+ * out of its rotation grace, expired, wrong address — in the order the API asks
+ * them, and the client it resolves to when none of them refuses.
+ *
+ * SPLIT OUT SO THE SETTINGS SCREEN'S "Test connection" CAN ASK THE SAME
+ * QUESTIONS (Prompt 87). That button has no token to present: only a one-way
+ * hash of it is stored, so nobody — the studio included — can read one back.
+ * Everything else it reports has to be the SAME ladder this is, or the screen
+ * tells a studio its client is fine while the API refuses it, which is worse
+ * than having no button. Hence one function with two callers rather than a copy.
+ */
+function judge(row, { ip = null, now = Date.now(), isPrevious = false } = {}) {
+  const named = { clientId: row.id, name: row.name };
+  if (!Number(row.is_active)) return { ok: false, reason: 'revoked', ...named };
 
   if (isPrevious) {
     const until = row.prev_expires_at ? new Date(row.prev_expires_at).getTime() : 0;
-    if (!until || until <= now) {
-      return { ok: false, reason: 'rotated', clientId: row.id, name: row.name };
-    }
+    if (!until || until <= now) return { ok: false, reason: 'rotated', ...named };
   }
 
   const expiresAt = row.expires_at ? new Date(row.expires_at).getTime() : 0;
-  if (!expiresAt || expiresAt <= now) {
-    return { ok: false, reason: 'expired', clientId: row.id, name: row.name };
-  }
+  if (!expiresAt || expiresAt <= now) return { ok: false, reason: 'expired', ...named };
 
   const allowed = fromCsv(row.ip_allowlist);
   /* findMatch() TAKES THE LIST; matches() takes ONE entry. Using the second
@@ -299,7 +311,7 @@ async function verify(db, token, { ip = null, now = Date.now() } = {}) {
      let through, which is why that assertion is in the suite rather than only
      the refusals. */
   if (allowed.length && !ipMatch.findMatch(ip, allowed)) {
-    return { ok: false, reason: 'ip', clientId: row.id, name: row.name };
+    return { ok: false, reason: 'ip', ...named };
   }
 
   return {
@@ -314,6 +326,25 @@ async function verify(db, token, { ip = null, now = Date.now() } = {}) {
       expiresAt: new Date(expiresAt).toISOString(),
     },
   };
+}
+
+/* THE SAME LADDER, ASKED OF A CLIENT BY ID AND WITHOUT A TOKEN. What the
+ * Settings screen's "Test connection" runs. `tokenChecked: false` is carried in
+ * the answer rather than left implicit, so the screen has to say so: a client
+ * this reports as ready can still be refused by a caller holding the WRONG
+ * token, and a button that quietly implied otherwise would be the lie above.
+ */
+async function dryRun(db, clientId, { ip = null, now = Date.now() } = {}) {
+  const { rows } = await db.query('SELECT * FROM api_clients WHERE id = $1 LIMIT 1', [clientId])
+    .catch((err) => {
+      if (/doesn't exist|no such table|Unknown column/i.test((err && (err.sqlMessage || err.message)) || '')) {
+        return { rows: [] };
+      }
+      throw err;
+    });
+  const row = rows[0];
+  if (!row) return { ok: false, reason: 'unknown', tokenChecked: false };
+  return { ...judge(row, { ip, now, isPrevious: false }), tokenChecked: false };
 }
 
 /* A successful call, recorded on the client row: when it was last used and how
@@ -410,5 +441,5 @@ module.exports = {
   DEFAULT_EXPIRY_DAYS, MAX_EXPIRY_DAYS, MAX_GRACE_DAYS,
   DEFAULT_RATE_PER_MIN, MAX_RATE_PER_MIN, MAX_CONCURRENT, NAME_MAX,
   mint, sha256Hex, sameDigest, validate, validateGrace, describe,
-  verify, touch, create, rotate, revoke, byId, list, fromCsv, csv,
+  verify, dryRun, touch, create, rotate, revoke, byId, list, fromCsv, csv,
 };

@@ -2899,6 +2899,28 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
   </div>
 </div>
 
+<!-- TEST CONNECTION (Prompt 87). Asks the server to run every check a real
+     request meets EXCEPT the token itself, which nobody can read back: only a
+     one-way hash of it is stored. The wrapper is here from the start like every
+     other modal, so its handlers can be wired once. -->
+<div class="modal-wrap" id="rapiTestWrap">
+  <div class="modal" style="width:540px;">
+    <h2>Test <span id="rapiTestName"></span></h2>
+    <div class="ref-note">This checks everything this studio controls: whether the API is switched
+      on, whether the client is active and in date, whether this address would be allowed, and
+      whether it has requests left this minute. It cannot check the token itself — only a one-way
+      hash of that is stored, so nobody can read one back, including you.</div>
+    <label for="rapiTestPass">Your own password, to confirm it is you</label>
+    <input type="password" id="rapiTestPass" autocomplete="current-password">
+    <div class="ref-err" id="rapiTestErr"></div>
+    <div id="rapiTestResult" style="margin-top:10px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="rapiTestCancel" type="button">Close</button>
+      <button class="btn btn-brand" id="rapiTestGo" type="button">Test connection</button>
+    </div>
+  </div>
+</div>
+
 <!-- DOWNLOAD TIMESHEETS. The body is drawn by tsExportRender() because every
      control in it depends on the mode chosen and on who the viewer may see;
      the wrapper is here so the markup exists before the Timesheet tab is ever
@@ -21410,6 +21432,8 @@ async function renderReportingApi(){
       <td class="muted">${escapeHTML(when(c.lastUsedAt))}</td>
       <td class="muted">${escapeHTML(String(c.callsLast30Days === null ? '—' : c.callsLast30Days))}</td>
       <td style="white-space:nowrap">
+        <button class="btn-sm" data-rapi-test="${escapeHTML(c.id)}"
+          data-name="${escapeHTML(c.name)}">Test connection</button>
         ${c.status === 'revoked' ? '' : `
           <button class="btn-sm" data-rapi-rotate="${escapeHTML(c.id)}"
             data-name="${escapeHTML(c.name)}">Rotate</button>
@@ -21521,6 +21545,17 @@ async function renderReportingApi(){
       </div>
 
       <div style="margin-top:14px">
+        <strong style="font-size:12px">Try it with PowerShell</strong>
+        <div class="muted" style="font-size:12px;margin:4px 0">For a studio on Windows. Put the key
+          in the environment on the first line; the request lines below it never contain the key,
+          so a screenshot of them carries nothing.</div>
+        <pre style="background:var(--code-bg);padding:10px;border-radius:7px;overflow:auto;
+          font-size:11.5px;margin:6px 0">${escapeHTML(docs.powershell||'')}</pre>
+        <button class="btn-sm link-copy" data-copy="${escapeHTML(docs.powershell||'')}"
+          data-copy-label="Copied.">Copy</button>
+      </div>
+
+      <div style="margin-top:14px">
         <strong style="font-size:12px">Excel and Power BI</strong>
         <div class="muted" style="font-size:12px;margin:4px 0">Paste this into a blank query. It
           reads the token from a <em>parameter</em> you add yourself, so the token is never in the
@@ -21568,6 +21603,17 @@ async function renderReportingApi(){
     document.getElementById('rapiRotateErr').textContent = '';
     document.getElementById('rapiRotateWrap').classList.add('show');
   }; });
+  /* TEST CONNECTION — offered on a REVOKED client too, on purpose: "why has this
+     stopped working" is the question somebody brings to this screen, and a row
+     that hides the button exactly when the answer matters is no help. */
+  el.querySelectorAll('[data-rapi-test]').forEach((b)=>{ b.onclick = ()=>{
+    rapiState.test = { id:b.dataset.rapiTest, name:b.dataset.name };
+    document.getElementById('rapiTestName').textContent = b.dataset.name;
+    document.getElementById('rapiTestPass').value = '';
+    document.getElementById('rapiTestErr').textContent = '';
+    document.getElementById('rapiTestResult').innerHTML = '';
+    document.getElementById('rapiTestWrap').classList.add('show');
+  }; });
   el.querySelectorAll('[data-rapi-revoke]').forEach((b)=>{ b.onclick = ()=>{
     rapiState.revoke = { id:b.dataset.rapiRevoke, name:b.dataset.name };
     document.getElementById('rapiRevokeName').textContent = b.dataset.name;
@@ -21601,6 +21647,7 @@ function rapiWireModals(){
     ['rapiCreateWrap','rapiCreateCancel'],
     ['rapiRotateWrap','rapiRotateCancel'],
     ['rapiRevokeWrap','rapiRevokeCancel'],
+    ['rapiTestWrap','rapiTestCancel'],
   ]){
     const wrap = document.getElementById(wrapId);
     const cancel = document.getElementById(cancelId);
@@ -21616,6 +21663,42 @@ function rapiWireModals(){
      it succeeded, failed or was cancelled. A password left in a field is a
      password sitting in the DOM for the rest of the session. */
   const clearPass = (id)=>{ const f = document.getElementById(id); if(f) f.value = ''; };
+
+  /* TEST CONNECTION. The only one of the four that STAYS OPEN on an answer: its
+     whole purpose is the answer, so closing the modal would throw away what the
+     person pressed it for. The password field is cleared either way. */
+  const testGo = document.getElementById('rapiTestGo');
+  if(testGo) testGo.onclick = async ()=>{
+    const err = document.getElementById('rapiTestErr');
+    const out = document.getElementById('rapiTestResult');
+    err.textContent = ''; out.innerHTML = '';
+    if(!rapiState.test) return;
+    testGo.disabled = true;
+    try{
+      const r = await api(`/admin/reporting-api/clients/${rapiState.test.id}/test`,
+        { method:'POST', body:{ password: document.getElementById('rapiTestPass').value } });
+      /* THE SERVER'S OWN SENTENCE, not a word this page invents from the code.
+         A screen that paraphrased would be a second place where "expired" and
+         "revoked" are explained, and the two would drift. */
+      const colour = r.ok ? 'var(--series-6)' : 'var(--brand-accent)';
+      const head = r.ok ? 'Ready' : `Would be refused — HTTP ${escapeHTML(String(r.status))}`;
+      const detail = r.ok && r.client ? `
+        <div class="muted" style="margin-top:8px;font-size:13px">
+          Scopes: ${(r.client.scopes||[]).map(sc=>escapeHTML(sc)).join(', ') || '—'}<br>
+          Expires: ${escapeHTML(new Date(r.client.expiresAt).toLocaleString('en-IN'))}<br>
+          Rate: ${escapeHTML(String(r.client.rateRemaining))} of
+          ${escapeHTML(String(r.client.rateLimit))} requests left this minute
+        </div>` : '';
+      out.innerHTML = `<div class="ref-note" style="border-left:3px solid ${colour}">
+        <strong>${head}</strong>
+        <div style="margin-top:6px">${escapeHTML(r.message||'')}</div>${detail}</div>`;
+    }catch(e){
+      err.textContent = e.message;
+    }finally{
+      testGo.disabled = false;
+      clearPass('rapiTestPass');
+    }
+  };
 
   const createGo = document.getElementById('rapiCreateGo');
   if(createGo) createGo.onclick = async ()=>{
