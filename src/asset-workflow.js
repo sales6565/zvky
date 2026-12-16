@@ -349,6 +349,34 @@ function outsourcedDeliveryOnly(ctx) {
 const actors = {
   // The person the asset is assigned to, and only while it is on their desk.
   assignee: (ctx) => {
+    /* ACTING AS THE ASSIGNEE, FOR SOMEBODY WHO CANNOT ACT (Prompt 86 Part B).
+     *
+     * Accept and Start and Submit are the assignee's own acts, deliberately —
+     * the clock starts with them and a clock should not be started by somebody
+     * else's click. A FREELANCER has no login, so on their work those two can
+     * never be pressed by the person doing it, and the asset would sit in
+     * Assigned for ever.
+     *
+     * THIS MODULE CANNOT VERIFY THE CLAIM AND DOES NOT PRETEND TO. The flag is
+     * a statement by the caller that it has checked three things, and exactly
+     * one route sets it — POST /assets/:id/freelancer-stage in
+     * src/routes/assets.js, which refuses before it gets here unless:
+     *
+     *   the studio switch is on       freelancer_settings.stage_moves
+     *   the actor holds the key       freelancers.move_stage
+     *   the asset really is a         a non-cancelled row in
+     *   freelancer's                  outsource_assignments
+     *
+     * So the gate below is unchanged for every other caller: nothing that does
+     * not set the flag can reach this line with it set, and no part of the
+     * normal artist flow sets it. A mutation that drops any of those three
+     * checks is what tests/freelancer-stage.test.js is pointed at.
+     *
+     * NOTE WHAT IT DOES NOT BYPASS: the `from` statuses, the submission-link
+     * rule, the version numbering, the project scope and the review gates
+     * after it all still apply. The actor gate is the only thing a proxy
+     * changes, because the actor is the only thing that is different. */
+    if (ctx.proxyAssignee === true) return true;
     const def = roleDef(ctx.user.role);
     if (!def || !def.assignable) return false;
     if (ctx.asset.assignee_id !== ctx.user.id) return false;

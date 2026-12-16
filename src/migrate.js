@@ -1549,6 +1549,23 @@ async function ensureLifecycleColumns(db, log) {
  * that was taken back; it is history on the day row and would read as a live
  * entry here.
  */
+async function ensureFreelancerSettings(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS freelancer_settings (
+      id            TINYINT    NOT NULL PRIMARY KEY,
+      -- ON by default. Without it a freelancer's asset cannot leave Assigned at
+      -- all, because the person doing the work has no login to press anything
+      -- with -- so shipping it off would ship the feature broken.
+      stage_moves   TINYINT(1) NOT NULL DEFAULT 1,
+      updated_by    CHAR(36)   NULL,
+      updated_at    DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP
+                               ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  const { rows } = await db.query('SELECT id FROM freelancer_settings WHERE id = 1');
+  if (rows.length) return;
+  await db.query('INSERT INTO freelancer_settings (id, stage_moves) VALUES (1, 1)');
+  log('Schema: freelancer_settings created — freelancer stage moves are on.');
+}
+
 async function ensureOnsiteSettings(db, log) {
   await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS onsite_settings (
       id          TINYINT    NOT NULL PRIMARY KEY,
@@ -7043,6 +7060,8 @@ const STEPS = [
   ['client and project lifecycle', ensureLifecycleColumns],
   /* Prompt 82: the third axis, right after the two it is not. */
   ['project hold', ensureProjectHold],
+  ['freelancer settings', ensureFreelancerSettings],
+  ['freelancer mirror', (db) => require('./freelancer-settings').load(db)],
   ['onsite settings', ensureOnsiteSettings],
   ['onsite ranges', ensureOnsiteRanges],
   ['onsite mirror', (db) => require('./onsite-settings').load(db)],

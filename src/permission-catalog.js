@@ -1783,6 +1783,39 @@ const GROUPS = [
          * client has the work and is the end of the pipeline. This one says a
          * freelancer has handed work back and the studio has to review it. One
          * key for both would have meant granting either to grant the other. */
+        /* MOVING A FREELANCER'S ASSET THROUGH THE PIPELINE (Prompt 86 Part B).
+         *
+         * A freelancer has no login, so Accept and Start and Submit — which are
+         * the assignee's own acts, and deliberately so, because the clock
+         * starts with them — can never be pressed by the person doing the
+         * work. Somebody internal has to press them on their behalf or the
+         * asset never leaves Assigned.
+         *
+         * AS WIDE AS outsource.manage, which the brief asks for and which is
+         * the right shape: whoever may hand work to a freelancer is who knows
+         * when that freelancer has started and finished it. Pinned against the
+         * catalogue in tests/role-groups.test.js rather than against a list of
+         * role names, so the two cannot drift.
+         *
+         * IT CARRIES THE MOVE-BACK, AND THAT IS A WIDENING. Moving an asset
+         * against the flow is today the forced-status edit on PATCH
+         * /assets/:id, which refuses anybody without asset.override_stage. The
+         * brief puts the freelancer move-back under this key instead, so the
+         * holders of this one can now move a freelancer asset one stage back.
+         * It is kept as narrow as the words allow — only on an asset a
+         * freelancer actually holds, only back along the named table's own
+         * edges, only one step, and only with a reason, which is required
+         * rather than optional, audit-logged and written into the asset's own
+         * history. */
+        key: 'freelancers.move_stage',
+        label: 'Move Stages Of Freelancer Assets',
+        impliedBy: (def) => BY_KEY.get('outsource.manage').impliedBy(def),
+        describe: 'Press Accept and Start, Submit and resubmit on an asset a freelancer holds, '
+          + 'on their behalf — they have no login, so nobody else can. Also allows moving such '
+          + 'an asset one stage back to correct a mistake, which needs a reason and is recorded '
+          + 'in the asset\'s history. Only in projects the designation can already see.',
+      },
+      {
         key: 'outsource.deliver',
         label: 'Record Outsourced Work Stages',
         impliedBy: anyOf(has('leadsTeam'), has('deliver'), has('manageUsers')),
@@ -2182,6 +2215,14 @@ const GROUPS = [
         /* THE ON SITE EMPLOYEES TAB SWITCH (Prompt 84). Its own key for the
            same reason as the two above it: deciding the studio HAS the tab is
            not the same act as using it. */
+        key: 'settings.freelancer_stage',
+        label: 'Manage Freelancer Stage Moves',
+        impliedBy: has('managePermissions'),
+        describe: 'Turn stage moves on freelancer assets on or off for the whole studio. Off '
+          + 'hides the controls and the server refuses them; assigning work to a freelancer, '
+          + 'and the asset moving to Assigned when you do, carry on working.',
+      },
+      {
         key: 'settings.onsite_tab',
         label: 'Manage the On Site Employees Tab',
         impliedBy: has('managePermissions'),

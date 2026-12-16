@@ -77,6 +77,8 @@ const { assetDiscipline } = require('../asset-discipline');
 const integrationEvents = require('../integration-events');
 const feedbackLifecycle = require('../feedback-lifecycle');
 const assetTransition = require('../asset-transition');
+const freelancerSettings = require('../freelancer-settings');
+const freelancerStage = require('../freelancer-stage');
 
 /* --- the asset's preview image --------------------------------------------
 
@@ -2401,6 +2403,191 @@ async function thumbnailGuard(req, res) {
    thing. A multipart request carries a file; a JSON one carries a link. Which
    arrived decides which branch runs, and either writes the one row — so
    providing one replaces the other with nothing left to remember. */
+/* POST /api/assets/:id/freelancer-stage — moving a freelancer's asset for them.
+ *
+ * ONE ROUTE FOR THE WHOLE OF PART B, because the moves differ only in which
+ * row of src/freelancer-stage.js they are. A route per move would be five
+ * copies of the same five checks.
+ *
+ * THE FIVE CHECKS, in the order a refusal is cheapest:
+ *
+ *   1  the switch        404, so a page left open cannot act through it
+ *   2  the permission    freelancers.move_stage
+ *   3  the asset         it must actually be with a freelancer
+ *   4  scope             a project the actor can see (Prompt 72)
+ *   5  the table         the move must be one freelancer-stage knows, FROM the
+ *                        status the asset is in RIGHT NOW — 409 with that
+ *                        status when it is not, so a stale page says why
+ *
+ * AND THEN THE SAME TRANSITION EVERYTHING ELSE USES. The freelancer's work is
+ * not a second pipeline: a proxy submit writes the same asset_versions row and
+ * the same round the artist's own submit writes, validated by the same
+ * submissionLink rule, so the review queue cannot tell them apart and does not
+ * need to.
+ *
+ * NO TIMER, EVER. A freelancer is not a Forge user and has no work session —
+ * accept() normally opens one and this deliberately does not call it. The
+ * asset's Time Spent is nothing and the Efficiency report already excludes it
+ * as "outsourced — no tracked time", which is the honest answer rather than an
+ * invented figure.
+ */
+router.post('/:id/freelancer-stage', async (req, res) => {
+  if (!freelancerSettings.stageMoves()) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (!can(req, 'freelancers.move_stage')) {
+    return res.status(403).json({
+      error: 'Moving a freelancer\'s asset needs the "Move Stages Of Freelancer Assets" permission.',
+    });
+  }
+
+  const { rows } = await db.query('SELECT * FROM assets WHERE id = $1', [req.params.id]);
+  const asset = rows[0];
+  if (!asset) return res.status(404).json({ error: 'Asset not found' });
+
+  /* IS IT ACTUALLY A FREELANCER'S? Asked of the assignment table, which is the
+     only place the link lives — there is no column on assets. A non-cancelled
+     row is the test, because a job can be in progress, delivered or completed
+     and still be the job this asset went out for. */
+  const { rows: job } = await db.query(
+    `SELECT f.\`name\` AS freelancerName
+       FROM outsource_assignments oa
+       JOIN freelancers f ON f.id = oa.freelancer_id
+      WHERE oa.asset_id = $1 AND oa.status <> 'cancelled'
+      ORDER BY oa.assigned_at DESC LIMIT 1`,
+    [req.params.id]
+  ).catch(() => ({ rows: [] }));
+  if (!job.length) {
+    return res.status(409).json({
+      error: 'That asset is not with a freelancer. Use the normal stage actions.',
+      code: 'NOT_OUTSOURCED',
+    });
+  }
+  const freelancerName = job[0].freelancerName;
+
+  if (!await canViewAsset(req.user, asset)) {
+    return res.status(403).json({ error: 'No access to that asset.' });
+  }
+
+  const body = req.body || {};
+  const to = String(body.to || '');
+  const note = String(body.note || '').trim();
+  const back = Boolean(body.back);
+
+  if (back) {
+    /* MOVING BACK, which is the widening this key carries — see the catalogue
+       entry. Only along this table's own edges, only one step, and the reason
+       is required rather than optional: an asset that went backwards without
+       one is a mystery three weeks later, which is the same argument the
+       forced-status edit makes for recording an override event. */
+    if (!note) {
+      return res.status(422).json({
+        error: 'Say why you are moving it back. A stage move against the flow needs a reason.',
+        field: 'note',
+        code: 'REASON_REQUIRED',
+      });
+    }
+    const targets = freelancerStage.backFrom(asset.status);
+    if (!targets.includes(to)) {
+      return res.status(409).json({
+        error: targets.length
+          ? `From ${workflow.label(asset.status)} you can only move back to `
+            + `${targets.map((t) => workflow.label(t)).join(' or ')}.`
+          : `There is nothing to move back to from ${workflow.label(asset.status)}.`,
+        code: 'NOT_IN_TABLE',
+        status: asset.status,
+        options: targets,
+      });
+    }
+    /* A BACKWARD MOVE IS NOT A GRAPH TRANSITION, so it is recorded as the
+       override it is — the same action name the forced-status edit uses, so
+       the history reads consistently however an asset got moved against the
+       flow. */
+    await assetTransition.apply(db, {
+      asset,
+      verdict: { action: 'override', to, routedTo: null },
+      actor: req.user,
+      note: `Moved back to ${workflow.label(to)} on behalf of freelancer `
+        + `${freelancerName}: ${note}`,
+    });
+    req.activity({
+      module: 'assets', action: 'freelancer.move_back', entityType: 'asset',
+      entityId: asset.id, entityLabel: `${asset.code || ''} ${asset.name || ''}`.trim(),
+      summary: `Moved ${asset.code} back from ${workflow.label(asset.status)} to `
+        + `${workflow.label(to)} on behalf of freelancer ${freelancerName}: ${note}`,
+      changes: { status: { from: asset.status, to } },
+    });
+    const [shaped] = await attachTasksAndNotes(
+      (await db.query('SELECT * FROM assets WHERE id = $1', [asset.id])).rows, req.user
+    );
+    return res.json({ asset: shaped, movedBack: true });
+  }
+
+  /* FORWARD. The table decides, from the status the asset is in right now. */
+  const move = freelancerStage.findMove(asset.status, to)
+    || freelancerStage.forwardFrom(asset.status).find((m) => typeof m.to !== 'string');
+  if (!move) {
+    const options = freelancerStage.forwardFrom(asset.status);
+    return res.status(409).json({
+      /* THE CURRENT STATUS IS IN THE BODY, which is what makes a stale page
+         recoverable: somebody opened the panel when it said Assigned and
+         pressed Submit after a colleague had already moved it. */
+      error: options.length
+        ? `${workflow.label(asset.status)} does not allow that move. From here you can `
+          + `${options.map((m) => m.label).join(' or ')}.`
+        : `There is nothing a freelancer can do from ${workflow.label(asset.status)}.`,
+      code: 'NOT_IN_TABLE',
+      status: asset.status,
+      options: options.map((m) => ({ to: typeof m.to === 'string' ? m.to : null, label: m.label })),
+    });
+  }
+
+  /* THE GRAPH'S OWN VERDICT, so the destination of a context-dependent move —
+     submit out of CD Feedbacks goes to the CD or the TL depending on a setting
+     — is the graph's answer and not this route's guess. evaluate() is asked
+     with a context whose actor gate is satisfied by the freelancer key: the
+     move is the ASSIGNEE's act, and the assignee has no login, which is the
+     whole reason this route exists. */
+  const ctx = await contextFor(req, asset);
+  const verdict = workflow.evaluate(move.action, { ...ctx, proxyAssignee: true });
+  if (!verdict.ok) {
+    return res.status(verdict.status || 409).json({ error: verdict.error, status: asset.status });
+  }
+
+  let versionId = null;
+  if (move.needsLink) {
+    /* THE SAME RULE THE ARTIST'S SUBMIT USES, not a second one: "that is not a
+       valid link" has to mean the same thing on both paths. */
+    const link = submissionLink.validate(body.link);
+    if (!link.ok) return res.status(400).json({ error: link.error, field: 'link' });
+
+    /* AND THE SAME VERSION ROW. A review queue cannot tell a freelancer's
+       submission from an artist's, and should not have to: same table, same
+       numbering, same stage. uploaded_by is the staff member who pressed it,
+       because a freelancer has no user row to point at — the note on the event
+       is what says whose work it is. */
+    const stage = verdict.to === 'pending_cd_review' ? 'cd' : 'tl';
+    const { rows: vCount } = await db.query(
+      'SELECT COUNT(*) AS n FROM asset_versions WHERE asset_id = $1', [req.params.id]
+    );
+    versionId = uuid();
+    await db.query(
+      `INSERT INTO asset_versions (id, asset_id, version_number, stage, link, description, uploaded_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [versionId, req.params.id, Number(vCount[0].n) + 1, stage, link.link,
+        `Submitted on behalf of freelancer ${freelancerName}`
+        + (note ? ` — ${note}` : ''), req.user.id]
+    );
+  }
+
+  const describe = `${move.label} — ${freelancerName}`;
+  await applyTransition(req, res, asset, verdict, {
+    note: note ? `${describe}: ${note}` : describe,
+    versionId,
+  });
+  return undefined;
+});
+
 router.post('/:id/thumbnail', acceptThumbnail, async (req, res) => {
   const asset = await thumbnailGuard(req, res);
   if (!asset) return undefined;

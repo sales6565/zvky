@@ -43,6 +43,7 @@ const assetSettingsRoutes = require('./routes/asset-settings');
 const projectHoldSettingsRoutes = require('./routes/project-hold-settings');
 const onsiteRoutes = require('./routes/onsite');
 const onsiteSettingsRoutes = require('./routes/onsite-settings');
+const freelancerSettingsRoutes = require('./routes/freelancer-settings');
 const nudgeRoutes = require('./routes/nudges');
 const leaveSettingsRoutes = require('./routes/leave-settings');
 const serverRoutes = require('./routes/server');
@@ -255,6 +256,7 @@ app.use('/api/admin/settings/asset-names', assetSettingsRoutes);
 app.use('/api/admin/settings/project-hold', projectHoldSettingsRoutes);
 app.use('/api/onsite', onsiteRoutes);
 app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);
+app.use('/api/admin/settings/freelancer-stage', freelancerSettingsRoutes);
 app.use('/api/admin/settings/chat-group-limit', chatSettingsRoutes);
 /* The attachment retention and the two chat switches. Its own mount because it
    is its own permission — settings.chat_retention rather than the Super Admin
