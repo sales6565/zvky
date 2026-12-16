@@ -7771,6 +7771,109 @@ to stdout instead. The backup download is a **POST** for exactly this reason —
 it was the one download nobody could afford to lose, and changing its method was
 the only way to be audited at the time.
 
+## Signing in, and getting back in
+
+### Remember me
+
+A check box under the password field: **Remember me on this device**. Ticked, the session lasts
+the number of days the studio has set (30 by default, 1–90); unticked, it lasts the working day,
+exactly as it always has.
+
+**It is the same session, not a wider one.** A remembered sign-in is bound by every rule an
+ordinary one is: a forced password change still blocks the screen, a deactivated account is still
+refused on its next request, permissions are still read per request so a role change takes effect
+at once — and, the part that is new, it can be **taken away**. A 12-hour token had no record on the
+server and could not be revoked before it expired; a remembered one has a row in `auth_sessions`,
+and five things end it:
+
+| | |
+| --- | --- |
+| Profile → Signed-in devices → Sign out | that one device |
+| Profile → Sign out of all devices | all of them, this one included — somebody who thinks their password is known should not be left signed in where they typed it |
+| changing your own password | all of them |
+| an administrator's reset | all of them — a reset exists to take an account back |
+| being deactivated, or the expiry | all of them |
+
+A Super Admin sees **how many** remembered devices an account has, and can end them, from the user
+admin screen (the same key as resetting a password: ending somebody's sessions and changing their
+password are the same act). They do not see the device names or addresses — those are shown to the
+person whose sessions they are, because *"signed in from somewhere I do not recognise"* is their
+question to ask.
+
+**The box is ticked by default in the desktop app and the installed app, and unticked in a
+browser** — a browser is where a borrowed computer signs in. One shared function decides that, with
+a character-for-character copy on the page because there is no build step.
+
+**The password itself is remembered by your browser, not by Forge.** Forge never stores a password
+anywhere — not in the browser, not in the app, not in a cookie, not in a log. What the sign-in
+screen now has is a real `<form>` with a submit button and the `autocomplete` markers every
+credential store looks for (`username`, `current-password`, `new-password`), so Chrome, Edge,
+Safari, the desktop app and the mobile OS can each offer to save and fill it with their own. Before
+this, none of them had ever been offered the chance. The **username** may be kept on the device
+while the box is ticked; unticking clears it.
+
+The key is **`auth.remember_me`**, held by every designation — it grants no reach, so it ships on.
+A designation without it does not see the check box, and ticking it anyway gets an ordinary
+session rather than a refusal: locking somebody out of the application to enforce a preference
+about its convenience would be the wrong trade.
+
+### Forgot password
+
+A link under the password field opens an in-page panel asking for a username or work email. **It
+always answers the same sentence** — *"If an account matches, a reset link has been sent to its
+email address."* — for a real account, an unknown one, a deactivated one, one with no address, one
+whose role takes no email, and for rubbish. That sameness is the feature: a reply that differed
+would turn a public form into a way to ask whether an address works here, and *"yes, and they are a
+director"* is worth having before writing a phishing mail. A request that hits the rate limit gets
+that same sentence and sends nothing.
+
+The link is 32 random bytes, **stored only as a SHA-256**, single use, and valid for the studio's
+chosen number of minutes (30 by default, 10–1440). It is built from `APP_URL` and **never from the
+request's `Host` header** — a header the caller sets is a header the caller can point at their own
+site. With no `APP_URL` configured, nothing is sent at all.
+
+Setting a new password through it: the old password stops working, **every remembered session is
+revoked**, the forced-change flag from an earlier administrator reset is cleared, an audit entry is
+written with no token and no password in it, and a *"Your password was changed"* notice goes out.
+**No session is handed back** — whoever holds the link has proved they can read the mailbox, which
+is not the same as being the account's owner, so the new password is typed once at the sign-in
+screen.
+
+**The top of the hierarchy takes no email** (see the email rules), so those accounts are shown the
+same sentence and sent nothing. Their way back in is another Super Admin's reset, or the
+break-glass script below. The Settings switch **"Allow reset emails for top-of-hierarchy roles"**
+is the only thing that changes that, it is **off** by default, it covers password-reset mail alone,
+and every message it lets through is written to the server log.
+
+### When nobody can let you in
+
+```
+node scripts/reset-user-password.js <username-or-email>
+```
+
+Run on the server, for the case nothing else covers: a studio whose only Super Admin is locked out
+has no link to send and nobody above them. The password comes from a hidden prompt, or from
+`FORGE_NEW_PASSWORD` for an unattended run, and **never from an argument** — an argument is visible
+in `ps` to every other account on a shared host and lands in the shell's history. It forces a change
+at the next sign-in, revokes every remembered session, writes an audit entry, and prints nothing
+secret: everything it says can be pasted into a ticket as it stands.
+
+### Settings → Sign-in
+
+Super Admin only (`settings.auth`), and every change is audit-logged with all four values named:
+
+| | default | |
+| --- | --- | --- |
+| Remember me | **on** | off hides the check box and the server ignores the flag |
+| Stay signed in for | **30 days** | 1–90 |
+| Forgot password | **on** | off hides the link and the routes answer 404; an administrator's reset keeps working |
+| Reset link valid for | **30 minutes** | 10–1440 |
+| Allow reset emails for top-of-hierarchy roles | **off** | the one narrow exception to the no-email rule |
+
+Expired and used reset rows are swept once a day after a week
+(`PASSWORD_RESET_PURGE_HOURS`, 0 to switch the sweep off). The rate limits are
+`PASSWORD_RESET_RATE_MAX` per address per window, and five per account per fifteen minutes.
+
 ## The Reporting API
 
 A **read-only** way for something outside Forge — Power BI, Excel, a script — to pull this
