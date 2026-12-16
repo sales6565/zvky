@@ -161,6 +161,12 @@ function shape(r, today, clients) {
     userId: r.userId,
     userName: r.userName || 'somebody who no longer has an account',
     userRole: r.userRole || null,
+    /* THE DESIGNATION'S LABEL, not only its key. Prompt 84 asks the row to show
+       the person's role, and "senior_game_artist" is a key for code to match on
+       rather than a word to show somebody. Resolved here because the catalogue
+       lives on the server; the page has no copy of it to look in. */
+    userRoleLabel: (r.userRole && (require('../roles').roleDef(r.userRole) || {}).label)
+      || r.userRole || null,
     category: 'On Site',
     onsightSub: r.onsightSub || null,
     /* AN EM DASH FOR A PRE-PROMPT-78 MARK, which had no client because the

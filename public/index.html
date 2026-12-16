@@ -2819,6 +2819,15 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
            the payroll — and because nothing about it belongs under a project
            board, which only shows work the pipeline is tracking. -->
       <button data-tab="outsource" id="outsourceTabBtn" style="display:none;">Outsource</button>
+      <!-- DIRECTLY AFTER OUTSOURCE, which the owner asked for and which is also
+           where it belongs: both tabs answer "where is somebody who is not at
+           their desk" — one for work that went outside the studio, one for
+           people who went outside it. Its slot does NOT depend on Outsource
+           being visible: a viewer who holds onsite.view and not outsource.view
+           sees this tab in that position with nothing above it, because the
+           strip is drawn in document order and each button is shown or hidden
+           on its own. -->
+      <button data-tab="onsite" id="onsiteTabBtn" style="display:none;">On Site Employees</button>
       <button data-tab="server" id="serverTabBtn" style="display:none;">Server</button>
       <button data-tab="users" id="usersTabBtn" style="display:none;">Users</button>
       <button data-tab="settings" id="settingsTabBtn" style="display:none;">Settings</button>
@@ -2843,6 +2852,7 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
   <div id="timesheetView" style="display:none;"></div>
   <div id="historyView" style="display:none;"></div>
   <div id="outsourceView" style="display:none;"></div>
+  <div id="onsiteView" style="display:none;"></div>
   <div id="serverView" style="display:none;"></div>
   <div id="usersView" style="display:none;"></div>
   <div id="reportsView" style="display:none;"></div>
@@ -2989,6 +2999,26 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
     <div class="modal-actions">
       <button class="btn btn-ghost" id="rapiRevokeCancel" type="button">Cancel</button>
       <button class="btn btn-brand" id="rapiRevokeGo" type="button">Revoke it</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT AN ON SITE RANGE (Prompt 84's form, built in Prompt 89).
+     ITS OWN MODAL, not the shared openAsk() dialog. I tried that first and it
+     does not fit: openAsk owns its field slot and decides whether to show it
+     from the `input` option it was given, so a form injected into it is visible
+     on the first open and hidden on the second — which is exactly what a probe
+     found. Every other form of this size on this page has its own wrapper in
+     the markup, and the body is drawn by the renderer because every field in it
+     depends on whether this is an add or an edit. -->
+<div class="modal-wrap" id="osEmpWrap">
+  <div class="modal" style="width:560px;">
+    <h2 id="osEmpTitle"></h2>
+    <div id="osEmpBody"></div>
+    <div class="ref-err" id="osEmpErr"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="osEmpCancel" type="button">Cancel</button>
+      <button class="btn btn-brand" id="osEmpGo" type="button">Add</button>
     </div>
   </div>
 </div>
@@ -4192,7 +4222,7 @@ async function refreshPermissions(){
   try{
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
       assetRenameEnabled, historyEnabled, projectTeams, projectHold,
-      freelancerStage } = await api('/auth/me');
+      freelancerStage, onsiteTabEnabled } = await api('/auth/me');
     state.currentUser = user;
     /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
        reason they ride this endpoint: a Super Admin turning the feature off
@@ -4228,6 +4258,9 @@ async function refreshPermissions(){
        must leave the tab as it was rather than hiding it, which is the rule
        every other switch on this payload follows. */
     if(historyEnabled !== undefined) state.historyEnabled = historyEnabled !== false;
+    /* AND THE ON SITE EMPLOYEES SWITCH, read the same way: `undefined` leaves
+       what is there, so a server too old to send it does not take the tab away. */
+    if(onsiteTabEnabled !== undefined) state.onsiteTabEnabled = onsiteTabEnabled !== false;
     /* WHERE THE DAY STANDS, on the poll the indicator's "normal refresh cycle"
        already is. A timer started in another tab, a Settings change, lunch
        beginning: all of them arrive here within twenty seconds, because all of
@@ -4404,6 +4437,12 @@ const UI_GATES = {
      asks about separately, and pay rates a third. What the tab SHOWS is still
      scoped by the role's projectScope, so opening it widens nobody's reach. */
   outsourceTabBtn:       () => can('outsource.view'),
+  /* THE KEY AND THE SWITCH, and nothing else — never a role tier, and never
+     Outsource's key, which it sits beside in the strip and shares nothing with.
+     The switch is read as `!== false` so that the moment before /auth/me has
+     answered shows the tab to a key-holder rather than hiding it, which is the
+     bargain historyTabBtn below makes for the same reason. */
+  onsiteTabBtn:          () => can('onsite.view') && state.onsiteTabEnabled !== false,
   settingsTabBtn:        () => canOpenSettings(),
   reportsTabBtn:         () => can('report.view','report.idle','report.artist_report'),
   /* Its own grant, like the two report tabs beside it. What the screen COUNTS
@@ -5995,6 +6034,10 @@ let state = { view:'board', search:'', userSearch:'', filterType:'', listGroup:'
      so the tab is shown rather than hidden while we do not yet know, which is
      the right way round for a switch whose default is on. */
   historyEnabled: undefined,
+  /* UNDEFINED, NOT TRUE. Until /auth/me has answered, the gate below reads
+     `!== false` and so shows the tab to a key-holder rather than hiding it for
+     a moment on every load — the same bargain historyEnabled makes. */
+  onsiteTabEnabled: undefined,
   /* THE PROJECTS THIS PERSON IS ON THE TEAM OF, as a sorted joined string, mirrored from
      /auth/me on the poll. null means "not learned yet" and is deliberately not the same as
      the empty string, which means "on no project's team": the first poll stores whatever
@@ -7795,6 +7838,7 @@ function setTab(tab){
   document.getElementById('timesheetView').style.display = tab==='timesheet' ? '' : 'none';
   document.getElementById('historyView').style.display = tab==='history' ? '' : 'none';
   document.getElementById('outsourceView').style.display = tab==='outsource' ? '' : 'none';
+  document.getElementById('onsiteView').style.display = tab==='onsite' ? '' : 'none';
   document.getElementById('serverView').style.display = tab==='server' ? '' : 'none';
   document.getElementById('usersView').style.display = tab==='users' ? '' : 'none';
   document.getElementById('reportsView').style.display = tab==='reports' ? '' : 'none';
@@ -13000,6 +13044,7 @@ async function render(){
   else if(state.view==='pnl') await renderPnl();
   else if(state.view==='team') await renderTeam();
   else if(state.view==='outsource') await renderOutsource();
+  else if(state.view==='onsite') await renderOnsite();
   else if(state.view==='server') await renderServer();
   else if(state.view==='users') await renderUsersTab();
   else if(state.view==='projects') await renderProjects();
@@ -22000,6 +22045,18 @@ async function renderReportingApi(){
  * and attaching them there would stack a new handler on each pass — which is
  * how a Rotate button comes to fire three times.
  */
+/* THE ON SITE FORM'S CANCEL AND BACKDROP, wired once at load — the body is
+   redrawn on every open but the wrapper is in the markup from the start, so its
+   handlers can be attached here and not stacked on each render. */
+(function wireOnsiteModal(){
+  const wrap = document.getElementById('osEmpWrap');
+  const cancel = document.getElementById('osEmpCancel');
+  if(!wrap || !cancel) return;
+  const close = ()=> wrap.classList.remove('show');
+  cancel.onclick = close;
+  wrap.onclick = (e)=>{ if(e.target === wrap) close(); };
+})();
+
 function rapiWireModals(){
   const close = (id)=>{
     const w = document.getElementById(id);
@@ -26099,6 +26156,438 @@ function osMoney(n){
   return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits:0 });
 }
 const osHours = (n) => `${Number(n||0).toLocaleString('en-IN', { maximumFractionDigits:2 })}h`;
+
+/* ===========================================================================
+ * ON SITE EMPLOYEES (Prompt 84's tab, built in Prompt 89).
+ *
+ * WHAT THIS SCREEN IS. Every On Site range the viewer may see — who is at which
+ * client, from when until when, who recorded it and what each covered day did to
+ * that person's timesheet. The Admin Dashboard records a mark one person at a
+ * time; this is the list of them, and the place to correct one.
+ *
+ * IT OWNS NO RULES. The overlap check, the working-day count, the maximum
+ * length, the past-date authority and the timesheet materialising all live on
+ * the server (src/onsite-ranges.js), and this screen asks and reports. What a
+ * person may do arrives WITH the data — `mayManage` and `mayEditPast` come back
+ * on every list read — so a studio that changes a role's keys sees the buttons
+ * change on the next refresh rather than at the next sign-in, and this file
+ * holds no second copy of who may press what.
+ */
+const osEmpState = {
+  data: null, busy: false, err: '', open: new Set(), days: new Map(),
+  show: 'open', client: '', q: '', sort: 'from', dir: 'desc', offset: 0,
+  form: null,
+};
+
+const OSEMP_SHOW = [
+  ['open', 'Active and upcoming'],
+  ['all', 'Everything, including ended'],
+  ['deleted', 'Deleted entries'],
+];
+
+async function renderOnsite(){
+  const el = document.getElementById('onsiteView');
+  if(!el) return;
+
+  if(!osEmpState.data){
+    const qs = new URLSearchParams({
+      show: osEmpState.show, sort: osEmpState.sort, dir: osEmpState.dir,
+      limit: '50', offset: String(osEmpState.offset),
+    });
+    if(osEmpState.client) qs.set('client', osEmpState.client);
+    if(osEmpState.q) qs.set('q', osEmpState.q);
+    try{ osEmpState.data = await api(`/onsite?${qs}`); }
+    catch(err){
+      el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`;
+      return;
+    }
+  }
+  const d = osEmpState.data;
+  const sum = d.summary || {};
+  const day = (v)=> v ? new Date(v).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }) : '—';
+  const when = (v)=> v ? new Date(v).toLocaleString('en-IN') : '—';
+  const STATUS_LABEL = { upcoming:'Upcoming', active:'Active today', ended:'Ended', deleted:'Deleted' };
+
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>On Site Employees</h3>
+        ${d.mayManage ? '<button class="btn btn-brand btn-sm" id="osEmpAdd">Add On Site</button>' : ''}
+      </div>
+
+      <div class="stats" style="margin-bottom:12px">
+        <div class="stat"><div class="stat-n">${escapeHTML(String(sum.activeToday ?? 0))}</div>
+          <div class="stat-l">On Site today</div></div>
+        <div class="stat"><div class="stat-n">${escapeHTML(String(sum.upcoming ?? 0))}</div>
+          <div class="stat-l">Upcoming</div></div>
+        <div class="stat"><div class="stat-n">${escapeHTML(String(sum.ended ?? 0))}</div>
+          <div class="stat-l">Ended</div></div>
+        <div class="stat"><div class="stat-n">${escapeHTML(String(sum.clients ?? 0))}</div>
+          <div class="stat-l">Client${sum.clients === 1 ? '' : 's'}</div></div>
+      </div>
+
+      <div class="ref-add">
+        <div class="rh-f">
+          <label for="osEmpShow">Show</label>
+          <select id="osEmpShow">${OSEMP_SHOW.map(([k, label])=>
+    `<option value="${k}"${osEmpState.show===k?' selected':''}>${escapeHTML(label)}</option>`).join('')}</select>
+        </div>
+        <div class="rh-f">
+          <label for="osEmpClient">On Site Client</label>
+          <select id="osEmpClient"><option value="">Every client</option>${(d.clients||[]).map(c=>
+    `<option value="${escapeHTML(c.key)}"${osEmpState.client===c.key?' selected':''}>${escapeHTML(c.label)}</option>`).join('')}</select>
+        </div>
+        <div class="rh-f">
+          <label for="osEmpQ">Employee</label>
+          <input type="text" id="osEmpQ" placeholder="name or email"
+            value="${escapeHTML(osEmpState.q)}">
+        </div>
+        <div class="rh-f rh-act">
+          <button class="btn btn-sm" id="osEmpApply"${osEmpState.busy?' disabled':''}>Apply</button>
+        </div>
+      </div>
+
+      ${osEmpState.err ? `<div class="pm-msg err">${escapeHTML(osEmpState.err)}</div>` : ''}
+
+      <table class="ref-table">
+        <thead><tr>
+          ${[['employee','Employee'],['','Category'],['client','On Site Client'],
+    ['from','From'],['until','Until'],['','Working days'],['','Status'],['','Note'],
+    ['created','Recorded by'],['','']].map(([key, label])=>
+    key ? `<th><button class="link-sort" data-sort="${key}">${escapeHTML(label)}${
+      osEmpState.sort===key ? (osEmpState.dir==='asc'?' ▲':' ▼') : ''}</button></th>`
+      : `<th>${escapeHTML(label)}</th>`).join('')}
+        </tr></thead>
+        <tbody>${(d.entries||[]).map(e=>`
+          <tr data-entry="${escapeHTML(e.id)}">
+            <td><strong>${escapeHTML(e.userName)}</strong>
+              ${e.userRole ? `<div class="muted" style="font-size:11.5px">${escapeHTML(e.userRoleLabel || e.userRole)}</div>` : ''}</td>
+            <td>On Site</td>
+            <td>${escapeHTML(e.clientLabel)}</td>
+            <td>${escapeHTML(day(e.fromDate))}</td>
+            <td>${escapeHTML(day(e.untilDate))}</td>
+            <td class="muted">${escapeHTML(String(e.workingDays))}</td>
+            <td><span class="chip">${escapeHTML(STATUS_LABEL[e.status] || e.status)}</span></td>
+            <td class="muted">${escapeHTML(e.note || '—')}</td>
+            <td class="muted">${escapeHTML(e.createdByName || '—')}<div style="font-size:11.5px">${escapeHTML(when(e.createdAt))}</div>
+              ${e.updatedByName ? `<div style="font-size:11.5px">changed by ${escapeHTML(e.updatedByName)} ${escapeHTML(when(e.updatedAt))}</div>` : ''}</td>
+            <td style="white-space:nowrap">
+              <button class="btn-sm" data-osdays="${escapeHTML(e.id)}">${osEmpState.open.has(e.id)?'Hide days':'Days'}</button>
+              ${d.mayManage && e.status !== 'deleted' ? `
+                <button class="btn-sm" data-osedit="${escapeHTML(e.id)}">Edit</button>
+                <button class="btn-sm danger" data-osdel="${escapeHTML(e.id)}">Delete</button>` : ''}
+            </td>
+          </tr>
+          ${osEmpState.open.has(e.id) ? `<tr class="os-days-row"><td colspan="10">${
+    osEmpDaysHTML(osEmpState.days.get(e.id))}</td></tr>` : ''}`).join('')
+    || `<tr><td colspan="10" class="muted">No On Site entries${
+      osEmpState.show === 'open' ? ' that are active or upcoming' : ''}. Marking somebody On
+      Site from the Admin Dashboard creates one, and so does &ldquo;Add On Site&rdquo; above.</td></tr>`}
+        </tbody>
+      </table>
+
+      <div class="muted" style="font-size:12px;margin-top:8px">
+        ${escapeHTML(String((d.entries||[]).length))} of ${escapeHTML(String(d.total ?? 0))} shown.
+        ${(d.total ?? 0) > ((d.entries||[]).length + osEmpState.offset)
+    ? '<button class="link-sort" id="osEmpMore">Show more</button>' : ''}
+        ${osEmpState.offset ? '<button class="link-sort" id="osEmpBack">Back to the start</button>' : ''}
+      </div>
+    </div>`;
+
+  wireOnsite(el, d);
+}
+
+/* THE PER-DAY EXPANSION. What each covered day DID — which is the question
+   somebody opening a row is actually asking. */
+function osEmpDaysHTML(days){
+  if(days === undefined) return '<div class="muted">Loading…</div>';
+  if(!days || !days.length) return '<div class="muted">No working days in this range.</div>';
+  const label = (dd)=>{
+    if(dd.skipped) return `Skipped — ${escapeHTML(dd.skipReason || 'not a working day')}`;
+    if(dd.autoSubmitted) return 'Line created, day submitted automatically';
+    if(dd.userSubmitted) return 'Submitted by them';
+    if(dd.hasLine) return 'Line created';
+    return 'Nothing yet';
+  };
+  return `<table class="ref-table"><thead><tr><th>Day</th><th>What happened</th></tr></thead>
+    <tbody>${days.map(dd=>`<tr><td>${escapeHTML(dd.date)}</td><td>${label(dd)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function wireOnsite(el, d){
+  const reload = ()=>{ osEmpState.data = null; renderOnsite(); };
+
+  const apply = el.querySelector('#osEmpApply');
+  if(apply) apply.onclick = ()=>{
+    osEmpState.show = el.querySelector('#osEmpShow').value;
+    osEmpState.client = el.querySelector('#osEmpClient').value;
+    osEmpState.q = el.querySelector('#osEmpQ').value.trim();
+    osEmpState.offset = 0;
+    osEmpState.err = '';
+    reload();
+  };
+  el.querySelectorAll('[data-sort]').forEach(b=>{
+    b.onclick = ()=>{
+      const key = b.dataset.sort;
+      /* A SECOND PRESS REVERSES IT, which is what every sortable table does and
+         what somebody expects without being told. */
+      if(osEmpState.sort === key) osEmpState.dir = osEmpState.dir === 'asc' ? 'desc' : 'asc';
+      else { osEmpState.sort = key; osEmpState.dir = 'desc'; }
+      osEmpState.offset = 0;
+      reload();
+    };
+  });
+  const more = el.querySelector('#osEmpMore');
+  if(more) more.onclick = ()=>{ osEmpState.offset += 50; reload(); };
+  const back = el.querySelector('#osEmpBack');
+  if(back) back.onclick = ()=>{ osEmpState.offset = 0; reload(); };
+
+  el.querySelectorAll('[data-osdays]').forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.osdays;
+      if(osEmpState.open.has(id)){ osEmpState.open.delete(id); renderOnsite(); return; }
+      osEmpState.open.add(id);
+      osEmpState.days.delete(id);
+      renderOnsite();
+      try{
+        const got = await api(`/onsite/${id}/days`);
+        osEmpState.days.set(id, got.days || []);
+      }catch(err){ osEmpState.days.set(id, []); osEmpState.err = err.message; }
+      renderOnsite();
+    };
+  });
+
+  const add = el.querySelector('#osEmpAdd');
+  if(add) add.onclick = ()=> osEmpOpenForm(null, d);
+  el.querySelectorAll('[data-osedit]').forEach(b=>{
+    b.onclick = ()=> osEmpOpenForm((d.entries||[]).find(e=>e.id===b.dataset.osedit), d);
+  });
+  el.querySelectorAll('[data-osdel]').forEach(b=>{
+    b.onclick = ()=> osEmpDelete((d.entries||[]).find(e=>e.id===b.dataset.osdel), d);
+  });
+}
+
+/* THE ADD / EDIT FORM — THE SAME SHAPE AS THE ADMIN DASHBOARD'S (Prompt 84
+ * item 4), in the same order, with the same locked first two fields and the
+ * same client dropdown from the same source.
+ *
+ * WHY IT IS NOT LITERALLY THE SAME COMPONENT, which the brief asks for and
+ * which I should say plainly rather than imply: the dashboard's form is built
+ * inside its follow-up row renderer, reads FOLLOW_UP for its option list, and
+ * posts to the follow-up route for ONE person on ONE day. This one needs an
+ * employee picker, a From date, a version for the concurrency check and a
+ * different route. What is shared is the thing that matters — THE OPTION LIST
+ * AND THE RULES COME FROM THE SERVER, here on every list read as `clients`,
+ * which is the Timesheet's own on_site sub-options and not the studio's client
+ * list. Neither form decides anything; both ask.
+ */
+function osEmpOpenForm(entry, d){
+  const editing = Boolean(entry);
+  const today = d.today;
+  const started = editing && entry.fromDate <= today;
+
+  document.getElementById('osEmpTitle').textContent = editing
+    ? `Edit ${entry.userName}'s On Site range`
+    : 'Add On Site';
+  document.getElementById('osEmpGo').textContent = editing ? 'Save' : 'Add';
+  document.getElementById('osEmpErr').textContent = '';
+
+  document.getElementById('osEmpBody').innerHTML = `
+    <div class="modal-note">${editing
+    ? 'Changing the client or the last day affects today and the days after it. Days that have '
+      + 'already passed are left alone unless you say otherwise.'
+    : 'One timesheet line per working day, filed as Non-Project &middot; On Site. Weekends and '
+      + 'holidays are skipped.'}</div>
+
+    <label class="field">
+      <span>Employee</span>
+      ${editing
+    ? `<input type="text" value="${escapeHTML(entry.userName)}" disabled>`
+    : '<select id="os_f_user"><option value="">Choose somebody&hellip;</option></select>'}
+    </label>
+
+    ${/* THE FIRST TWO, SHOWN AND LOCKED, exactly as the Admin Dashboard shows
+          them: not a choice, but hiding them would hide what makes the rest of
+          the form make sense. disabled rather than readonly, because a disabled
+          <select> is the one that cannot be changed by keyboard either. */''}
+    <label class="field">
+      <span>What kind of time</span>
+      <select id="os_f_kind" disabled><option>Non-project</option></select>
+    </label>
+    <label class="field">
+      <span>Category</span>
+      <select id="os_f_cat" disabled><option>On Site</option></select>
+    </label>
+
+    <label class="field">
+      <span>On Site Client</span>
+      <select id="os_f_sub">
+        <option value="">Choose one&hellip;</option>
+        ${(d.clients || []).map(c =>
+    `<option value="${escapeHTML(c.key)}"${editing && entry.onsightSub === c.key ? ' selected' : ''}>${escapeHTML(c.label)}</option>`).join('')}
+      </select>
+    </label>
+    ${(d.clients || []).length ? '' : `<p class="modal-note">No On Site Clients are set up yet.
+      A Super Admin adds them in Settings &rarr; Time Sheet Sub-Options, under On Site.</p>`}
+
+    <label class="field">
+      <span>From${started ? ' <em class="field-opt">this range has started, so its first day stays</em>' : ''}</span>
+      <input type="date" id="os_f_from" value="${escapeHTML(editing ? entry.fromDate : today)}"
+        ${started ? 'disabled' : (d.mayEditPast ? '' : `min="${escapeHTML(today)}"`)}>
+    </label>
+    <label class="field">
+      <span>Until <em class="field-opt">inclusive</em></span>
+      <input type="date" id="os_f_until" value="${escapeHTML(editing ? entry.untilDate : today)}">
+    </label>
+    <label class="field">
+      <span>Note <em class="field-opt">optional &mdash; it goes on the timesheet line</em></span>
+      <input type="text" id="os_f_note" maxlength="500"
+        value="${escapeHTML(editing ? (entry.note || '') : '')}">
+    </label>
+    ${editing && d.mayEditPast ? `
+      <label class="pf-toggle" style="margin-top:4px">
+        <input type="checkbox" id="os_f_past">
+        <span>
+          <span class="pf-toggle-lead">Also correct the days that have already passed</span>
+          <span class="pf-toggle-note">Without this, a change to the client applies from today
+            onwards and the lines already filed keep the client they were filed with. A day
+            somebody filled in themselves is never overwritten either way.</span>
+        </span>
+      </label>` : ''}`;
+
+  if(!editing) osEmpFillPeople();
+  document.getElementById('osEmpGo').onclick = ()=> osEmpSubmit(entry, d);
+  document.getElementById('osEmpWrap').classList.add('show');
+}
+
+/* THE EMPLOYEE PICKER. The same roster the rest of the application asks for,
+   scoped by the server to the people this viewer may see — so a lead is offered
+   their own team and a Super Admin the studio, without this screen deciding
+   either. */
+async function osEmpFillPeople(){
+  const sel = document.getElementById('os_f_user');
+  if(!sel) return;
+  try{
+    const got = await api('/users?status=active&limit=500');
+    const rows = (got.users || got || []);
+    sel.innerHTML = '<option value="">Choose somebody…</option>'
+      + rows.map(u=>`<option value="${escapeHTML(u.id)}">${escapeHTML(u.name)}${
+        u.roleLabel ? ` — ${escapeHTML(u.roleLabel)}` : ''}</option>`).join('');
+  }catch(err){
+    const e = document.getElementById('osEmpErr');
+    if(e) e.textContent = `Could not load the list of people: ${err.message}`;
+  }
+}
+
+async function osEmpSubmit(entry, d){
+  const err = document.getElementById('osEmpErr');
+  const val = (id)=> (document.getElementById(id) || {}).value || '';
+  if(err) err.textContent = '';
+
+  const sub = val('os_f_sub');
+  /* ASKED HERE AND REFUSED AGAIN ON THE SERVER, which is the rule. This is so
+     the person is told before the round trip rather than after it — the same
+     thing the Timesheet's tlSubOptionProblem() and the dashboard's form do. */
+  if((d.clients || []).length && !sub){
+    if(err) err.textContent = 'Pick an On Site Client from the list.';
+    return;
+  }
+  const from = val('os_f_from') || d.today;
+  const until = val('os_f_until') || from;
+  if(until < from){
+    if(err) err.textContent = 'The last day is before the first.';
+    return;
+  }
+
+  const payload = {
+    onsightSub: sub || null,
+    from, until,
+    note: val('os_f_note').trim() || null,
+  };
+
+  try{
+    if(entry){
+      payload.version = entry.version;
+      const past = document.getElementById('os_f_past');
+      if(past && past.checked) payload.alsoCorrectPast = true;
+      await api(`/onsite/${entry.id}`, { method:'PATCH', body: payload });
+    } else {
+      payload.userId = val('os_f_user');
+      if(!payload.userId){
+        if(err) err.textContent = 'Choose somebody.';
+        return;
+      }
+      await api('/onsite', { method:'POST', body: payload });
+    }
+    document.getElementById('osEmpWrap').classList.remove('show');
+    osEmpState.data = null;
+    osEmpState.err = '';
+    renderOnsite();
+  }catch(e){
+    /* THE SERVER'S OWN WORDS, INCLUDING ITS DAY LIST. An overlap refusal names
+       the days that clash and a stale save names who changed it — paraphrasing
+       either would be a second place that explains the same rules. */
+    const b = e.body || {};
+    const days = Array.isArray(b.conflicts) && b.conflicts.length
+      ? ` (${b.conflicts.map(c=>c.date || c).join(', ')})` : '';
+    if(err) err.textContent = `${e.message}${days}`;
+  }
+}
+
+async function osEmpDelete(entry, d){
+  if(!entry) return;
+  /* ITS OWN CONFIRMATION, IN THE SAME MODAL AS THE FORM, because Prompt 84 item
+   * 6 asks it to LIST WHAT WILL HAPPEN and to offer the stronger delete to
+   * whoever holds the past-dates key — and the shared openAsk() dialog has one
+   * button and no room for a second option.
+   *
+   * THE TWO STRENGTHS, and the difference between them is the whole of this
+   * screen's care about the timesheet: the ordinary delete takes today and the
+   * days after it, so somebody is chased for those days as normal again, and
+   * leaves what already happened as it was recorded. The stronger one reaches
+   * back, and is offered only to a holder of the past-dates key because a
+   * timesheet line for last Tuesday may already be in a report somebody sent.
+   */
+  const hasPast = entry.fromDate < d.today;
+  document.getElementById('osEmpTitle').textContent =
+    `Delete ${entry.userName}'s On Site range`;
+  document.getElementById('osEmpGo').textContent = 'Delete';
+  document.getElementById('osEmpErr').textContent = '';
+  document.getElementById('osEmpBody').innerHTML = `
+    <div class="modal-note"><strong>${escapeHTML(entry.clientLabel)}</strong>,
+      ${escapeHTML(entry.fromDate)} to ${escapeHTML(entry.untilDate)}
+      &middot; ${escapeHTML(String(entry.workingDays))} working day(s).</div>
+    <ul style="font-size:13px;line-height:1.6;margin:10px 0 0;padding-left:18px">
+      <li>Today and every day after it are removed: their timesheet lines go, and any day the
+        system submitted is reopened &mdash; so ${escapeHTML(entry.userName)} is chased for
+        those days as normal again.</li>
+      <li>Days that have already passed stay exactly as recorded.</li>
+      <li>A line they filled in themselves is never touched.</li>
+    </ul>
+    ${hasPast && d.mayEditPast ? `
+      <label class="pf-toggle" style="margin-top:12px">
+        <input type="checkbox" id="os_d_past">
+        <span>
+          <span class="pf-toggle-lead">Delete the whole entry, including the days that have passed</span>
+          <span class="pf-toggle-note">Removes the system lines from those days too and takes the
+            entry off the list entirely. A timesheet line for a day that has passed may already be
+            in a report somebody sent out, which is why this is a separate tick.</span>
+        </span>
+      </label>` : ''}`;
+
+  document.getElementById('osEmpGo').onclick = async ()=>{
+    const err = document.getElementById('osEmpErr');
+    err.textContent = '';
+    const past = document.getElementById('os_d_past');
+    const whole = Boolean(past && past.checked);
+    try{
+      await api(`/onsite/${entry.id}${whole ? '?includePast=1' : ''}`, { method:'DELETE' });
+      document.getElementById('osEmpWrap').classList.remove('show');
+      osEmpState.data = null;
+      osEmpState.err = '';
+      renderOnsite();
+    }catch(e){ err.textContent = e.message; }
+  };
+  document.getElementById('osEmpWrap').classList.add('show');
+}
 
 async function renderOutsource(){
   const el = document.getElementById('outsourceView');

@@ -332,6 +332,17 @@ router.get('/me', authenticate, async (req, res) => {
        is a tab. Turning it off takes the tab away within the refresh cycle,
        with no reload and no sign-out. */
     historyEnabled: require('../history-settings').enabled(),
+    /* THE ON SITE EMPLOYEES TAB'S SWITCH (Prompt 84, reaching the page in
+       Prompt 89). On the same twenty-second poll as every other switch, for the
+       same reason History's is here: the tab strip needs to know whether there
+       is a tab, and turning the switch off should take it away within the
+       refresh cycle rather than at the next sign-in.
+       
+       THE KEY IS NOT SENT WITH IT, because it does not need to be: can() already
+       answers from the permission set this same payload carries, and a second
+       copy of "may this person see the tab" is the drift this file's other
+       comments keep warning about. */
+    onsiteTabEnabled: require('../onsite-settings').tabEnabled(),
     /* PROJECT HOLD'S TWO SWITCHES, on the same twenty-second poll every other
        switch rides (Prompt 82).
        
