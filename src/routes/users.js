@@ -801,6 +801,55 @@ router.delete('/:id', requirePermission('user.delete'), async (req, res) => {
  * one, which is a different act with a different check. Resetting your own here
  * would sign you out of your own session to no purpose.
  */
+/* ===========================================================================
+ * SOMEBODY ELSE'S REMEMBERED SESSIONS (Prompt 88 Part A item 5).
+ *
+ * HERE RATHER THAN ON /auth/sessions, which reads its user id from the token and
+ * never from the request — so there is no shape of call to that route that
+ * reaches another account. Acting upon another person's account belongs in this
+ * file, where every such act already lives behind a permission and an audit
+ * entry, and this is deliberately gated by the same key as resetting their
+ * password: ending somebody's sessions and changing their password are the same
+ * act of taking an account back, and a studio that trusts a designation with
+ * one trusts it with the other.
+ *
+ * A COUNT AND NO DETAIL. The device labels and addresses are shown to the person
+ * whose sessions they are — "signed in from somewhere I do not recognise" is
+ * their question to ask. An administrator needs to know HOW MANY there are so
+ * they can decide whether to end them; which cafe somebody's laptop was in is
+ * not an administrator's business and is not sent here.
+ */
+router.get('/:id/sessions', requirePermission('user.reset_password'), async (req, res) => {
+  const { rows } = await db.query(`SELECT ${userFields()} FROM users WHERE id = $1`, [req.params.id]);
+  const target = rows[0];
+  if (!target) return res.status(404).json({ error: 'That account no longer exists.' });
+  if (!mayAdministerUser(req.user, target)) {
+    return res.status(403).json({ error: 'You do not have permission to do that' });
+  }
+  res.json({ count: await authSessions.countFor(db, target.id) });
+});
+
+router.post('/:id/sessions/revoke-all', requirePermission('user.reset_password'), async (req, res) => {
+  const { rows } = await db.query(`SELECT ${userFields()} FROM users WHERE id = $1`, [req.params.id]);
+  const target = rows[0];
+  if (!target) return res.status(404).json({ error: 'That account no longer exists.' });
+  if (!mayAdministerUser(req.user, target)) {
+    return res.status(403).json({ error: 'You do not have permission to do that' });
+  }
+
+  const n = await authSessions.revokeAllFor(db, target.id, req.user.id);
+  req.activity({
+    module: 'users', action: 'user.sessions_revoked', entityType: 'user',
+    entityId: target.id, entityLabel: target.name,
+    summary: `Signed ${target.name} out of ${n} remembered device${n === 1 ? '' : 's'}`,
+    /* NO PASSWORD CHANGED, which is the difference from a reset and is worth
+       stating in the entry: this ends the sessions and leaves the credential
+       alone, so the person can sign straight back in. */
+    changes: { passwordChanged: { from: 'no', to: 'no' } },
+  });
+  res.json({ ok: true, revoked: n });
+});
+
 router.post('/:id/reset-password', requirePermission('user.reset_password'), async (req, res) => {
   const { rows } = await db.query(`SELECT ${userFields()} FROM users WHERE id = $1`, [req.params.id]);
   const target = rows[0];

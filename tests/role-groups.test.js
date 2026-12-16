@@ -94,6 +94,10 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
      blocked — but it carries a RANGE, and a fortnight of somebody's attendance
      recorded in one press is a bigger statement than an afternoon's. */
   'followup.mark_onsight',
+  /* The sign-in settings (Prompt 88). Super Admin, like every other settings
+     key: it decides how long a remembered session lasts for the whole studio
+     and whether password-reset mail may reach the roles Prompt 76 excludes. */
+  'settings.auth',
   /* And the two heavier halves of Vacation mode. Approving somebody's booked
      time off, and reaching into days that have already excluded their hours,
      are both Super Admin until a studio hands them out. */
@@ -338,7 +342,21 @@ const WIDER_THAN_SUPER_ADMIN = ['leave.request', 'leave.view_team', 'timesheet.t
      edit, which refuses anybody without asset.override_stage. It is confined
      to an asset a freelancer actually holds, to one step along the named
      table's own edges, and to a move that carries a reason. */
-  'freelancers.move_stage'];
+  'freelancers.move_stage',
+  /* auth.remember_me IS THE WIDEST KEY IN THE CATALOGUE — every designation —
+     and the brief asks for exactly that: it is non-restrictive, so it ships on.
+     
+     It is in this list rather than SINCE_SNAPSHOT because it is about its
+     HOLDER'S OWN SESSION and grants no reach whatever: a remembered session is
+     the same session an ordinary sign-in gets, bound by every rule that governs
+     one — a forced password change still blocks the screen, a deactivated
+     account is still refused, permissions are still read per request, and the
+     session can be ended from the holder's own Profile or revoked by a Super
+     Admin. What the key is for is the studio that wants to withhold it from a
+     designation working on a shared machine, which is a decision to make rather
+     than a default to impose. A test in tests/remember-me.test.js asserts every
+     role holds it, so "non-restrictive" is pinned rather than described. */
+  'auth.remember_me'];
 
 /* PROMPT 72'S SPLIT KEY: a fourth category, and it needs one for the same reason the
  * third did.

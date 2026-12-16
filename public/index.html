@@ -2616,6 +2616,8 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
    through its LABEL — a bare <input type="checkbox"> renders at zero size in
    this stylesheet, which tests/onsight-browser.test.js learned the hard way,
    and a zero-size control is one Playwright is right to refuse to click. */
+.pf-device{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-bottom:7px;}
 .login-row{display:flex;align-items:center;gap:8px;margin-top:10px;}
 .login-check{display:flex;align-items:center;gap:8px;cursor:pointer;
   font-size:13px;color:var(--ink-muted);margin:0;}
@@ -3545,6 +3547,24 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
       </span>
     </label>
     <div class="field-err" id="pf_push_err"></div>
+
+    <!-- SIGNED-IN DEVICES (Prompt 88 Part A item 5).
+         Here for the same reason vacation mode is: it is a thing a person does
+         about THEMSELVES, and this modal is already where their own
+         preferences live. Drawn only when there is something to draw — a
+         studio with "Remember me" switched off, or somebody who has never
+         ticked it, has no devices to list and is shown nothing. -->
+    <div id="pf_devices_block" style="display:none;margin-top:16px">
+      <div class="pf-toggle-lead" style="margin-bottom:2px">Signed-in devices</div>
+      <div class="pf-toggle-note" style="margin-bottom:8px">Devices where you ticked
+        &ldquo;Remember me&rdquo;. Signing one out takes effect at once. Changing your password
+        signs out all of them.</div>
+      <div id="pf_devices"></div>
+      <div class="field-err" id="pf_devices_err"></div>
+      <div style="margin-top:8px">
+        <button class="btn-sm danger" id="pf_devices_all" type="button">Sign out of all devices</button>
+      </div>
+    </div>
 
     <!-- VACATION MODE.
          In the profile rather than in a tab of its own, because it is the one
@@ -17178,6 +17198,7 @@ async function renderSettings(){
          the WORK stopped for people who are still here. A studio deciding
          about one usually wants to see the other. */''}
     ${can('settings.project_hold') ? '<div id="projectHoldSection"></div>' : ''}
+    ${can('settings.auth') ? '<div id="authSettingsSection"></div>' : ''}
     ${can('settings.server.manage') ? '<div id="serverSettingsSection"></div>' : ''}
     ${can('chat.settings') ? '<div id="chatSettingsSection"></div>' : ''}
     ${can('settings.asset_rename') ? '<div id="assetNamesSection"></div>' : ''}
@@ -17225,6 +17246,7 @@ async function renderSettings(){
   if(can('settings.nudges')) renderNudgeSettings();
   if(can('settings.leave.manage')) renderLeaveSettings();
   if(can('settings.project_hold')) renderProjectHoldSettings();
+  if(can('settings.auth')) renderAuthSettings();
   if(can('settings.server.manage')) renderServerSettings();
   if(can('chat.settings')) renderChatSettings();
   if(can('settings.asset_rename')) renderAssetNameSettings();
@@ -25263,6 +25285,121 @@ let nudgeState = { data:null, errors:[], busy:false };
  */
 const leaveState = { data:null, errors:[], warnings:[], busy:false, msg:null };
 
+/* ---------- Settings -> Sign-in (Prompt 88) ----------
+ *
+ * Four controls, and they point in two directions. Remember me and Forgot
+ * password remove friction and ship ON; the reset-email exception bends a rule
+ * the studio set in Prompt 76 and ships OFF. The panel says which is which,
+ * because a row of switches that all look alike invites turning the wrong one.
+ *
+ * THE FORM IS READ BEFORE ANYTHING RE-RENDERS — the Prompt 56 bug, written the
+ * same way as the Project Hold panel below on purpose.
+ */
+const authSetState = { data: null, busy: false, msg: null, errors: [], typed: null };
+
+async function renderAuthSettings(){
+  const el = document.getElementById('authSettingsSection');
+  if(!el) return;
+  if(!authSetState.data){
+    try{ authSetState.data = await api('/admin/settings/auth'); }
+    catch(err){ el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`; return; }
+  }
+  const s = authSetState.data.settings || {};
+  const lim = authSetState.data.limits || {};
+  const shown = {
+    rememberEnabled: s.rememberEnabled !== false,
+    rememberDays: s.rememberDays ?? 30,
+    forgotEnabled: s.forgotEnabled !== false,
+    resetMinutes: s.resetMinutes ?? 30,
+    topRoleResetMail: Boolean(s.topRoleResetMail),
+    ...(authSetState.typed || {}),
+  };
+  const days = lim.rememberDays || { min:1, max:90 };
+  const mins = lim.resetMinutes || { min:10, max:1440 };
+
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>Sign-in</h3></div>
+      <div class="ref-note">How long somebody stays signed in, and how they get back in when they
+        cannot. Turning either switch off hides its control on the sign-in screen and makes the
+        server refuse it; a session already remembered keeps working until it expires or is signed
+        out, and an administrator&rsquo;s password reset carries on either way.</div>
+
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="au_remember"${shown.rememberEnabled?' checked':''}>
+            <strong>Remember me</strong></label>
+        </div>
+        <div class="rh-f">
+          <label for="au_days">Stay signed in for</label>
+          <input type="number" id="au_days" min="${days.min}" max="${days.max}"
+            value="${escapeHTML(String(shown.rememberDays))}">
+          <div class="muted" style="font-size:11.5px">days (${days.min}&ndash;${days.max})</div>
+        </div>
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="au_forgot"${shown.forgotEnabled?' checked':''}>
+            <strong>Forgot password</strong></label>
+        </div>
+        <div class="rh-f">
+          <label for="au_minutes">Reset link valid for</label>
+          <input type="number" id="au_minutes" min="${mins.min}" max="${mins.max}"
+            value="${escapeHTML(String(shown.resetMinutes))}">
+          <div class="muted" style="font-size:11.5px">minutes (${mins.min}&ndash;${mins.max})</div>
+        </div>
+        <div class="rh-f rh-act">
+          <button class="btn btn-sm" id="au_save"${authSetState.busy?' disabled':''}>${authSetState.busy?'Saving&hellip;':'Save'}</button>
+        </div>
+      </div>
+
+      <div class="ref-note" style="border-left:3px solid var(--brand-accent)">
+        <label class="rh-check"><input type="checkbox" id="au_toprole"${shown.topRoleResetMail?' checked':''}>
+          <strong>Allow reset emails for top-of-hierarchy roles</strong></label>
+        <div style="margin-top:6px">This is a deliberate, narrow exception to the rule that the top
+          of the hierarchy takes no email &mdash; and it covers PASSWORD-RESET MAIL ALONE. Off,
+          those accounts get the same reply as everybody else and nothing is sent; their way back in
+          is another Super Admin&rsquo;s reset, or
+          <span class="mono">scripts/reset-user-password.js</span> run on the server. On, a reset
+          link reaches them by email like anybody else, and every such message is written to the
+          server log.</div>
+      </div>
+
+      ${authSetState.msg ? `<div class="pm-msg ok">${escapeHTML(authSetState.msg)}</div>` : ''}
+      ${authSetState.errors.length ? `<div class="pm-msg err">${escapeHTML(
+    authSetState.errors.map(e=>e.error || e.message).join(' '))}</div>` : ''}
+    </div>`;
+
+  const read = ()=>({
+    rememberEnabled: document.getElementById('au_remember').checked,
+    rememberDays: Number(document.getElementById('au_days').value),
+    forgotEnabled: document.getElementById('au_forgot').checked,
+    resetMinutes: Number(document.getElementById('au_minutes').value),
+    topRoleResetMail: document.getElementById('au_toprole').checked,
+  });
+  /* WHAT THE READER HAS TYPED, kept across the re-render that "Saving..." causes.
+     Without this the checkboxes come back from the STORED value and the tick is
+     discarded — see the note above. */
+  for(const k of ['au_remember','au_days','au_forgot','au_minutes','au_toprole']){
+    const n = document.getElementById(k);
+    if(n) n.addEventListener('change', ()=>{ authSetState.typed = read(); });
+  }
+
+  document.getElementById('au_save').onclick = async ()=>{
+    const body = read();                 // READ THE FORM FIRST.
+    authSetState.busy = true; authSetState.msg = null; authSetState.errors = [];
+    renderAuthSettings();
+    try{
+      authSetState.data = await api('/admin/settings/auth', { method:'PUT', body });
+      authSetState.typed = null;
+      authSetState.msg = 'Saved.';
+    }catch(err){
+      authSetState.errors = (err.body && err.body.problems) || [{ error: err.message }];
+    }finally{
+      authSetState.busy = false;
+      renderAuthSettings();
+    }
+  };
+}
+
 /* ---------- Settings -> Project Hold (Prompt 82 Part A) ----------
  *
  * Two switches, and the figures that make them decidable: how many projects
@@ -28277,6 +28414,7 @@ async function openProfileModal(){
   renderProfilePhoto();
   loadEmailPreference();
   loadPushPreference();
+  loadSignedInDevices();
   loadVacations();
   profileModalWrap.classList.add('show');
 }
@@ -28624,6 +28762,82 @@ async function loadEmailPreference(){
  * that might do nothing: the deployment has no push keys, the person has no
  * phone registered yet, or it is simply on or off. A toggle that looks live
  * and silently sends nothing is the thing worth avoiding here. */
+/* SIGNED-IN DEVICES — this person's own, and only their own. The route reads
+ * the user id from the token and never from the request, so there is no call
+ * this screen could make that would show somebody else's.
+ */
+async function loadSignedInDevices(){
+  const block = document.getElementById('pf_devices_block');
+  const list = document.getElementById('pf_devices');
+  const err = document.getElementById('pf_devices_err');
+  if(!block || !list) return;
+  err.textContent = '';
+  let data = null;
+  try{ data = await api('/auth/sessions'); }
+  catch(e){
+    block.style.display = 'none';
+    return;
+  }
+  const rows = data.sessions || [];
+  /* NOTHING TO SHOW IS NOT AN EMPTY LIST. Somebody who has never ticked the box
+     has no devices, and a heading over "none" invites the question "should
+     there be?" — so the block is simply absent. */
+  if(!data.rememberEnabled && !rows.length){ block.style.display = 'none'; return; }
+  block.style.display = '';
+
+  if(!rows.length){
+    list.innerHTML = `<div class="pf-toggle-note">You have not ticked
+      &ldquo;Remember me&rdquo; on any device. Signing in without it keeps you signed in for the
+      working day only.</div>`;
+    document.getElementById('pf_devices_all').style.display = 'none';
+    return;
+  }
+  document.getElementById('pf_devices_all').style.display = '';
+
+  const when = (v)=> v ? new Date(v).toLocaleString('en-IN') : '—';
+  list.innerHTML = rows.map(r=>`
+    <div class="pf-device" data-session="${escapeHTML(r.id)}">
+      <div>
+        <strong>${escapeHTML(r.deviceLabel)}</strong>
+        ${r.current ? '<span class="chip">this device</span>' : ''}
+        <div class="pf-toggle-note">Last used ${escapeHTML(when(r.lastSeenAt))} ·
+          signed in ${escapeHTML(when(r.createdAt))}${r.ip ? ` · from ${escapeHTML(r.ip)}` : ''}</div>
+      </div>
+      <button class="btn-sm" data-signout="${escapeHTML(r.id)}">Sign out</button>
+    </div>`).join('');
+
+  list.querySelectorAll('[data-signout]').forEach(b=>{
+    b.onclick = async ()=>{
+      err.textContent = '';
+      b.disabled = true;
+      try{
+        const r = await api(`/auth/sessions/${b.dataset.signout}`, { method:'DELETE' });
+        /* SIGNING OUT THE DEVICE YOU ARE ON ends this session too, so the page
+           has to leave rather than redraw a list it can no longer read. */
+        if(r.current){ logout({ notice: 'You signed this device out.' }); return; }
+        await loadSignedInDevices();
+      }catch(e){ err.textContent = e.message; b.disabled = false; }
+    };
+  });
+
+  const all = document.getElementById('pf_devices_all');
+  if(all) all.onclick = async ()=>{
+    err.textContent = '';
+    const yes = await openAsk({
+      title: 'Sign out of all devices',
+      message: 'Every device where you ticked "Remember me" will be signed out, including this '
+        + 'one. You will need to sign in again.',
+      confirmLabel: 'Sign out everywhere',
+      danger: true,
+    });
+    if(yes === null || yes === false) return;
+    try{
+      await api('/auth/sessions/revoke-all', { method:'POST' });
+      logout({ notice: 'You signed out of every device.' });
+    }catch(e){ err.textContent = e.message; }
+  };
+}
+
 async function loadPushPreference(){
   const box = document.getElementById('pf_push');
   const err = document.getElementById('pf_push_err');

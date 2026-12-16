@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 355
+# roles: 60   routes: 357
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -290,6 +290,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = yes
   POST /api/users/:id/reset-password = yes
+  POST /api/users/:id/sessions/revoke-all = yes
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = yes
   PUT /api/admin/mis-assignments/:userId = yes
@@ -548,6 +549,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -806,6 +808,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -1064,6 +1067,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -1322,6 +1326,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -1580,6 +1585,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -1838,6 +1844,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -2096,6 +2103,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -2354,6 +2362,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -2612,6 +2621,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -2870,6 +2880,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -3128,6 +3139,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -3386,6 +3398,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -3644,6 +3657,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -3902,6 +3916,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -4160,6 +4175,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -4418,6 +4434,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -4676,6 +4693,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -4934,6 +4952,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -5192,6 +5211,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -5450,6 +5470,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -5708,6 +5729,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -5966,6 +5988,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -6224,6 +6247,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -6482,6 +6506,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -6740,6 +6765,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -6998,6 +7024,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -7256,6 +7283,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -7514,6 +7542,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -7772,6 +7801,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -8030,6 +8060,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -8288,6 +8319,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -8546,6 +8578,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -8804,6 +8837,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -9062,6 +9096,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -9320,6 +9355,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -9578,6 +9614,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -9836,6 +9873,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -10094,6 +10132,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -10352,6 +10391,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -10610,6 +10650,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -10868,6 +10909,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -11126,6 +11168,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -11384,6 +11427,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -11642,6 +11686,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -11900,6 +11945,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -12158,6 +12204,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -12416,6 +12463,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -12674,6 +12722,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -12932,6 +12981,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -13190,6 +13240,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -13448,6 +13499,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -13706,6 +13758,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -13964,6 +14017,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -14222,6 +14276,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = yes
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -14480,6 +14535,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -14738,6 +14794,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -14996,6 +15053,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -15254,6 +15312,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
@@ -15512,6 +15571,7 @@ write routes:
   POST /api/users/:id/photo = conditional
   POST /api/users/:id/reactivate = no
   POST /api/users/:id/reset-password = no
+  POST /api/users/:id/sessions/revoke-all = no
   POST /api/users/bulk = no
   PUT (not mounted: auth-settings) = no
   PUT /api/admin/mis-assignments/:userId = no
