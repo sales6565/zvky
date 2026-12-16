@@ -60,6 +60,18 @@ test('a freelancer\'s asset', { skip: cfg ? false : SKIP_REASON }, async (t) => 
       token[name] = await login(`${name}@fls.test`);
     }
 
+    /* A SECOND LEAD, OF A SECOND PROJECT. Needed to isolate the SCOPE check:
+       a team lead holds freelancers.move_stage, so one who cannot reach this
+       asset is refused by scope and by nothing else. Without them, the only
+       actor being refused was an artist — refused twice over, by the key and by
+       the scope, so removing either left the other answering and a mutation
+       against either survived. */
+    const other = await as('root', '/users', { method: 'POST', body: {
+      name: 'mo', email: 'mo@fls.test', role: 'team_lead', password: PASSWORD } });
+    assert.strictEqual(other.status, 201, JSON.stringify(other.body));
+    who.mo = other.body.user.id;
+    token.mo = await login('mo@fls.test');
+
     const p = await as('root', '/projects', { method: 'POST',
       body: { name: 'Freelance Project', clientId: id.client, teamLeadIds: [who.lee] } });
     assert.strictEqual(p.status, 201, JSON.stringify(p.body));
@@ -303,6 +315,33 @@ test('a freelancer\'s asset', { skip: cfg ? false : SKIP_REASON }, async (t) => 
       .sort();
     assert.deepStrictEqual(holders('freelancers.move_stage'), holders('outsource.manage'),
       'whoever may hand work to a freelancer may move it for them, and no wider');
+
+    /* THE SCOPE, ON ITS OWN. mo is a team lead — so mo HOLDS the key — and
+       leads a different project, so the only thing left to refuse is reach. */
+    const outside = await move('mo', assetId, { to: 'in_progress' });
+    assert.strictEqual(outside.status, 403,
+      `a key-holder out of scope is refused: ${JSON.stringify(outside.body)}`);
+    assert.match(outside.body.error, /No access to that asset/,
+      'and by the scope check, not by the key');
+    assert.strictEqual(await statusOf(assetId), 'assigned', 'and nothing moved');
+
+    /* WHY THE KEY CHECK CANNOT BE ISOLATED THE SAME WAY, written down rather
+     * than left as a gap somebody re-finds. A mutation that DELETES the key
+     * check survives every test here, and that is a fact about the role model
+     * rather than a hole in this suite: every role that lacks
+     * outsource.manage has projectScope 'own_work', and a freelancer's asset
+     * has NO ASSIGNEE, so such a role can never reach one to be refused by the
+     * key in the first place. The check is a backstop against that stopping
+     * being true, and this is the assertion that would notice.
+     */
+    const defs = roles.roleKeys().map((k) => roles.roleDef(k)).filter(Boolean);
+    const widerWithoutTheKey = defs
+      .filter((d) => !catalog.BY_KEY.get('freelancers.move_stage').impliedBy(d))
+      .filter((d) => d.projectScope !== 'own_work')
+      .map((d) => d.key);
+    assert.deepStrictEqual(widerWithoutTheKey, [],
+      'a role can now see beyond its own work WITHOUT the key — so the permission '
+      + 'check on /freelancer-stage is reachable at last and needs a case of its own');
   });
 
   await t.test('the switch hides it, and Part A carries on', async () => {
