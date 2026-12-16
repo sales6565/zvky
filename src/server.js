@@ -256,6 +256,17 @@ app.use('/api/admin/settings/asset-names', assetSettingsRoutes);
 app.use('/api/admin/settings/project-hold', projectHoldSettingsRoutes);
 app.use('/api/onsite', onsiteRoutes);
 app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);
+app.use('/api/admin/settings/auth', require('./routes/auth-settings'));
+/* THE PUBLIC RESET ROUTES (Prompt 88 Part B). Pre-login by necessity, so they
+   are mounted OUTSIDE anything that authenticates — and limited by address the
+   way sign-in is, on top of the per-account tally inside the router. */
+const resetLimiter = rateLimit({
+  windowMs: Number(process.env.PASSWORD_RESET_RATE_WINDOW_MINUTES || 15) * 60 * 1000,
+  max: Number(process.env.PASSWORD_RESET_RATE_MAX || 20),
+  standardHeaders: true,
+  message: { error: 'Too many password reset requests from this network. Try again in a few minutes.' },
+});
+app.use('/api/password-reset', resetLimiter, require('./routes/password-reset'));
 app.use('/api/admin/settings/freelancer-stage', freelancerSettingsRoutes);
 app.use('/api/admin/settings/chat-group-limit', chatSettingsRoutes);
 /* The attachment retention and the two chat switches. Its own mount because it

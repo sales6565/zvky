@@ -1566,6 +1566,84 @@ async function ensureFreelancerSettings(db, log) {
   log('Schema: freelancer_settings created — freelancer stage moves are on.');
 }
 
+/* ===========================================================================
+ * STAYING SIGNED IN, AND GETTING BACK IN (Prompt 88).
+ *
+ * TWO TABLES AND NO PASSWORD IN EITHER. auth_sessions records a "Remember me"
+ * session so it can be REVOKED — a token that nothing on the server knows about
+ * cannot be taken away before it expires, which is the whole of what this adds.
+ * password_resets records a reset link the same way. Both store a SHA-256 of a
+ * high-entropy token and never the token, so a reader of either table (a
+ * backup, a dump, a support query) holds nothing that can be presented.
+ */
+async function ensureAuthSessions(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS auth_sessions (
+      id            CHAR(36)     NOT NULL PRIMARY KEY,
+      user_id       CHAR(36)     NOT NULL,
+      -- SHA-256 of the token, hex. The token itself is handed to the browser
+      -- once and is never recoverable from here; 32 random bytes is beyond
+      -- guessing, so a plain digest is the right tool and bcrypt would only
+      -- make every authenticated request expensive.
+      token_hash    CHAR(64)     NOT NULL,
+      -- What a person sees in "Signed-in devices" — derived from the user
+      -- agent, which is a hint and not evidence, so it is never read as one.
+      device_label  VARCHAR(120) NULL,
+      ip            VARCHAR(45)  NULL,
+      created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_seen_at  DATETIME     NULL,
+      expires_at    DATETIME     NOT NULL,
+      revoked_at    DATETIME     NULL,
+      revoked_by    CHAR(36)     NULL,
+      KEY idx_as_user (user_id, revoked_at, expires_at),
+      KEY idx_as_hash (token_hash)
+    )`));
+  log('Schema: auth_sessions is present.');
+}
+
+async function ensurePasswordResets(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS password_resets (
+      id           CHAR(36)     NOT NULL PRIMARY KEY,
+      user_id      CHAR(36)     NOT NULL,
+      token_hash   CHAR(64)     NOT NULL,
+      expires_at   DATETIME     NOT NULL,
+      used_at      DATETIME     NULL,
+      requested_ip VARCHAR(45)  NULL,
+      user_agent   VARCHAR(255) NULL,
+      created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_pr_user (user_id, used_at, expires_at),
+      KEY idx_pr_hash (token_hash),
+      -- The housekeeping job reads this and nothing else.
+      KEY idx_pr_created (created_at)
+    )`));
+  log('Schema: password_resets is present.');
+}
+
+async function ensureAuthSettings(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS auth_settings (
+      id                  TINYINT    NOT NULL PRIMARY KEY,
+      -- NON-RESTRICTIVE, SO ON. Remember me and Forgot password both remove
+      -- friction rather than add reach, and the brief's rule is that those
+      -- ship on.
+      remember_enabled    TINYINT(1) NOT NULL DEFAULT 1,
+      remember_days       SMALLINT   NOT NULL DEFAULT 30,
+      forgot_enabled      TINYINT(1) NOT NULL DEFAULT 1,
+      reset_minutes       SMALLINT   NOT NULL DEFAULT 30,
+      -- RESTRICTIVE IN THE OTHER DIRECTION, SO OFF. This is the ONLY thing
+      -- that sends email to a role the studio has said takes none (Prompt 76),
+      -- and it does so for password-reset mail alone.
+      top_role_reset_mail TINYINT(1) NOT NULL DEFAULT 0,
+      updated_by          CHAR(36)   NULL,
+      updated_at          DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                     ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  const { rows } = await db.query('SELECT id FROM auth_settings WHERE id = 1');
+  if (rows.length) return;
+  await db.query(`INSERT INTO auth_settings
+    (id, remember_enabled, remember_days, forgot_enabled, reset_minutes, top_role_reset_mail)
+    VALUES (1, 1, 30, 1, 30, 0)`);
+  log('Schema: auth_settings created — Remember me and Forgot password are on.');
+}
+
 async function ensureOnsiteSettings(db, log) {
   await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS onsite_settings (
       id          TINYINT    NOT NULL PRIMARY KEY,
@@ -7062,6 +7140,10 @@ const STEPS = [
   ['project hold', ensureProjectHold],
   ['freelancer settings', ensureFreelancerSettings],
   ['freelancer mirror', (db) => require('./freelancer-settings').load(db)],
+  ['auth sessions', ensureAuthSessions],
+  ['password resets', ensurePasswordResets],
+  ['auth settings', ensureAuthSettings],
+  ['auth settings mirror', (db) => require('./auth-settings').load(db)],
   ['on site settings', ensureOnsiteSettings],
   ['on site ranges', ensureOnsiteRanges],
   ['on site mirror', (db) => require('./onsite-settings').load(db)],

@@ -148,6 +148,18 @@ async function deactivate(db, userId, actorEmail) {
     [new Date(), actorEmail || null, userId]
   );
 
+  /* AND THEIR REMEMBERED SESSIONS (Prompt 88 Part A).
+   *
+   * Access is already gone — authenticate() refuses a deactivated account on
+   * every request, which is the rule this does not and must not replace. What
+   * this is for is HONESTY: a revoked row stops the session appearing in the
+   * device list and in the count a Super Admin reads, and leaving a dead
+   * session shown as live is how somebody comes to believe an account they just
+   * switched off is still signed in somewhere.
+   *
+   * Here rather than in the route, so every caller of deactivate() gets it. */
+  await require('./auth-sessions').revokeAllFor(db, userId, null).catch(() => {});
+
   return before;
 }
 

@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { userFields } = require('../user-fields');
 const { roleDef, capabilitiesFor } = require('../roles');
+const authSessions = require('../auth-sessions');
 const referenceData = require('../reference-data');
 const rolePermissions = require('../role-permissions');
 
@@ -50,6 +51,36 @@ async function authenticate(req, res, next) {
       return res.status(401).json({ error: 'Your password was changed. Please sign in again.' });
     }
     delete user.password_changed_at;
+
+    /* A REMEMBERED SESSION HAS TO STILL BE THERE (Prompt 88 Part A).
+     *
+     * `sid` is on a long-lived token and on no other, so an ordinary 12-hour
+     * token takes none of this and behaves exactly as it did — which is what
+     * makes "did not tick the box" a path this change cannot have altered.
+     *
+     * A token with a `sid` is refused the moment its row is revoked or expires:
+     * signed out from Profile, signed out of all devices, a password change, an
+     * administrator's reset, deactivation, or a Super Admin revoking it. That
+     * is the whole point of the row — a bearer token with no server-side record
+     * cannot be taken away before it expires, and a 30-day one that could not be
+     * taken away would be a worse thing than a 12-hour one.
+     *
+     * 401, LIKE EVERY OTHER DEAD SESSION, so the page clears its token and
+     * returns to the sign-in screen rather than sitting on a screen whose every
+     * request fails. */
+    if (payload.sid) {
+      const session = await authSessions.live(db, payload.sid, token);
+      if (!session) {
+        return res.status(401).json({
+          error: 'This device was signed out. Please sign in again.',
+          code: 'SESSION_REVOKED',
+        });
+      }
+      req.authSessionId = session.id;
+      /* NOT AWAITED. "Last seen" is for the device list and must never slow a
+         request down or fail one. */
+      authSessions.touch(db, session.id).catch(() => {});
+    }
 
     /* Deactivation has to end sessions that are ALREADY OPEN, not just stop new
        sign-ins. Checking only at /auth/login would leave a suspended account

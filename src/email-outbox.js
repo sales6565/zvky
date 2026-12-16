@@ -96,6 +96,11 @@ const KIND = {
   notification: 'notification',
   alert: 'alert',
   test: 'test',
+  /* PASSWORD RESET (Prompt 88 Part B). Its own kind because it is the ONE kind
+     of mail a studio may choose to send to a role it has otherwise said takes
+     none — see the suppression chokepoint below. A kind, rather than a flag on
+     enqueue(), so that exception cannot be claimed by any other caller. */
+  passwordReset: 'password_reset',
 };
 
 async function ensureTables(db) {
@@ -213,9 +218,32 @@ async function enqueue(db, { kind = KIND.notification, to, subject, text, html, 
    * because the person it notified does not take email, and the in-app notice
    * has already been raised by the time this runs. */
   const verdict = await suppression.decide(db, { userId: recipientId, email: to });
-  if (verdict.suppressed) {
+  /* THE ONE EXCEPTION, AND IT IS DECIDED HERE (Prompt 88 Part B item 6).
+   *
+   * A studio may allow password-reset mail to reach the top of the hierarchy,
+   * because the alternative for those accounts is another Super Admin's reset
+   * or a script run on the server, and a studio with one Super Admin has
+   * neither. It is OFF by default, it is the only kind of mail it covers, and
+   * it is answered at the same chokepoint as the rule it bends rather than by a
+   * caller reaching around it — so there is still exactly one place to read to
+   * know whether a given message will be sent.
+   *
+   * The settings module is required here rather than at the top of the file
+   * because src/auth-settings.js is loaded by the migration that creates its
+   * table, and a top-level require would make the order matter. */
+  const resetExempt = verdict.suppressed
+    && kind === KIND.passwordReset
+    && require('./auth-settings').topRoleResetMail();
+  if (verdict.suppressed && !resetExempt) {
     await recordSuppressed(db, { id, kind, to, verdict });
     return { ok: true, id, suppressed: true };
+  }
+  if (resetExempt) {
+    /* SAID OUT LOUD IN THE LOG, because a message going to an address the
+       studio's own rule excludes should be findable afterwards. No token, no
+       link — only that it happened and to whom. */
+    console.log(`[email] password-reset mail to ${to} is covered by the role rule `
+      + 'but allowed by "Allow reset emails for top-of-hierarchy roles".');
   }
 
   try {

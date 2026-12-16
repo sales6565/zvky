@@ -301,6 +301,30 @@ const GROUPS = [
          * riding on this one, so it is out of scope until the studio asks for
          * it. See docs/PERMISSIONS.md.
          */
+        key: 'auth.remember_me',
+        label: 'Stay Signed In On This Device',
+        impliedBy: () => true,
+        describe: 'Tick "Remember me on this device" when signing in, so the session lasts for '
+          + 'the number of days the studio has set instead of the working day. The session can '
+          + 'be ended from Profile at any time, and is ended for you by a password change.',
+      },
+      {
+        /* EVERY ROLE, BECAUSE IT TAKES NOTHING AWAY AND GRANTS NO REACH.
+         *
+         * A remembered session is the SAME session an ordinary sign-in gets —
+         * it reaches no further, and every rule that governs one governs it: a
+         * forced password change still blocks the screen, a deactivated account
+         * is still refused, the permission poll still runs, and the session can
+         * be signed out from the person's own Profile or revoked by a Super
+         * Admin. What the key exists for is the studio that wants to withhold
+         * it from a designation working on a shared machine, and that is a
+         * decision to make rather than a default to impose.
+         *
+         * WITHOUT IT the check box is not drawn and the server ignores the
+         * flag — an ordinary session is issued instead of a refusal, because
+         * refusing a sign-in over a check box would lock somebody out of the
+         * application to enforce a preference about its convenience.
+         */
         key: 'asset.hold',
         label: 'Hold / Resume Own Task',
         impliedBy: () => true,
@@ -2221,6 +2245,16 @@ const GROUPS = [
         describe: 'Turn stage moves on freelancer assets on or off for the whole studio. Off '
           + 'hides the controls and the server refuses them; assigning work to a freelancer, '
           + 'and the asset moving to Assigned when you do, carry on working.',
+      },
+      {
+        key: 'settings.auth',
+        label: 'Manage Sign-in Settings',
+        impliedBy: has('managePermissions'),
+        describe: 'Turn "Remember me" and "Forgot password" on or off for the whole studio, set '
+          + 'how long a remembered session lasts and how long a reset link stays valid, and '
+          + 'decide whether password-reset email may reach the roles the studio has said take '
+          + 'no email. Off hides the control and the server refuses it; a session already '
+          + 'remembered keeps working until it expires or is signed out.',
       },
       {
         key: 'settings.onsite_tab',

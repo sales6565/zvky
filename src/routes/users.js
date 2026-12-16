@@ -20,6 +20,7 @@ const multer = require('multer');
 const avatar = require('../avatar');
 const { visibleProjects, hasFullAccess, mayAdministerUser, holds } = require('../permissions');
 const rolePermissions = require('../role-permissions');
+const authSessions = require('../auth-sessions');
 const roleGroups = require('../role-groups');
 const notifications = require('../notifications');
 const deactivation = require('../user-deactivation');
@@ -872,6 +873,12 @@ router.post('/:id/reset-password', requirePermission('user.reset_password'), asy
      came from in a way that narrows it — `source` is the word "configured" or
      "environment", which tells an investigator where to look without telling
      them what to type. */
+  /* AND EVERY REMEMBERED SESSION OF THEIRS (Prompt 88 Part A). A reset exists
+     to take an account back from whoever has it; leaving a 30-day session alive
+     on a device somebody else holds would leave them signed in with the
+     password changed under them, which is the opposite of the point. */
+  await authSessions.revokeAllFor(db, target.id, req.user.id).catch(() => {});
+
   console.log(`${req.user.email} reset the password for ${target.email} (${resolved.source} default).`);
   req.activity({
     module: 'users', action: 'user.reset_password', entityType: 'user',

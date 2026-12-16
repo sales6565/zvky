@@ -18,6 +18,8 @@ const { userFields } = require('../user-fields');
 const { authenticate } = require('../middleware/auth');
 const { capabilitiesFor, catalogue } = require('../roles');
 const rolePermissions = require('../role-permissions');
+const authSettings = require('../auth-settings');
+const authSessions = require('../auth-sessions');
 const bootstrapToken = require('../bootstrap-token');
 const passwordPolicy = require('../password-policy');
 
@@ -38,11 +40,25 @@ const resetSettings = require('../reset-password-settings');
 // counts whole seconds, so a token minted in the same second as the change
 // cannot be told apart from one minted just before it. Matching the stored
 // value exactly has no such boundary.
-function signToken(userId, passwordChangedAt) {
+function signToken(userId, passwordChangedAt, remembered = null) {
+  /* REMEMBERED OR NOT, IT IS THE SAME KIND OF TOKEN (Prompt 88 Part A).
+   *
+   * Without `remembered` this is byte-for-byte the call it has always been:
+   * 12 hours, no `sid`, no row in auth_sessions, and authenticate() takes the
+   * remembered branch only when a `sid` is present. That is deliberate — it
+   * means a studio that never ticks the box is running the code it ran before.
+   *
+   * With it, the lifetime is the studio's and the payload carries the id of the
+   * session row that makes the token revocable. The JWT's own expiry and the
+   * row's expires_at are set from the same number, so neither outlives the
+   * other: a token whose row has gone is refused, and a row whose token has
+   * expired cannot be presented. */
+  const payload = { sub: userId, pwd: Number(passwordChangedAt) || 0 };
+  if (remembered) payload.sid = remembered.id;
   return jwt.sign(
-    { sub: userId, pwd: Number(passwordChangedAt) || 0 },
+    payload,
     process.env.JWT_SECRET,
-    { expiresIn: '12h' }
+    { expiresIn: remembered ? `${remembered.days}d` : '12h' }
   );
 }
 
@@ -109,7 +125,34 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    const token = signToken(user.id, user.password_changed_at);
+    /* STAY SIGNED IN, IF ALL THREE SAY SO: the person asked, the studio allows
+     * it, and this designation holds the key.
+     *
+     * A "no" FROM ANY OF THE THREE IS NOT A REFUSAL — it is an ordinary
+     * session. Refusing the sign-in would lock somebody out of the application
+     * to enforce a preference about its convenience, and the person at the
+     * screen cannot tell a switched-off feature from a broken password. */
+    let remembered = null;
+    const asked = (req.body || {}).remember === true;
+    if (asked && authSettings.rememberEnabled()) {
+      const held = await rolePermissions.effectiveFor(db, user.role, user.id)
+        .catch(() => new Set());
+      if (held.has('auth.remember_me')) {
+        remembered = await authSessions.open(db, {
+          userId: user.id,
+          days: authSettings.rememberDays(),
+          userAgent: req.get('user-agent'),
+          ip: req.ip,
+        }).catch(() => null);
+      }
+    }
+
+    const token = signToken(user.id, user.password_changed_at, remembered);
+    /* AND THE ROW IS BOUND TO THE TOKEN THAT WAS JUST SIGNED — see
+       auth-sessions.open() for why this cannot happen in one step. Until this
+       runs the row matches nothing, so a failure here leaves a session that can
+       never be presented rather than one that can be presented by anybody. */
+    if (remembered) await authSessions.bind(db, remembered.id, token).catch(() => {});
     delete user.password_hash;
     /* AND THE RESET STAMP, which this route asked for to work out the expiry
        above and which the browser has no use for. See the note in
@@ -568,6 +611,14 @@ router.post('/password', authenticate, async (req, res) => {
   );
   console.log(`Password changed for ${req.user.email}.`);
 
+  /* AND EVERY REMEMBERED SESSION WITH IT (Prompt 88 Part A). The `pwd` claim
+     already refuses every token minted under the old password, this device's
+     included — but a REVOKED row is what makes the device list honest: a
+     session whose token is dead must not keep appearing in Profile as somewhere
+     this person is signed in. Revoked before the replacement below is issued,
+     so the new one is not caught by it. */
+  await authSessions.revokeAllFor(db, req.user.id, req.user.id).catch(() => {});
+
   // Every token still carrying the previous value is now refused, which signs
   // out the account's other devices. Hand this one a replacement so the person
   // who made the change is not signed out by their own action.
@@ -651,6 +702,72 @@ router.post('/bootstrap', async (req, res) => {
       detail: err.sqlMessage || err.message,
     });
   }
+});
+
+/* ===========================================================================
+ * SIGNED-IN DEVICES (Prompt 88 Part A item 5).
+ *
+ * A person's own sessions, and only their own: the user id in every query below
+ * comes from req.user and never from the request, so there is no shape of call
+ * that reads or ends somebody else's. A Super Admin reaches another person's
+ * through the user admin screen (src/routes/users.js), which is where every
+ * other act upon another account already lives and is already audited.
+ */
+router.get('/sessions', authenticate, async (req, res) => {
+  const rows = await authSessions.listFor(db, req.user.id);
+  res.json({
+    /* WHICH ONE IS THIS, so the list can say "this device" rather than leaving
+       somebody to guess which row to keep. Known only because the token
+       presented carries the id; a session cannot be identified from the outside. */
+    currentId: req.authSessionId || null,
+    rememberEnabled: authSettings.rememberEnabled(),
+    rememberDays: authSettings.rememberDays(),
+    sessions: rows.map((r) => ({
+      id: r.id,
+      deviceLabel: r.deviceLabel || 'Unknown device',
+      /* THE ADDRESS IS SHOWN TO THE PERSON WHOSE SESSION IT IS and to nobody
+         else, which is the only reason it is here: "signed in from an address I
+         do not recognise" is the question this list exists to answer. */
+      ip: r.ip || null,
+      createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
+      lastSeenAt: r.lastSeenAt ? new Date(r.lastSeenAt).toISOString() : null,
+      expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
+      current: r.id === (req.authSessionId || null),
+    })),
+  });
+});
+
+/* ONE DEVICE. Signing out the one you are using is allowed and is the ordinary
+   way to end a remembered session from the machine you are at. */
+router.delete('/sessions/:id', authenticate, async (req, res) => {
+  const done = await authSessions.revoke(db, {
+    sessionId: req.params.id, userId: req.user.id, actorId: req.user.id,
+  });
+  if (!done) {
+    /* THE SAME ANSWER FOR "NOT YOURS" AND "NOT THERE". Telling the two apart
+       would let somebody with an account enumerate session ids. */
+    return res.status(404).json({ error: 'That device is not signed in.' });
+  }
+  req.activity({
+    module: 'auth', action: 'auth.session_revoked', entityType: 'user',
+    entityId: req.user.id, entityLabel: req.user.name,
+    summary: 'Signed out one of their own devices',
+  });
+  res.json({ ok: true, current: req.params.id === (req.authSessionId || null) });
+});
+
+/* EVERY DEVICE, INCLUDING THIS ONE. Deliberately including it: "sign out
+   everywhere" asked by somebody who thinks their password is known should not
+   leave the browser they typed it into still signed in. The page clears its
+   token on the way out. */
+router.post('/sessions/revoke-all', authenticate, async (req, res) => {
+  const n = await authSessions.revokeAllFor(db, req.user.id, req.user.id);
+  req.activity({
+    module: 'auth', action: 'auth.sessions_revoked_all', entityType: 'user',
+    entityId: req.user.id, entityLabel: req.user.name,
+    summary: `Signed out of all devices (${n} remembered session${n === 1 ? '' : 's'})`,
+  });
+  res.json({ ok: true, revoked: n });
 });
 
 module.exports = router;
