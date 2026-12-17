@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 363
+# roles: 60   routes: 369
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -67,7 +67,7 @@ section settings.chat_activity := Chat Activity
 section mobile.distribute := Mobile Apps
 
 ## ROLE super_admin
-keys(167): api.manage api.view_log asset.add asset.assign asset.assign_any asset.bulk_assign asset.bulk_upload asset.delete asset.edit asset.hold asset.hold_any asset.lead_notes asset.override_stage assets.rename auth.remember_me backup.download backup.manage chat.group_create chat.group_manage_any chat.message_protected chat.open_inbox chat.settings chat.settings_view chat.use client.add client.close client.delete client.edit client.view followup.mark_idle followup.mark_leave followup.mark_onsight followup.mark_past_dates freelancers.move_stage history.view history.view_others integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.approve leave.manage_all leave.request leave.view_team mobile.distribute onsite.view outsource.deliver outsource.manage outsource.rates outsource.reopen outsource.view pending.view pnl.actual pnl.fixed pnl.manage project.add project.close project.delete project.edit project.milestones project.review_mine project.review_queue project.review_respond project.review_send project.view projects.hold report.admin_dashboard report.artist_report report.follow_up report.idle report.remind report.view review.approve_client review.cd review.client_deliver review.client_return review.client_send review.client_view review.deliver review.tl review.tl_feedback review.tl_send_client server.browse_all server.download server.manage_requests server.request_delete server.submit_upload server.upload server.view server.view_audit settings.activity_log settings.asset_rename settings.asset_types settings.audit_logs settings.auth settings.branding settings.branding_view settings.categories settings.chat_activity settings.chat_retention settings.chat_retention_view settings.default_password settings.email_config settings.email_config_view settings.email_delivery settings.email_delivery_view settings.freelancer_stage settings.holidays settings.holidays_view settings.integrations settings.integrations_view settings.ip_allowlist settings.ip_allowlist_view settings.ip_blocklist settings.ip_blocklist_view settings.leave.manage settings.leave.view settings.milestone_types settings.mis_access settings.mis_access_view settings.nudges settings.nudges_view settings.onsite_tab settings.permissions settings.permissions_view settings.priorities settings.project_categories settings.project_hold settings.recording_hours settings.recording_hours_view settings.reference_view settings.role_groups settings.role_groups_view settings.roles settings.roles_view settings.server.manage settings.server.view settings.theme settings.theme_view settings.time_measure settings.working_hours settings.working_hours_view time.view_presence timesheet.all timesheet.backdate timesheet.export timesheet.min_hours_exempt timesheet.options timesheet.options_view timesheet.own timesheet.project_meeting timesheet.sub_options timesheet.team timesheet.tl_action timesheet.unlock_day user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.deactivate user.delete user.edit user.idle_view user.reset_password user.view user.view_team
+keys(169): api.manage api.view_log asset.add asset.assign asset.assign_any asset.bulk_assign asset.bulk_upload asset.delete asset.edit asset.hold asset.hold_any asset.lead_notes asset.override_stage assets.rename auth.remember_me backup.download backup.manage chat.group_create chat.group_manage_any chat.message_protected chat.open_inbox chat.settings chat.settings_view chat.use client.add client.close client.delete client.edit client.view departments.manage followup.mark_idle followup.mark_leave followup.mark_onsight followup.mark_past_dates freelancers.move_stage history.view history.view_others integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.approve leave.manage_all leave.request leave.view_team mobile.distribute onsite.view outsource.deliver outsource.manage outsource.rates outsource.reopen outsource.view pending.view pnl.actual pnl.fixed pnl.manage project.add project.close project.delete project.edit project.milestones project.review_mine project.review_queue project.review_respond project.review_send project.view projects.hold report.admin_dashboard report.artist_report report.follow_up report.idle report.remind report.view review.approve_client review.cd review.client_deliver review.client_return review.client_send review.client_view review.deliver review.tl review.tl_feedback review.tl_send_client server.browse_all server.download server.manage_requests server.request_delete server.submit_upload server.upload server.view server.view_audit settings.activity_log settings.asset_rename settings.asset_types settings.audit_logs settings.auth settings.branding settings.branding_view settings.categories settings.chat_activity settings.chat_retention settings.chat_retention_view settings.default_password settings.email_config settings.email_config_view settings.email_delivery settings.email_delivery_view settings.freelancer_stage settings.holidays settings.holidays_view settings.integrations settings.integrations_view settings.ip_allowlist settings.ip_allowlist_view settings.ip_blocklist settings.ip_blocklist_view settings.leave.manage settings.leave.view settings.milestone_types settings.mis_access settings.mis_access_view settings.nudges settings.nudges_view settings.onsite_tab settings.permissions settings.permissions_view settings.priorities settings.project_categories settings.project_hold settings.recording_hours settings.recording_hours_view settings.reference_view settings.role_groups settings.role_groups_view settings.roles settings.roles_view settings.server.manage settings.server.view settings.theme settings.theme_view settings.time_measure settings.working_hours settings.working_hours_view time.view_presence timesheet.all timesheet.backdate timesheet.export timesheet.min_hours_exempt timesheet.options timesheet.options_view timesheet.own timesheet.project_meeting timesheet.sub_options timesheet.team timesheet.tl_action timesheet.unlock_day user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.deactivate user.delete user.edit user.idle_view user.reset_password user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -137,6 +137,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = yes
   DELETE /api/ip-blocklist/:id = yes
   DELETE /api/onsite/:id = yes
@@ -235,6 +236,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = yes
   POST /api/email-delivery/resume = yes
   POST /api/email-delivery/test = yes
@@ -315,6 +318,8 @@ write routes:
   PUT /api/backups/schedule = yes
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = yes
   PUT /api/email-delivery/suppression = yes
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -330,7 +335,7 @@ write routes:
   PUT <path> = yes
 
 ## ROLE admin
-keys(45): asset.add asset.assign asset.bulk_upload asset.delete asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.send_to_dev integration.send_to_tech_art leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard review.deliver settings.holidays_view timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.view
+keys(46): asset.add asset.assign asset.bulk_upload asset.delete asset.edit asset.hold assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.send_to_dev integration.send_to_tech_art leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard review.deliver settings.holidays_view timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.view users.assign_department
 sees:
   teamTabBtn=no (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -400,6 +405,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -498,6 +504,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -578,6 +586,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -663,6 +673,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -761,6 +772,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -841,6 +854,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -926,6 +941,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -1024,6 +1040,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -1104,6 +1122,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -1189,6 +1209,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -1287,6 +1308,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -1367,6 +1390,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -1452,6 +1477,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -1550,6 +1576,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -1630,6 +1658,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -1715,6 +1745,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -1813,6 +1844,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -1893,6 +1926,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -1978,6 +2013,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -2076,6 +2112,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -2156,6 +2194,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -2241,6 +2281,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -2339,6 +2380,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -2419,6 +2462,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -2504,6 +2549,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -2602,6 +2648,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -2682,6 +2730,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -2767,6 +2817,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -2865,6 +2916,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -2945,6 +2998,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -3030,6 +3085,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -3128,6 +3184,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -3208,6 +3266,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -3293,6 +3353,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -3391,6 +3452,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -3471,6 +3534,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -3556,6 +3621,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -3654,6 +3720,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -3734,6 +3802,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -3819,6 +3889,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -3917,6 +3988,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -3997,6 +4070,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -4082,6 +4157,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -4180,6 +4256,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -4260,6 +4338,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -4345,6 +4425,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -4443,6 +4524,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -4523,6 +4606,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -4608,6 +4693,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -4706,6 +4792,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -4786,6 +4874,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -4871,6 +4961,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -4969,6 +5060,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -5049,6 +5142,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -5134,6 +5229,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -5232,6 +5328,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -5312,6 +5410,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -5397,6 +5497,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -5495,6 +5596,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -5575,6 +5678,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -5660,6 +5765,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -5758,6 +5864,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -5838,6 +5946,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -5923,6 +6033,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -6021,6 +6132,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -6101,6 +6214,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -6186,6 +6301,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -6284,6 +6400,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -6364,6 +6482,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -6449,6 +6569,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -6547,6 +6668,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -6627,6 +6750,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -6712,6 +6837,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -6810,6 +6936,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -6890,6 +7018,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -6905,7 +7035,7 @@ write routes:
   PUT <path> = no
 
 ## ROLE head_of_production
-keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(74): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -6975,6 +7105,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -7073,6 +7204,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -7153,6 +7286,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -7168,7 +7303,7 @@ write routes:
   PUT <path> = no
 
 ## ROLE cto
-keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(74): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -7238,6 +7373,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -7336,6 +7472,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -7416,6 +7554,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -7431,7 +7571,7 @@ write routes:
   PUT <path> = no
 
 ## ROLE general_manager
-keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(74): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -7501,6 +7641,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -7599,6 +7740,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -7679,6 +7822,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -7694,7 +7839,7 @@ write routes:
   PUT <path> = no
 
 ## ROLE managing_director_ceo
-keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(74): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -7764,6 +7909,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -7862,6 +8008,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -7942,6 +8090,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -7957,7 +8107,7 @@ write routes:
   PUT <path> = no
 
 ## ROLE vice_president_global_operations_business_development
-keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(74): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -8027,6 +8177,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -8125,6 +8276,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -8205,6 +8358,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -8290,6 +8445,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -8388,6 +8544,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -8468,6 +8626,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -8553,6 +8713,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -8651,6 +8812,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -8731,6 +8894,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -8816,6 +8981,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -8914,6 +9080,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -8994,6 +9162,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -9079,6 +9249,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -9177,6 +9348,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -9257,6 +9430,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -9342,6 +9517,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -9440,6 +9616,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -9520,6 +9698,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -9605,6 +9785,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -9703,6 +9884,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -9783,6 +9966,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -9868,6 +10053,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -9966,6 +10152,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -10046,6 +10234,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -10131,6 +10321,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -10229,6 +10420,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -10309,6 +10502,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -10394,6 +10589,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -10492,6 +10688,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -10572,6 +10770,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -10657,6 +10857,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -10755,6 +10956,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -10835,6 +11038,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -10920,6 +11125,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -11018,6 +11224,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -11098,6 +11306,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -11183,6 +11393,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -11281,6 +11492,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -11361,6 +11574,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -11446,6 +11661,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -11544,6 +11760,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -11624,6 +11842,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -11709,6 +11929,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -11807,6 +12028,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -11887,6 +12110,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -11972,6 +12197,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -12070,6 +12296,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -12150,6 +12378,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -12235,6 +12465,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -12333,6 +12564,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -12413,6 +12646,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -12498,6 +12733,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -12596,6 +12832,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -12676,6 +12914,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -12761,6 +13001,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -12859,6 +13100,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -12939,6 +13182,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -13024,6 +13269,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -13122,6 +13368,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -13202,6 +13450,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -13287,6 +13537,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -13385,6 +13636,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -13465,6 +13718,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -13550,6 +13805,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -13648,6 +13904,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -13728,6 +13986,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -13813,6 +14073,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -13911,6 +14172,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -13991,6 +14254,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -14076,6 +14341,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -14174,6 +14440,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -14254,6 +14522,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -14269,7 +14539,7 @@ write routes:
   PUT <path> = no
 
 ## ROLE account_manager_marketing
-keys(73): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team
+keys(74): asset.add asset.assign asset.assign_any asset.bulk_upload asset.delete asset.edit asset.hold asset.override_stage assets.rename auth.remember_me chat.group_create chat.open_inbox chat.use client.add client.close client.delete client.edit client.view freelancers.move_stage history.view integration.flag_tech_art integration.send_to_dev integration.send_to_tech_art integration.view_ingame leave.request outsource.deliver outsource.manage outsource.reopen outsource.view project.add project.close project.delete project.edit project.milestones project.view projects.hold report.admin_dashboard report.idle report.view review.approve_client review.cd review.deliver review.tl review.tl_feedback review.tl_send_client settings.activity_log settings.asset_types settings.audit_logs settings.branding settings.branding_view settings.categories settings.holidays_view settings.milestone_types settings.priorities settings.project_categories settings.reference_view settings.roles settings.roles_view settings.working_hours settings.working_hours_view timesheet.all timesheet.own timesheet.project_meeting user.add user.bulk_upload user.change_project user.change_reporting user.change_role user.delete user.edit user.idle_view user.view user.view_team users.assign_department
 sees:
   teamTabBtn=yes (assumes SRV.enabled)
   usersTabBtn=yes (assumes SRV.enabled)
@@ -14339,6 +14609,7 @@ write routes:
   DELETE /api/branding/logo = yes
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = yes
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -14437,6 +14708,8 @@ write routes:
   POST /api/clients/:id/close-deal = yes
   POST /api/clients/:id/reopen-deal = yes
   POST /api/clients/:id/restore = yes
+  POST /api/departments = conditional
+  POST /api/departments/assign = yes
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -14517,6 +14790,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = yes
   PUT /api/branding/schedule = yes
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -14602,6 +14877,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -14700,6 +14976,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -14780,6 +15058,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -14865,6 +15145,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -14963,6 +15244,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -15043,6 +15326,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -15128,6 +15413,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -15226,6 +15512,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -15306,6 +15594,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -15391,6 +15681,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -15489,6 +15780,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -15569,6 +15862,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service
@@ -15654,6 +15949,7 @@ write routes:
   DELETE /api/branding/logo = no
   DELETE /api/chat/:id/members/:userId = yes
   DELETE /api/clients/:id = no
+  DELETE /api/departments/:id = conditional
   DELETE /api/ip-allowlist/:id = no
   DELETE /api/ip-blocklist/:id = no
   DELETE /api/onsite/:id = no
@@ -15752,6 +16048,8 @@ write routes:
   POST /api/clients/:id/close-deal = no
   POST /api/clients/:id/reopen-deal = no
   POST /api/clients/:id/restore = no
+  POST /api/departments = conditional
+  POST /api/departments/assign = no
   POST /api/email-config/test = no
   POST /api/email-delivery/resume = no
   POST /api/email-delivery/test = no
@@ -15832,6 +16130,8 @@ write routes:
   PUT /api/backups/schedule = no
   PUT /api/branding = no
   PUT /api/branding/schedule = no
+  PUT /api/departments = conditional
+  PUT /api/departments/:id = conditional
   PUT /api/email-config = no
   PUT /api/email-delivery/suppression = no
   PUT /api/integration/v1/assets/:id/in-game = service

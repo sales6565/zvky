@@ -1660,6 +1660,69 @@ async function ensureAuthSettings(db, log) {
  * already the one object the clock reads. One read path, one documented
  * override, and nothing moves until the rule is effective.
  */
+/* DEPARTMENTS, AND THE COLUMN ON users THAT POINTS AT ONE (Prompt 91 Part C).
+ *
+ * WHAT THIS IS NOT. The export's Department column has always been the ASSET's
+ * discipline — Art or Animation, through the same function the Artist Report
+ * uses — and its note says in as many words that "users carry no discipline in
+ * this schema". This adds exactly that, and the two stay different things: a
+ * department is who somebody belongs to, a discipline is what an asset is. The
+ * export prefers the person's department and falls back to the asset's
+ * discipline, so no row loses the value it had.
+ *
+ * NOTHING IS SEEDED AND NO USER IS CHANGED. A studio names its own departments;
+ * inventing "Art" and "Animation" because they appear in a different column
+ * would be deciding its organisation chart for it. The Settings screen offers
+ * the values already in use as suggestions instead.
+ *
+ * CASE-INSENSITIVE UNIQUENESS comes from the column's collation, which
+ * applyTableOptions() sets for every table here, so "Art" and "art" collide in
+ * the index rather than only in the validator. The validator still trims and
+ * checks, because a clear sentence beats a duplicate-key error.
+ */
+async function ensureDepartments(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS departments (
+      id          CHAR(36)     NOT NULL PRIMARY KEY,
+      \`name\`      VARCHAR(60)  NOT NULL,
+      -- An inactive department cannot be newly assigned but stays on the people
+      -- who have it, and still prints in the export: a studio reorganising must
+      -- not lose last quarter's reports.
+      active      TINYINT(1)   NOT NULL DEFAULT 1,
+      sort_order  INT          NOT NULL DEFAULT 0,
+      created_by  CHAR(36)     NULL,
+      created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uniq_department_name (\`name\`),
+      KEY idx_department_order (sort_order, \`name\`)
+    )`));
+  log('Schema: departments ready.');
+}
+
+async function ensureUserDepartment(db, log) {
+  const { rows } = await db.query(
+    `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'department_id'`
+  );
+  if (rows.length) return;
+  await db.query('ALTER TABLE users ADD COLUMN department_id CHAR(36) NULL');
+  await db.query('ALTER TABLE users ADD KEY idx_users_department (department_id)');
+  try {
+    /* RESTRICT, NOT SET NULL. Deleting a department that people belong to would
+       silently empty their record; the route refuses the delete with the count
+       and suggests deactivating instead, and this is the database saying the
+       same thing if anything ever goes round the route. */
+    await db.query(
+      'ALTER TABLE users ADD CONSTRAINT fk_users_department FOREIGN KEY (department_id) '
+      + 'REFERENCES departments(id) ON DELETE RESTRICT'
+    );
+  } catch (err) {
+    // The column is what matters; a database that refuses the constraint still
+    // works, and the route checks before deleting either way.
+    log(`Schema: users.department_id added without its constraint (${err.sqlMessage || err.message}).`);
+  }
+  log('Schema: users.department_id added — nobody is assigned to anything yet.');
+}
+
 async function ensurePresenceSettings(db, log) {
   await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS presence_settings (
       id                TINYINT      NOT NULL PRIMARY KEY,
@@ -7224,6 +7287,8 @@ const STEPS = [
   ['password resets', ensurePasswordResets],
   ['auth settings', ensureAuthSettings],
   ['auth settings mirror', (db) => require('./auth-settings').load(db)],
+  ['departments', ensureDepartments],
+  ['user department', ensureUserDepartment],
   ['presence settings', ensurePresenceSettings],
   ['user presence', ensureUserPresence],
   ['presence mirror', (db) => require('./presence-settings').load(db)],

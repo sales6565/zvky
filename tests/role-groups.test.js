@@ -106,6 +106,12 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
      at all — somebody whose hours the rule reduced is entitled to the evidence
      it used — so what this governs is reading somebody else's. */
   'time.view_presence',
+  /* The studio's own list of what it is made of (Prompt 91). Super Admin and
+     danger-flagged because a rename reaches every user and every future report
+     at once, and deactivating one changes what the Add User form offers
+     everybody. Putting a PERSON in a department is the lighter act and has its
+     own, wider key — see WIDER_THAN_SUPER_ADMIN below. */
+  'departments.manage',
   /* And the two heavier halves of Vacation mode. Approving somebody's booked
      time off, and reaching into days that have already excluded their hours,
      are both Super Admin until a studio hands them out. */
@@ -320,6 +326,13 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
  */
 const WIDER_THAN_SUPER_ADMIN = ['leave.request', 'leave.view_team', 'timesheet.tl_action',
   'timesheet.project_meeting',
+  /* users.assign_department IS WIDER ON PURPOSE (Prompt 91), and the brief says
+     so: "every role that can add or edit users today plus Super Admin". It
+     reads has('manageUsers') — the same condition user.add, user.edit and
+     user.delete all read — so the designations that already fill in somebody's
+     record can fill in this part of it too. Deciding what the departments ARE
+     is the separate, stricter key. */
+  'users.assign_department',
   'assets.rename', 'history.view',
   /* projects.hold IS WIDER ON PURPOSE (Prompt 82), and the brief says so: its
      default is "every role that can edit a project today plus Super Admin".

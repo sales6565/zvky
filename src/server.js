@@ -44,6 +44,7 @@ const projectHoldSettingsRoutes = require('./routes/project-hold-settings');
 const onsiteRoutes = require('./routes/onsite');
 const presenceRoutes = require('./routes/presence');
 const presenceSettingsRoutes = require('./routes/presence-settings');
+const departmentsRoutes = require('./routes/departments');
 const onsiteSettingsRoutes = require('./routes/onsite-settings');
 const freelancerSettingsRoutes = require('./routes/freelancer-settings');
 const nudgeRoutes = require('./routes/nudges');
@@ -269,6 +270,7 @@ app.use('/api/onsite', onsiteRoutes);
    page can keep pinging across the rule being armed without a reload. */
 app.use('/api/presence', presenceRoutes);
 app.use('/api/admin/settings/presence', presenceSettingsRoutes);
+app.use('/api/departments', departmentsRoutes);
 app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);
 app.use('/api/admin/settings/auth', authSettingsRoutes);
 /* THE PUBLIC RESET ROUTES (Prompt 88 Part B). Pre-login by necessity, so they

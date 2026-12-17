@@ -224,7 +224,13 @@ test('the exact field set of every dataset is pinned', () => {
       'first_pass_percent', 'total_percent', 'rounds', 'contributors', 'delivered',
       'finished_at', 'excluded_reason'],
     holidays: ['id', 'date', 'name', 'note', 'created_at', 'updated_at'],
-    users: ['id', 'name', 'email', 'role', 'role_label', 'is_active', 'deactivated_at',
+    /* `department` added by Prompt 91: the NAME only, and in the `users` scope
+       rather than behind users.contact — a department is how a studio
+       describes somebody's place in the company, which is what this scope is
+       already for, while an email address is personal, which is why that one
+       is gated. This pin is what stops a second department field, or the id,
+       following it out of the building. */
+    users: ['id', 'name', 'email', 'role', 'role_label', 'department', 'is_active', 'deactivated_at',
       'created_at', 'updated_at'],
   };
 

@@ -573,7 +573,8 @@ const DATASETS = [
     scope: 'users',
     describe: 'The staff list: who exists, their designation and whether they are active.',
     from: `FROM users u
-      LEFT JOIN roles r ON r.key = u.\`role\``,
+      LEFT JOIN roles r ON r.key = u.\`role\`
+      LEFT JOIN departments ud ON ud.id = u.department_id`,
     key: 'u.id',
     updatedColumn: 'u.updated_at',
     projectRestriction: null,
@@ -583,6 +584,14 @@ const DATASETS = [
       f('email', 'string', 'u.email', 'Their email address.', { scope: CONTACT_SCOPE }),
       f('role', 'string', 'u.`role`', 'Their designation key.'),
       f('role_label', 'string', 'r.label', 'That designation\'s name, as Settings spells it.'),
+      /* THE NAME AND NOTHING ELSE (Prompt 91). Not the id, not whether it is
+         active, not when it was created: a report grouping people by
+         department needs the word, and every further field would be another
+         thing leaving the building for no stated reason. Not scoped behind
+         users.contact either — a department is how a studio describes a role in
+         the company, which is what the `users` scope is already for; an email
+         address is personal, which is why that one is gated. */
+      f('department', 'string', 'ud.`name`', 'The department they belong to, if any.'),
       f('is_active', 'boolean', 'u.is_active', 'False once the account is deactivated.'),
       f('deactivated_at', 'timestamp', UTC_TIME('u.deactivated_at'), 'When it was deactivated.'),
       f('created_at', 'timestamp', UTC_TIME('u.created_at'), 'When the account was created.'),

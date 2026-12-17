@@ -265,7 +265,10 @@ const FROM_SQL = `
     JOIN users u ON u.id = e.user_id
     LEFT JOIN projects p ON p.id = e.project_id
     LEFT JOIN clients  c ON c.id = COALESCE(e.client_id, p.client_id)
-    LEFT JOIN assets   a ON a.id = e.asset_id`;
+    LEFT JOIN assets   a ON a.id = e.asset_id
+    /* LEFT, like the three above it and for the same reason: somebody with no
+       department must still have every one of their lines in the file. */
+    LEFT JOIN departments ud ON ud.id = u.department_id`;
 
 /* The WHERE, with the include choice in it. $1..$4 appear once each and in
    order, which is what src/db.js's placeholder translation needs: it pushes
@@ -318,7 +321,8 @@ function rowSql(include) {
             was this line somebody's time in a meeting rather than work on an
             asset — and the label function reads both. */
          e.project_meeting    AS projectMeeting,
-         e.notes              AS notes${FROM_SQL}
+         e.notes              AS notes,
+         ud.\`name\`           AS userDepartment${FROM_SQL}
    WHERE ${whereSql(include)}
    ORDER BY e.entry_date ASC, u.\`name\` ASC, c.\`name\` ASC, p.\`name\` ASC, a.\`name\` ASC, e.id ASC`;
 }
@@ -410,8 +414,15 @@ function projectRow(row, { hours, disciplines }) {
        so the two reports cannot disagree about the same asset. A line with no
        asset has no department: users carry no discipline in this schema — only
        freelancers do, and a freelancer is not a user. */
-    department: row.assetName ? disciplineLabel(assetDiscipline(
-      { type: row.assetType, category: row.assetCategory }, disciplines)) : null,
+    /* THE PERSON'S DEPARTMENT FIRST, THE ASSET'S DISCIPLINE AS THE FALLBACK
+       (Prompt 91 Part C). Preferred rather than replacing, so that no row
+       loses the value it had: a studio that never names a department reads
+       exactly the file it read before, and one that does gets the column it
+       actually asked for — including on the Non-Project, Meeting and Leave
+       rows, which have no asset and so were always blank here. */
+    department: row.userDepartment
+      || (row.assetName ? disciplineLabel(assetDiscipline(
+        { type: row.assetType, category: row.assetCategory }, disciplines)) : null),
     /* BID HOURS REPEAT ON EVERY ROW OF THE SAME ASSET, which is safe precisely
        because this file has no totals row: nothing adds the column up, so
        nothing double counts. */
@@ -470,7 +481,10 @@ function nonProjectRow(row, { category, hours, subLabel, note, categories }) {
        adds none: this is the one cell a reader looks at to see what the hours
        were. */
     assetName: subLabel ? `${label} — ${subLabel}` : label,
-    department: null,
+    /* The same rule as the project mapping above: a non-project line has no
+       asset, so this column was always empty — the person's department is the
+       first thing that has ever been able to fill it. */
+    department: row.userDepartment || null,
     bidHours: null,
     /* LEAVE GOES IN NEITHER COLUMN — see HOURS_BLANK. Idle goes in Idle Hours.
        Everything else is Task Hours, which is the IDLE_LIKE decision and not a

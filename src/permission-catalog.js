@@ -102,6 +102,20 @@ const GROUPS = [
       { key: 'user.edit',             label: 'User Edit',            impliedBy: has('manageUsers') },
       { key: 'user.delete',           label: 'User Delete',          impliedBy: has('manageUsers') },
       {
+        key: 'users.assign_department',
+        label: 'Assign Users To Departments',
+        /* THE SAME HOLDERS AS ADDING AND EDITING A USER, derived rather than
+           copied: setting somebody's department is part of filling in their
+           record, so anybody who may create or change that record may do this.
+           A separate key all the same, because a studio that wants its
+           departments settled by one person can take it away without also
+           taking away user editing. */
+        impliedBy: has('manageUsers'),
+        describe: 'Set or change the department on Add User, Edit User and the Users list\u2019s '
+          + 'bulk action. A department is informational \u2014 it never changes what somebody '
+          + 'can see or do.',
+      },
+      {
         key: 'user.idle_view',
         label: 'View Idle Users',
         /* Independent of User View, both ways. Seeing the staff list is an
@@ -840,6 +854,21 @@ const GROUPS = [
         impliedBy: has('managePermissions'),
         describe: 'Artist Report: every resource’s submitted work — asset, submit date, bid '
           + 'and recorded hours — with an Excel download. Scoped to the projects the role can see.',
+      },
+      {
+        key: 'departments.manage',
+        label: 'Manage Departments',
+        /* SUPER ADMIN ONLY AND DANGER-FLAGGED, which is stricter than assigning
+           somebody to one and deliberately so: this is the studio's own list of
+           what it is made of. Renaming one reaches every user and every future
+           report at once, and deactivating one changes what the Add User form
+           offers everybody. Assigning a person to an existing department is the
+           lighter act and has its own key. */
+        danger: true,
+        impliedBy: has('managePermissions'),
+        describe: 'Settings \u2192 Departments: add, rename, reorder, deactivate and delete. A '
+          + 'department in use cannot be deleted \u2014 deactivate it instead, which keeps it on '
+          + 'the people who have it and in their reports.',
       },
       {
         key: 'time.view_presence',
