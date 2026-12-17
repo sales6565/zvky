@@ -2598,6 +2598,12 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 .name-edit:hover{color:var(--ink);}
 .an-hist{font-size:12px;}
 .an-hist-row{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--border);}
+/* The Presence row on a history day (Prompt 90). Quiet, because it is an
+   explanation rather than a figure: the hours are above it and this says where
+   one of them came from. */
+.hist-presence{margin-top:6px;}
+.hist-pres-out{margin-top:4px;display:flex;flex-direction:column;gap:2px;}
+.hist-pres-row{display:flex;gap:6px;align-items:baseline;font-size:11.5px;}
 .an-hist-row:last-child{border-bottom:none;}
 .an-hist-names{color:var(--ink);}
 .an-hist-names .was{color:var(--ink-faint);text-decoration:line-through;}
@@ -8725,7 +8731,35 @@ function histCard(card){
     </div>
     ${histWorked(card)}
     ${histTimesheet(card)}
+    ${histPresence(card)}
   </section>`;
+}
+
+/* ---------- the Presence row (Prompt 90 Part E) ---------------------------
+ *
+ * Read-only, intervals and nothing else, and ON DEMAND: a button rather than a
+ * fetch per day, because ninety cards would otherwise be ninety requests for a
+ * panel most people will never open.
+ *
+ * SHOWN ONLY WHILE THE RULE IS IN FORCE. Before a studio arms it there is
+ * nothing recorded and nothing to explain, so a row saying "no presence" would
+ * be an answer to a question nobody asked.
+ *
+ * THE PERMISSION IS THE SERVER'S TO ENFORCE, not this button's. Somebody reads
+ * their OWN with no key at all — the person whose hours the rule reduced is
+ * entitled to the evidence it used — and somebody else's needs
+ * time.view_presence. The page does not try to predict which: it asks, and
+ * shows either the intervals or the refusal. Hiding the button for a viewer
+ * who may not read another's would be a second copy of that rule, and the
+ * wrong copy on the day the key is granted mid-session. */
+function histPresence(card){
+  const rule = (typeof state !== 'undefined' && state.presence) || {};
+  if(!rule.enabled) return '';
+  return `<div class="hist-presence">
+    <button type="button" class="btn btn-ghost btn-sm hist-pres-btn"
+      data-day="${escapeHTML(card.date)}">Presence after the cutoff</button>
+    <div class="hist-pres-out" data-day="${escapeHTML(card.date)}"></div>
+  </div>`;
 }
 
 async function renderHistory(){
@@ -8876,6 +8910,41 @@ function wireHistory(el){
       await renderHistory();
     }catch(e){
       showToast(e.message || 'That day could not be opened.');
+    }
+  }; });
+
+  /* THE PRESENCE PANEL, drawn from whatever the server is willing to say. */
+  el.querySelectorAll('.hist-pres-btn').forEach(b=>{ b.onclick = async ()=>{
+    const out = el.querySelector(`.hist-pres-out[data-day="${b.dataset.day}"]`);
+    if(!out) return;
+    if(out.dataset.open === 'yes'){ out.innerHTML = ''; out.dataset.open = ''; return; }
+    out.dataset.open = 'yes';
+    out.innerHTML = '<div class="muted">Reading…</div>';
+    const userId = HIST.userId || (HIST.data && HIST.data.user && HIST.data.user.id);
+    try{
+      const r = await api(`/presence/${userId}?date=${encodeURIComponent(b.dataset.day)}`);
+      if(!r.window){
+        out.innerHTML = '<div class="muted">No evening window that day — the studio was shut, '
+          + 'or the cutoff leaves no evening.</div>';
+        return;
+      }
+      if(!r.intervals.length){
+        out.innerHTML = '<div class="muted">Forge was not open after the cutoff that day, '
+          + 'so nothing after it was counted.</div>';
+        return;
+      }
+      out.innerHTML = r.intervals.map(i=>{
+        const from = new Date(i.from); const to = new Date(i.to);
+        const t = (d)=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        return `<div class="hist-pres-row"><span class="mono">${escapeHTML(t(from))}</span>`
+          + `<span class="muted">to</span><span class="mono">${escapeHTML(t(to))}</span>`
+          + `<span class="muted">${escapeHTML(formatDuration(i.seconds * 1000))} counted</span></div>`;
+      }).join('');
+    }catch(e){
+      /* THE REFUSAL IS THE ANSWER, shown where the intervals would have been
+         rather than as a toast that disappears: somebody who may not read this
+         should be told so in the place they asked. */
+      out.innerHTML = `<div class="muted">${escapeHTML(e.message || 'That could not be read.')}</div>`;
     }
   }; });
 }

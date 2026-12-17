@@ -842,6 +842,34 @@ const GROUPS = [
           + 'and recorded hours — with an Excel download. Scoped to the projects the role can see.',
       },
       {
+        key: 'time.view_presence',
+        label: 'See Who Was Online After The Cutoff',
+        /* SUPER ADMIN ONLY, AND MARKED DANGEROUS, which is stricter than every
+           other read in this group and is the point.
+           
+           The evening rule needs to know which minutes somebody had Forge open
+           (Prompt 90). The COUNTED figure that comes out of that is ordinary
+           reporting and is already covered by the keys above. The INTERVALS it
+           was derived from are not: a list of when a named person was and was
+           not at their machine between seven and eight is attendance data, and
+           a studio reading it for a reason other than checking a disputed
+           figure is doing something nobody agreed to when the rule was armed.
+           
+           So it is its own key rather than a consequence of View Reports or of
+           Artist Report — the same argument that note makes one entry below,
+           carried one step further because this is finer-grained than hours.
+           Grantable per role and through role groups like every other key.
+           
+           It governs reading SOMEBODY ELSE'S intervals. A person can always
+           read their own, because the answer to "why is my Tuesday evening
+           worth twenty minutes" should not need a permission. */
+        danger: true,
+        impliedBy: has('managePermissions'),
+        describe: 'Open the Presence panel on another person\u2019s day: the stretches they had '
+          + 'Forge open after the cutoff, as intervals. Nothing else \u2014 no page, no project, '
+          + 'no address. Reading your own needs no permission.',
+      },
+      {
         key: 'report.admin_dashboard',
         label: 'View Admin Dashboard',
         /* The studio in one screen: how many projects are running, what is late,

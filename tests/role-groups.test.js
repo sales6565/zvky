@@ -98,6 +98,14 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
      key: it decides how long a remembered session lasts for the whole studio
      and whether password-reset mail may reach the roles Prompt 76 excludes. */
   'settings.auth',
+  /* Seeing who was online after the evening cutoff (Prompt 90). The strictest
+     read in the catalogue and marked dangerous, because it is the only one that
+     is not reporting: the counted figure is hours and the Artist Report's key
+     already covers it, while this is a list of when a NAMED PERSON was and was
+     not at their machine between seven and eight. Reading your OWN needs no key
+     at all — somebody whose hours the rule reduced is entitled to the evidence
+     it used — so what this governs is reading somebody else's. */
+  'time.view_presence',
   /* And the two heavier halves of Vacation mode. Approving somebody's booked
      time off, and reaching into days that have already excluded their hours,
      are both Super Admin until a studio hands them out. */

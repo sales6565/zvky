@@ -2168,6 +2168,75 @@ closed" is the more fundamental answer, and telling somebody they are two hours
 short of a day they may not file either way would send them to fix the wrong
 thing.
 
+## The evening recording rule: counted to the cutoff, then only while Forge is open
+
+**Off until a studio arms it, and it cannot be armed without naming a moment.**
+Up to the cutoff (19:00 by default) a running timer counts whatever happens —
+browser shut, signed out, machine off. Between the cutoff and the end of
+recording it counts only for the minutes somebody actually had Forge open and
+signed in. After the end of the day, nothing.
+
+It is the first rule here that can only ever **subtract** time from a day
+somebody has already worked, and it does so on evidence a flat battery destroys,
+so `validate()` refuses to turn the switch on without an `effective from`
+moment. Everything before that moment keeps the hours it was given; nothing
+stored is recomputed.
+
+**The end of the day is an override, not a second setting.** `work_schedule`
+says the studio records to 19:00. The rule moves that to 20:00 while in force,
+applied inside `workSchedule.trackingWindow()` — the one object the clock reads —
+so `isRecording()`, `stopsAt()`, `resumesAt()`, the pause sweep and the
+overnight resume all move together. It is deliberately **not** applied to
+`timesheetWindow()`: the Time Sheet is hand-entered hours against a required
+figure, and stretching its window would let somebody file an hour nobody
+recorded. Nor to named recording windows, which build the day from their own
+spans and never read `dayEnd` — such a studio extends its last window instead.
+
+**Counting is a subtraction, not a second opinion.** `countedMsByDay()` already
+answers `workingMsByDay(span) − workingMsByDay(span ∩ windows)`, where `windows`
+are the leave windows. The unattended evening stretches are appended to that
+same list by `windowsForSpan()` and by `liveLeaveIndex()`, so every consumer —
+Assets List, asset detail, the board, Profit & Loss, efficiency, reports, the
+Reporting API datasets, My History and the timer pill — inherits the rule
+without being changed, and the leave recount is presence-aware for free.
+
+**Presence is an interval and a boolean, and nothing else.** A signed-in page
+pings about once a minute; the server uses only its own clock, keeps the ping
+only inside the evening window on a working day, and merges it into the open
+interval when it falls within the gap setting. Nothing is stored while the rule
+is off, nothing outside the window, nothing on a closed day, and no page,
+project, asset, address or user agent. There is no queue and no backfill: a page
+that was closed sent nothing, and nothing is what that minute is worth. An
+interval runs first ping to last, so it under-claims rather than inventing a
+minute there is no signal for.
+
+### Permissions
+
+**No new key governs the settings.** `settings.recording_hours` already means
+"change the studio's recording hours", which is exactly what the cutoff and the
+end of the day are; a second key would let a studio hold two answers to who
+decides its clock.
+
+`time.view_presence` — **Super Admin only by default, and marked dangerous.**
+It governs reading *somebody else's* intervals. The counted figure is ordinary
+reporting and the Artist Report's key already covers it; a list of when a named
+person was and was not at their machine between seven and eight is attendance
+data and a separate decision. **Reading your own needs no permission at all** —
+somebody whose hours the rule reduced is entitled to the evidence it used, and
+making that grantable would let a studio run the rule on people and refuse them
+the reason. Grantable per role and through role groups like every other key.
+
+**The Reporting API never exposes an interval.** Its datasets carry counted time
+only; there is no presence dataset and no presence field in any serialiser.
+
+### The diagnostic
+
+`node scripts/time-audit.js <user> <date> [asset-fragment]` prints the studio's
+day, the rule's state, the pings as merged intervals, and for each session the
+raw interval, the counted figure, the stored figure and which rule took each
+window out. Read-only, and every figure comes from the application's own
+functions rather than a second copy of the arithmetic.
+
 ## The timesheet hours rule: a day must be exactly the required hours
 
 **Settings → Time Sheet → Timesheet hours rule.** With the switch on, a day must

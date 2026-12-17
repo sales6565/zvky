@@ -35,7 +35,7 @@ const { asyncRouter } = require('../async-router');
 
 const router = asyncRouter();
 const db = require('../db');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, can } = require('../middleware/auth');
 const presence = require('../presence');
 
 /* PER-PERSON AND IN MEMORY, like the per-account tally on the password-reset
@@ -69,6 +69,60 @@ router.post('/ping', authenticate, async (req, res) => {
   const active = req.body && req.body.active === false ? false : true;
   const outcome = await presence.record(db, req.user.id, { active });
   return res.json({ stored: Boolean(outcome.stored) });
+});
+
+/* ---------------------------------------------------------------------------
+ * WHO WAS ONLINE, FOR ONE PERSON AND ONE DAY (Prompt 90 Part E).
+ *
+ * The read that answers "why is my Tuesday evening worth twenty minutes".
+ *
+ * YOUR OWN NEEDS NO PERMISSION. Somebody whose hours the rule has reduced is
+ * entitled to see the evidence it used; making that a grantable key would mean
+ * a studio could run the rule on people and refuse them the reason.
+ *
+ * SOMEBODY ELSE'S NEEDS time.view_presence, Super Admin only by default and
+ * marked dangerous. The counted FIGURE is ordinary reporting and the keys on
+ * the Artist Report already cover it; the INTERVALS are a list of when a named
+ * person was and was not at their machine, which is attendance data and a
+ * separate decision.
+ *
+ * INTERVALS AND NOTHING ELSE. No page, no project, no asset, no address, no
+ * user agent — there is nothing else in the table to leak, which is the point
+ * of having built it that way.
+ */
+router.get('/:userId', authenticate, async (req, res) => {
+  const target = String(req.params.userId || '');
+  const own = target === req.user.id;
+  if (!own && !can(req, 'time.view_presence')) {
+    return res.status(403).json({
+      error: 'You cannot see who was online after the cutoff.',
+      code: 'forbidden',
+    });
+  }
+
+  const date = String((req.query || {}).date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return res.status(400).json({ error: 'A date is needed, as YYYY-MM-DD.', code: 'bad_date' });
+  }
+  const workingTime = require('../working-time');
+  const day = workingTime.istPartsOf(new Date(`${date}T06:00:00+05:30`).getTime()).day;
+  const window = presence.windowOnDay(day);
+  if (!window) {
+    /* NOT AN ERROR. A day the studio was shut, or a cutoff that does not leave
+       an evening, simply has no window — and saying so is more useful than an
+       empty list that reads as "nobody was online". */
+    return res.json({ date, window: null, intervals: [], reason: 'no-evening-window' });
+  }
+  const intervals = await presence.intervalsFor(db, target, window[0], window[1]);
+  return res.json({
+    date,
+    window: [new Date(window[0]).toISOString(), new Date(window[1]).toISOString()],
+    intervals: intervals.map(([from, to]) => ({
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+      seconds: Math.round((to - from) / 1000),
+    })),
+  });
 });
 
 module.exports = router;
