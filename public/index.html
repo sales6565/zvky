@@ -7267,6 +7267,10 @@ async function showApp(){
 
 /* ---------- app boot ---------- */
 async function bootApp(){
+  /* CLEARED FIRST, so the question the end of this function asks is only ever
+     "did somebody choose a tab while THIS boot was running". See the note on
+     tabChosenSinceBoot. */
+  tabChosenSinceBoot = false;
   const u = state.currentUser;
   /* outerHTML, not textContent: the badge is now a photo or the initials,
      and which one it is changes when somebody uploads. */
@@ -7307,7 +7311,12 @@ async function bootApp(){
 
   document.getElementById('filterType').innerHTML = '<option value="">All scopes of work</option>' + TYPES.map(t=>`<option value="${t.id}">${escapeHTML(t.label)}</option>`).join('');
   document.getElementById('f_priority').innerHTML = priorityOptions(PRIORITIES.some(p=>p.id==='med') ? 'med' : (PRIORITIES[Math.floor(PRIORITIES.length/2)]||{}).id);
-  setTab('board');
+  /* THE DASHBOARD, UNLESS THEY HAVE ALREADY GONE SOMEWHERE. Still a setTab
+     either way, so the screen boot ends on is drawn from the data boot just
+     loaded — skipping the call entirely would leave a tab pressed mid-boot
+     showing whatever it managed to render before the projects arrived, which
+     is an empty board under a heading. */
+  setTab(tabChosenSinceBoot ? state.view : 'board');
 
   /* And once, for somebody who has never seen it. Last in boot deliberately:
      the tour points at tabs, and the line above is what decides which tabs are
@@ -7819,6 +7828,26 @@ function openProjectBoard(projectId, statuses){
 }
 
 /* ---------- tabs ---------- */
+
+/* HAS ANYBODY CHOSEN A TAB SINCE BOOT BEGAN?
+ *
+ * bootApp() ends by putting the person on the Dashboard, and the tab strip is
+ * in the static markup with its click listener attached at script load — so
+ * the buttons are live from the first paint, well before boot has finished.
+ * Somebody who signs in and presses Assets List while boot is still fetching
+ * had that press thrown away: setTab() moved them, and boot's own setTab moved
+ * them back, with no message and no sign the press had been seen.
+ *
+ * So boot asks this before it applies its landing tab. Set by every setTab(),
+ * which is every route the app has to a tab — the strip, the Attention
+ * Required chips, the history links, the timer indicator — and cleared at the
+ * TOP of bootApp(), so it can only ever answer "during this boot". That is
+ * what keeps the change to the one case it is about: a later bootApp() (the
+ * one that reloads data after a project or client is edited) clears the flag,
+ * sees nothing pressed during its own run, and lands on the Dashboard exactly
+ * as it always has. */
+let tabChosenSinceBoot = false;
+
 function setTab(tab){
   /* UNSAVED COLOURS WARN BEFORE THE TAB CHANGES. The Theme editor's draft lives
      in module state, so leaving Settings would silently discard it — and the
@@ -7844,6 +7873,9 @@ function setTab(tab){
     }, ()=>{});
     return;
   }
+  /* AFTER the Theme guard above, which returns without changing the tab: a
+     change the person then cancels is not a choice. */
+  tabChosenSinceBoot = true;
   state.view = tab;
   document.querySelectorAll('#mainTabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   /* Keep the chosen tab visible. On a narrow screen the strip scrolls (see the
