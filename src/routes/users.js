@@ -198,10 +198,12 @@ function assignableRolesFor(user) {
 // GET /api/users?search=&limit=&offset=&role=
 // A studio-wide manager sees everyone; an admin sees only users they added.
 router.get('/', requirePermission('user.view'), async (req, res) => {
-  const { search = '', limit = 60, offset = 0, role, status } = req.query;
+  const {
+    search = '', limit = 60, offset = 0, role, status, department,
+  } = req.query;
   const params = [];
   let sql = 'SELECT id, name, email, role, manager_id, team_lead_id, reports_to_id, reports_to_l2_id, created_at, '
-    + 'is_active, deactivated_at, deactivated_by, '
+    + 'is_active, deactivated_at, deactivated_by, department_id, '
     + 'avatar_updated_at AS `photoUpdatedAt` FROM users WHERE 1=1';
 
   /* Active by DEFAULT, and that default is a decision rather than a
@@ -272,6 +274,24 @@ router.get('/', requirePermission('user.view'), async (req, res) => {
   }
   // `role` may be a single key or a comma-separated list, so the frontend can
   // ask for "anyone who can be assigned work" in one call.
+  /* FILTER BY DEPARTMENT (Prompt 91). `none` is a first-class choice rather
+     than an absence: "who has not been put in one yet" is the question this
+     list gets asked while a studio is filling the field in, and a filter that
+     could only name a department could not answer it. An id that is not a
+     number is ignored rather than refused — a stale bookmark should show the
+     roster, the same decision the status filter above makes. */
+  if (department === 'none') sql += ' AND department_id IS NULL';
+  else if (department) {
+    /* The id is a CHAR(36) uuid like every other id in this schema, NOT a
+       number — an earlier draft guarded this with Number.isFinite and the
+       filter silently did nothing, showing the whole roster under every
+       department. Parameterised, so an id that matches nothing returns an
+       empty list rather than an error: saying "nobody" about a department
+       that has been removed is the truthful answer. */
+    params.push(String(department));
+    sql += ` AND department_id = $${params.length}`;
+  }
+
   if (role) {
     const wanted = String(role).split(',').map((r) => r.trim()).filter(isRole);
     if (!wanted.length) return res.json({ users: [], total: 0 });
@@ -299,6 +319,16 @@ router.get('/', requirePermission('user.view'), async (req, res) => {
     ...rows.map((r) => r.reports_to_l2_id),
   ].filter(Boolean))];
   const projects = await userProject.projectsForUsers(db, ids);
+  /* Department NAMES in one lookup, the same shape as the manager names above:
+     the rows carry only the id, so one query answers the whole page rather than
+     one per row. A rename therefore reaches this list the moment it is saved,
+     because nothing here stores the word. */
+  const departmentNames = new Map();
+  const departmentIds = [...new Set(rows.map((r) => r.department_id).filter(Boolean))];
+  if (departmentIds.length) {
+    const { rows: found } = await db.query('SELECT id, `name` FROM departments WHERE id IN (?)', [departmentIds]);
+    for (const d of found) departmentNames.set(d.id, d.name);
+  }
   const managers = new Map();
   if (managerIds.length) {
     const { rows: found } = await db.query('SELECT id, `name` FROM users WHERE id IN (?)', [managerIds]);
@@ -331,6 +361,8 @@ router.get('/', requirePermission('user.view'), async (req, res) => {
         reportsToL2Name: row.reports_to_l2_id ? managers.get(row.reports_to_l2_id) || null : null,
         projectId: project ? project.id : null,
         projectName: project ? project.name : null,
+        departmentId: row.department_id || null,
+        departmentName: row.department_id ? departmentNames.get(row.department_id) || null : null,
       };
     }),
     total: Number(countRows[0].n),

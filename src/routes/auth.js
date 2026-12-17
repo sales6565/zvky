@@ -343,6 +343,12 @@ router.get('/me', authenticate, async (req, res) => {
        copy of "may this person see the tab" is the drift this file's other
        comments keep warning about. */
     onsiteTabEnabled: require('../onsite-settings').tabEnabled(),
+    /* Whether a department is required when ADDING a user (Prompt 91), on the
+       same poll as every other switch — so arming it in Settings reaches an
+       open Add User form inside the refresh cycle. The LIST itself is not sent
+       here: it is fetched by the forms that need it and changes far less often
+       than this payload is read. */
+    departmentsRequired: require('../department-settings').required(),
     /* THE EVENING RULE, on the same poll (Prompt 90). The page needs three
        things from it and no more: whether to ping at all, when to start saying
        "time now counts only while Forge is open", and whether the ping should

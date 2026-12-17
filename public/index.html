@@ -2094,6 +2094,14 @@ tr.past-round{opacity:0.62;}
 }
 /* Deactivated accounts: a badge, a filter, and the confirmation dialog. */
 .u-status-filter{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-left:auto;}
+/* Choosing several people, and the bar that acts on them. The bar holds its
+   place whether or not anything is selected, so the table does not jump down
+   the page the moment a box is ticked. */
+.u-pick{width:28px;text-align:center;}
+.u-pick input{cursor:pointer;}
+.u-bulk{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:8px 12px;border:1px solid var(--border);
+  border-radius:8px;background:var(--surface-2);font-size:12.5px;color:var(--ink-faint);}
+.u-bulk.on{color:var(--ink);border-color:var(--brand);}
 .u-status{background:var(--surface-2);border:0;border-right:1px solid var(--border);color:var(--ink-muted);
   padding:8px 12px;font-size:12px;cursor:pointer;font-family:inherit;}
 .u-status:last-child{border-right:0;}
@@ -3539,6 +3547,12 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
     <div class="field-lbl">Signed in as</div>
     <div id="pf_identity" style="font-size:13px;"></div>
 
+    <!-- READ-ONLY, and that is the point: your own department is somebody
+         else's to set (users.assign_department), the same as your designation.
+         Shown rather than hidden so a person can see what a report of theirs
+         will be filed under, and tell an administrator when it is wrong. -->
+    <div id="pf_department" style="font-size:12.5px;color:var(--ink-muted);margin-top:6px;" hidden></div>
+
     <!-- Above the password section, as asked. The photo is the lighter of the
          two things on this screen: it is changed casually and often, where a
          password is changed rarely and carefully. -->
@@ -3709,6 +3723,21 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
      pressing it — which unfinished work is about to change hands, and who is
      left reporting to a switched-off account — cannot be written into a static
      sentence. Both are fetched and listed. -->
+<!-- Moving several people at once (Prompt 91). The count is in the heading and
+     in the button, because this is the one action here that changes records the
+     presser cannot all see on screen. -->
+<div class="modal-wrap" id="bulkDeptWrap">
+  <div class="modal" style="width:460px;">
+    <h2 id="dep_title">Set department</h2>
+    <div id="dep_body" style="font-size:12.5px;color:var(--ink-muted);line-height:1.6;"></div>
+    <div class="ref-err" id="dep_err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="dep_cancel">Cancel</button>
+      <button class="btn btn-brand" id="dep_confirm">Set department</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-wrap" id="deactivateWrap">
   <div class="modal" style="width:540px;">
     <h2 id="dz_title">Deactivate account</h2>
@@ -3742,6 +3771,14 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
     <label>Name</label><input type="text" id="u_name" placeholder="Full name">
     <label>Email</label><input type="text" id="u_email" placeholder="name@zvky.studio">
     <label>Role</label><select id="u_role"></select>
+    <!-- DEPARTMENT (Prompt 91). Hidden entirely for somebody without
+         users.assign_department, rather than shown and disabled: a control you
+         may not use is a question you cannot answer. The server checks the key
+         as well, so this is convenience and not the guard. -->
+    <div id="u_departmentWrap" style="display:none;">
+      <label for="u_department">Department</label><select id="u_department"></select>
+      <div class="muted" style="font-size:11.5px" id="u_departmentHint"></div>
+    </div>
     <div id="u_extraFields"></div>
     <div class="modal-actions"><button class="btn btn-ghost" id="cancelUserModal">Cancel</button><button class="btn btn-brand" id="saveUserModal">Add User</button></div>
   </div>
@@ -3773,6 +3810,13 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
       <label>Email</label><input type="text" id="eu_email" placeholder="name@zvky.studio">
     </div>
     <div id="eu_roleWrap"><label>Role</label><select id="eu_role"></select></div>
+    <!-- The same select, and it shows the CURRENT department even when that
+         department has been deactivated: somebody already in one keeps it, so
+         a form that silently dropped it would quietly clear their record on
+         the next save. -->
+    <div id="eu_departmentWrap" style="display:none;">
+      <label for="eu_department">Department</label><select id="eu_department"></select>
+    </div>
     <div id="eu_projectWrap"><label>Project/Game</label><select id="eu_project"></select></div>
     <div id="eu_reportingWrap">
       <label>Level 1 Reporting</label><select id="eu_reportsTo"></select>
@@ -4246,7 +4290,7 @@ async function refreshPermissions(){
   try{
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
       assetRenameEnabled, historyEnabled, projectTeams, projectHold,
-      freelancerStage, onsiteTabEnabled, presence } = await api('/auth/me');
+      freelancerStage, onsiteTabEnabled, presence, departmentsRequired } = await api('/auth/me');
     state.currentUser = user;
     /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
        reason they ride this endpoint: a Super Admin turning the feature off
@@ -4260,6 +4304,7 @@ async function refreshPermissions(){
     /* THE EVENING RULE, on this same poll (Prompt 90). Arming it starts the
        pinging and disarming it stops it, inside the refresh cycle and with no
        reload — the same bargain every other switch on this payload makes. */
+    if(departmentsRequired !== undefined) state.departmentsRequired = departmentsRequired;
     if(presence){
       const wasOn = presenceRule().enabled === true;
       state.presence = presence;
@@ -6928,6 +6973,7 @@ async function boot(){
       if(projectHold) state.projectHold = projectHold;
       if(freelancerStage) state.freelancerStage = freelancerStage;
       if(presence) state.presence = presence;
+      if(departmentsRequired !== undefined) state.departmentsRequired = departmentsRequired;
       /* In hand before the first paint, so the first board drawn either has the
          pencils on it or does not — rather than growing them a moment later. */
       if(assetRenameEnabled !== undefined) state.assetRenameEnabled = Boolean(assetRenameEnabled);
@@ -12980,7 +13026,17 @@ const userSections = () => [
    default — who works here), inactive, or all. Held here rather than in the URL
    because there is no router on this page; it survives a re-render and resets
    on a reload, which is the right lifetime for a filter nobody bookmarks. */
-const usersState = { section:'list', status:'active' };
+const usersState = { section:'list', status:'active', department:'', selected:new Set() };
+
+/* Picking a different slice of the roster CLEARS the selection, rather than
+   carrying it under a filter that no longer shows it. A bar reading "12
+   selected" above a list of three is a bar nobody can check before pressing a
+   button that changes twelve records. */
+function usersFilter(change){
+  Object.assign(usersState, change);
+  usersState.selected = new Set();
+  renderUsersTab();
+}
 
 function userSectionTabs(sections){
   if(sections.length < 2) return '';
@@ -13140,8 +13196,16 @@ async function renderUsers(sections = userSections()){
      one click away and the counts say what each holds, so the list never
      silently hides anybody. */
   const status = usersState.status || 'active';
+  const dept = usersState.department || '';
+  const assignDept = can('users.assign_department');
+  /* Fetched for the filter and the bulk action alike, and for EVERYONE who can
+     see the roster: reading which department somebody is in is part of reading
+     their record, so the filter is not gated on the key that CHANGES it.
+     loadDepartments caches, so switching sub-tabs does not re-ask. */
+  const departments = await loadDepartments();
   const { users, total, counts } = await api(
-    `/users?search=${encodeURIComponent(state.userSearch)}&limit=${state.usersRenderLimit}&offset=0&status=${status}`);
+    `/users?search=${encodeURIComponent(state.userSearch)}&limit=${state.usersRenderLimit}&offset=0&status=${status}`
+    + (dept ? `&department=${encodeURIComponent(dept)}` : ''));
   el.innerHTML = `
     ${userSectionTabs(sections)}
     <div style="display:flex;gap:10px;margin-bottom:12px;align-items:center;">
@@ -13153,8 +13217,18 @@ async function renderUsers(sections = userSections()){
         ${[['active', 'Active', counts.active], ['inactive', 'Inactive', counts.inactive], ['all', 'All', counts.active + counts.inactive]]
           .map(([key, label, n]) => `<button class="u-status${status===key?' on':''}" data-status="${key}">${label} <span class="u-status-n">${n}</span></button>`).join('')}
       </div>
+      ${departments.length ? `<select id="userDeptFilter" title="Filter by department" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--ink);padding:8px 10px;border-radius:8px;font-size:13px;">
+        <option value="">All departments</option>
+        <option value="none"${dept==='none'?' selected':''}>No department</option>
+        ${departments.map(d=>`<option value="${d.id}"${String(dept)===String(d.id)?' selected':''}>${escapeHTML(d.name)}${d.active?'':' (inactive)'}</option>`).join('')}
+      </select>` : ''}
     </div>
-    <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Project</th><th>Level 1 Reporting</th><th>Level 2 Reporting</th><th></th></tr></thead><tbody>
+    ${assignDept && departments.some(d=>d.active) ? `<div class="u-bulk${usersState.selected.size?' on':''}" id="userBulkBar">
+      <span id="userBulkCount">${usersState.selected.size} selected</span>
+      <button class="btn btn-ghost btn-sm" id="userBulkDept"${usersState.selected.size?'':' disabled'}>Set department</button>
+      <button class="btn btn-ghost btn-sm" id="userBulkClear"${usersState.selected.size?'':' disabled'}>Clear</button>
+    </div>` : ''}
+    <table><thead><tr>${assignDept ? '<th class="u-pick"><input type="checkbox" id="userPickAll" title="Select every user shown"></th>' : ''}<th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Project</th><th>Level 1 Reporting</th><th>Level 2 Reporting</th><th></th></tr></thead><tbody>
       ${users.map(x=>{
         const r=roleInfo(x.role);
         /* The same guard the API applies (mayAdministerUser in
@@ -13183,9 +13257,10 @@ async function renderUsers(sections = userSections()){
            rule is about the real chain, and this is an independent note. */
         const reportingL2 = x.reportsToL2Name
           ? escapeHTML(x.reportsToL2Name) : '<span class="ud-none">Not set</span>';
-        return `<tr class="${x.isActive===false?'u-inactive':''}"><td><span class="who-line">${avatarHTML({ id:x.id, name:x.name, photoAt:x.photoUpdatedAt }, { size:24, title:false })}<button class="u-link userDetailBtn" data-id="${x.id}">${escapeHTML(x.name)}</button>${x.isActive===false?`<span class="u-badge-inactive" title="Cannot sign in${x.deactivatedBy?`. Deactivated by ${escapeHTML(x.deactivatedBy)}`:''}${x.deactivatedAt?` on ${escapeHTML(new Date(x.deactivatedAt).toLocaleDateString())}`:''}">Inactive</span>`:''}</span></td>
+        return `<tr class="${x.isActive===false?'u-inactive':''}">${assignDept ? `<td class="u-pick"><input type="checkbox" class="userPick" data-id="${x.id}"${usersState.selected.has(String(x.id))?' checked':''}></td>` : ''}<td><span class="who-line">${avatarHTML({ id:x.id, name:x.name, photoAt:x.photoUpdatedAt }, { size:24, title:false })}<button class="u-link userDetailBtn" data-id="${x.id}">${escapeHTML(x.name)}</button>${x.isActive===false?`<span class="u-badge-inactive" title="Cannot sign in${x.deactivatedBy?`. Deactivated by ${escapeHTML(x.deactivatedBy)}`:''}${x.deactivatedAt?` on ${escapeHTML(new Date(x.deactivatedAt).toLocaleDateString())}`:''}">Inactive</span>`:''}</span></td>
           <td class="mono" style="font-size:11.5px;">${escapeHTML(x.email)}</td>
           <td><span class="role-badge" title="${escapeHTML(r.group||'')}" style="background:${r.color}22;color:${r.color}">${escapeHTML(r.label)}</span></td>
+          <td>${x.departmentName ? escapeHTML(x.departmentName) : '<span class="ud-none">None</span>'}</td>
           <td>${x.projectName ? escapeHTML(x.projectName) : '<span class="ud-none">None</span>'}</td>
           <td>${reporting}</td>
           <td>${reportingL2}</td>
@@ -13226,9 +13301,34 @@ async function renderUsers(sections = userSections()){
     btn.addEventListener('click', ()=>openResetPassword(btn.dataset.id, btn.dataset.name));
   });
   el.querySelectorAll('.u-status').forEach(btn=>btn.addEventListener('click', ()=>{
-    usersState.status = btn.dataset.status;
-    renderUsersTab();
+    usersFilter({ status: btn.dataset.status });
   }));
+  const deptFilter = document.getElementById('userDeptFilter');
+  if(deptFilter) deptFilter.addEventListener('change', ()=>usersFilter({ department: deptFilter.value }));
+  /* SELECTION, re-read from the boxes rather than kept in step by hand: the
+     table is rebuilt on every render, so a Set that tried to track clicks would
+     drift the first time a row disappeared under a filter. */
+  const picks = [...el.querySelectorAll('.userPick')];
+  const syncPicks = ()=>{
+    usersState.selected = new Set(picks.filter(b=>b.checked).map(b=>b.dataset.id));
+    const n = usersState.selected.size;
+    const bar = document.getElementById('userBulkBar');
+    const label = document.getElementById('userBulkCount');
+    const set = document.getElementById('userBulkDept');
+    const clr = document.getElementById('userBulkClear');
+    if(bar) bar.classList.toggle('on', n>0);
+    if(label) label.textContent = `${n} selected`;
+    if(set) set.disabled = !n;
+    if(clr) clr.disabled = !n;
+    const all = document.getElementById('userPickAll');
+    if(all){ all.checked = n>0 && n===picks.length; all.indeterminate = n>0 && n<picks.length; }
+  };
+  picks.forEach(b=>b.addEventListener('change', syncPicks));
+  const pickAll = document.getElementById('userPickAll');
+  if(pickAll) pickAll.addEventListener('change', ()=>{ picks.forEach(b=>{ b.checked = pickAll.checked; }); syncPicks(); });
+  wire('userBulkClear', ()=>{ picks.forEach(b=>{ b.checked = false; }); syncPicks(); });
+  wire('userBulkDept', ()=>openBulkDepartment([...usersState.selected]));
+  syncPicks();
   el.querySelectorAll('.deactivateBtn').forEach(btn=>{
     btn.addEventListener('click', ()=>openDeactivateUser(btn.dataset.id, btn.dataset.name));
   });
@@ -16903,6 +17003,52 @@ function loadMilestones(prefix, list){
 
 /* ---------- new user modal ---------- */
 const userModalWrap = document.getElementById('userModalWrap');
+/* ---------- the Department select, on both user forms (Prompt 91) ---------
+ *
+ * ONE FILLER FOR BOTH, because the two differ in exactly one way and it is
+ * worth saying out loud: Add User offers only ACTIVE departments, while Edit
+ * User also offers the person's CURRENT one even if it has been deactivated.
+ * Somebody already in a department keeps it — deactivating reorganises the
+ * future, not the past — so a form that silently dropped it would quietly
+ * clear their record on the next save.
+ *
+ * HIDDEN WITHOUT users.assign_department rather than shown and disabled: a
+ * control you may not use is a question you cannot answer. The server checks
+ * the key too, so this is convenience and not the guard.
+ *
+ * The list is fetched once and kept: it changes when a Super Admin edits it in
+ * Settings, which is not something to re-ask on every modal open. */
+let deptOptions = null;
+
+async function loadDepartments(force = false){
+  if(deptOptions && !force) return deptOptions;
+  try{ deptOptions = (await api('/departments')).departments || []; }
+  catch{ deptOptions = []; }
+  return deptOptions;
+}
+
+async function fillDepartmentSelect(selectId, wrapId, { current = null, hintId = null } = {}){
+  const wrap = document.getElementById(wrapId);
+  const sel = document.getElementById(selectId);
+  if(!wrap || !sel) return;
+  if(!can('users.assign_department')){ wrap.style.display = 'none'; return; }
+  const all = await loadDepartments();
+  const usable = all.filter(d => d.active || (current && d.id === current));
+  wrap.style.display = usable.length ? '' : 'none';
+  if(!usable.length) return;
+  sel.innerHTML = '<option value="">No department</option>'
+    + usable.map(d => `<option value="${escapeHTML(d.id)}"${d.id === current ? ' selected' : ''}>`
+        + `${escapeHTML(d.name)}${d.active ? '' : ' (inactive)'}</option>`).join('');
+  if(hintId){
+    const hint = document.getElementById(hintId);
+    /* THE REQUIRED SWITCH, SAID WHERE IT BITES. state.departmentsRequired comes
+       from /auth/me like every other switch, so arming it in Settings reaches
+       an open Add User form on the next poll. */
+    if(hint) hint.textContent = state.departmentsRequired
+      ? 'Required for a new user.' : 'Optional.';
+  }
+}
+
 function openUserModal(){
   document.getElementById('u_name').value=''; document.getElementById('u_email').value='';
   const u = state.currentUser;
@@ -16915,6 +17061,7 @@ function openUserModal(){
   ).join('');
   roleSel.onchange = renderUserExtraFields;
   renderUserExtraFields();
+  fillDepartmentSelect('u_department', 'u_departmentWrap', { hintId: 'u_departmentHint' });
   userModalWrap.classList.add('show');
 }
 async function renderUserExtraFields(){
@@ -16946,6 +17093,14 @@ document.getElementById('saveUserModal').addEventListener('click', async ()=>{
   const projSel = document.getElementById('u_project');
   if(leadSel && leadSel.value) body.teamLeadId = leadSel.value;
   if(projSel && projSel.value) body.projectId = projSel.value;
+  /* SENT ONLY WHEN THE CONTROL IS THERE. A page without the key must not send
+     the field at all — the server would refuse the whole create, which would
+     be this form telling somebody they may not do the thing they just did. */
+  const deptSel = document.getElementById('u_department');
+  const deptWrap = document.getElementById('u_departmentWrap');
+  if(deptSel && deptWrap && deptWrap.style.display !== 'none'){
+    body.departmentId = deptSel.value || null;
+  }
   try{
     const res = await api('/users', { method:'POST', body });
     userModalWrap.classList.remove('show'); renderUsersTab();
@@ -17074,6 +17229,10 @@ async function openEditUser(id){
     state.projects.map(p=>`<option value="${p.id}"${p.id===user.projectId?' selected':''}>${escapeHTML(p.name)}</option>`).join('');
 
   renderReportingField(user, managerOptions);
+  /* The person's CURRENT department is passed, so a deactivated one still
+     appears and is still selected — see the note on fillDepartmentSelect. */
+  await fillDepartmentSelect('eu_department', 'eu_departmentWrap',
+    { current: (editingUser || {}).departmentId || null });
   editUserModalWrap.classList.add('show');
 }
 
@@ -17207,6 +17366,17 @@ document.getElementById('saveEditUser').addEventListener('click', async (ev)=>{
      unusable on its own. */
   const role = document.getElementById('eu_role').value;
   const body = {};
+  /* SENT ONLY WHEN IT CHANGED, and only when the control is on the screen —
+     the same rule the comment above states for the other four fields. Absent
+     means "leave it alone" on the server, which is what an untouched field on
+     this form means everywhere else. */
+  const euDeptSel = document.getElementById('eu_department');
+  const euDeptWrap = document.getElementById('eu_departmentWrap');
+  if(euDeptSel && euDeptWrap && euDeptWrap.style.display !== 'none'){
+    const was = (editingUser || {}).departmentId || null;
+    const now = euDeptSel.value || null;
+    if(was !== now) body.departmentId = now;
+  }
   if(can('user.edit')){
     body.name = document.getElementById('eu_name').value.trim();
     body.email = document.getElementById('eu_email').value.trim();
@@ -29305,6 +29475,73 @@ function closeResetPw(){ resetPwWrap.classList.remove('show'); resetPwTarget = n
    --------------------------------------------------------------------------- */
 let deactivateTarget = null;
 
+/* SET DEPARTMENT FOR SEVERAL PEOPLE AT ONCE.
+ *
+ * Here for the studio that is filling the field in for the first time: putting
+ * forty existing people into departments one edit form at a time is the kind of
+ * job that does not get done.
+ *
+ * Two things it does NOT do, both deliberate:
+ *   - it never creates a department (the list is what Settings holds), and
+ *   - it offers only ACTIVE ones to move people INTO, which is the server's
+ *     rule too, so the dialog cannot offer a choice that comes back refused.
+ * Clearing is offered, because taking somebody out of a department is a
+ * correction a studio needs as much as putting them in one.
+ *
+ * The count is stated twice before anything is written, and the result says how
+ * many records actually CHANGED — which is not the same as how many were
+ * selected, since somebody already in the chosen department is left alone and
+ * logs nothing. */
+async function openBulkDepartment(ids){
+  const wrap = document.getElementById('bulkDeptWrap');
+  const n = ids.length;
+  if(!n) return;
+  const all = await loadDepartments();
+  const usable = all.filter(d=>d.active);
+  document.getElementById('dep_title').textContent = `Set department for ${n} ${n===1?'person':'people'}`;
+  document.getElementById('dep_err').textContent = '';
+  document.getElementById('dep_body').innerHTML = usable.length ? `
+    <p>Choose where ${n===1?'this person goes':`these ${n} people go`}. Anyone already there is left
+      untouched, and nothing else about their record changes.</p>
+    <label class="ref-add" style="display:block;margin-top:10px;">
+      <select id="dep_dept" style="width:100%;">
+        ${usable.map(d=>`<option value="${d.id}">${escapeHTML(d.name)}</option>`).join('')}
+        <option value="">— Remove from their department —</option>
+      </select>
+    </label>` : `
+    <p>There are no active departments to move people into. Add one in Settings first, or
+      choose to remove these ${n===1?'person':'people'} from the department they are in.</p>
+    <label class="ref-add" style="display:block;margin-top:10px;">
+      <select id="dep_dept" style="width:100%;"><option value="">— Remove from their department —</option></select>
+    </label>`;
+  document.getElementById('dep_confirm').textContent = `Set for ${n}`;
+  wrap.classList.add('show');
+
+  const close = ()=>wrap.classList.remove('show');
+  const cancel = document.getElementById('dep_cancel');
+  const confirm = document.getElementById('dep_confirm');
+  cancel.onclick = close;
+  confirm.onclick = async ()=>{
+    const sel = document.getElementById('dep_dept');
+    confirm.disabled = true;
+    try{
+      const r = await api('/departments/assign', { method:'POST',
+        body: { userIds: ids, departmentId: sel.value || null } });
+      close();
+      /* How many CHANGED, not how many were asked for: a run that moved nobody
+         because they were all there already should say so rather than claim
+         work it did not do. */
+      showToast(r.changed === 1 ? '1 person was moved.'
+        : r.changed ? `${r.changed} people were moved.`
+        : 'Nobody needed moving — they were already there.');
+      usersState.selected = new Set();
+      renderUsersTab();
+    }catch(err){
+      document.getElementById('dep_err').textContent = err.message;
+    }finally{ confirm.disabled = false; }
+  };
+}
+
 async function openDeactivateUser(id, name){
   deactivateTarget = { id, name };
   const wrap = document.getElementById('deactivateWrap');
@@ -29490,11 +29727,31 @@ function forcePasswordChange(){
   openProfileModal();
 }
 
+/* The signed-in person's own department, by name. The id rides on /auth/me
+   with every other fact about the account, so this needs no extra call of its
+   own beyond the cached list the forms already fetch. Nothing is drawn when the
+   studio has no departments, so a feature a studio has not adopted stays
+   invisible rather than showing everyone an empty label. */
+async function paintProfileDepartment(){
+  const el = document.getElementById('pf_department');
+  if(!el) return;
+  el.hidden = true;
+  const all = await loadDepartments();
+  if(!all.length) return;
+  const mine = (state.currentUser || {}).departmentId;
+  const found = mine ? all.find(d=>String(d.id) === String(mine)) : null;
+  el.innerHTML = found
+    ? `Department: <strong>${escapeHTML(found.name)}</strong>${found.active ? '' : ' <span class="ud-none">(inactive)</span>'}`
+    : 'Department: <span class="ud-none">Not set</span>';
+  el.hidden = false;
+}
+
 async function openProfileModal(){
   const u = state.currentUser;
   paintForcedPasswordChange();
   document.getElementById('pf_identity').innerHTML =
     `<strong>${escapeHTML(u.name)}</strong><br><span class="mono" style="font-size:11.5px;color:var(--ink-muted);">${escapeHTML(u.email)}</span>`;
+  paintProfileDepartment();
   PF_FIELDS.forEach(f => { document.getElementById(f).value = ''; });
   clearPfErrors();
   document.querySelectorAll('.pw-toggle').forEach(b => {
