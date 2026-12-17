@@ -144,13 +144,19 @@ test('every other category is Task Hours, and its note is not a remark', () => {
   }
 });
 
-test('Leave is a row with both hour cells empty', () => {
+test('Leave is a row that carries its hours', () => {
+  /* THREE RULES IN THREE PROMPTS, and this test has now held all of them.
+     Prompt 62 produced no row at all. Prompt 77 produced a named row with both
+     hour cells empty, so a hand-total of Task Hours stayed "worked hours".
+     Prompt 91 reports that as the owner's bug — the hours were missing from the
+     sheet — and puts them in Task Hours. What the hand-total loses, the
+     Submissions sheet gives back as four separate columns. */
   const row = map({ category: 'leave', hours: '8.00', notes: 'Approved leave' });
   assert.ok(row, 'Prompt 62 returned nothing here');
   assert.strictEqual(row.assetName, 'Leave');
   assert.strictEqual(row.projectName, exporter.NON_PROJECT_LABEL);
-  assert.strictEqual(row.taskHours, null, 'leave is not worked time');
-  assert.strictEqual(row.idleHours, null, 'and it is not idle either');
+  assert.strictEqual(row.taskHours, 8, 'the leave hours are in Task Hours');
+  assert.strictEqual(row.idleHours, null, 'and never in Idle Hours');
   assert.strictEqual(row.artist, 'Ana Fox', 'and the person is still named');
 });
 
@@ -517,8 +523,15 @@ test('the Non-Projects lines, end to end, in a real workbook', { skip: SKIP }, a
     assert.strictEqual(byName.get('Admin').taskHours, 1);
     assert.strictEqual(byName.get('Admin').idleHours, null);
     assert.strictEqual(byName.get('Admin').remarks, null);
-    assert.strictEqual(byName.get('Leave').taskHours, null, 'leave is not worked time');
-    assert.strictEqual(byName.get('Leave').idleHours, null, 'nor idle time');
+    /* LEAVE CARRIES ITS HOURS NOW (Prompt 91). This asserted null in both
+       columns under Prompt 77's rule, which kept Task Hours meaning "worked"
+       so a hand-total was honest. The owner reported the consequence as a bug —
+       "Leave hours do not appear in the downloaded sheet" — and Prompt 91 puts
+       them in Task Hours. The hand-total now includes leave; the Submissions
+       sheet carries the four kinds of hours separately, which is where that
+       need is met instead. */
+    assert.strictEqual(byName.get('Leave').taskHours, 1, 'leave hours are in Task Hours');
+    assert.strictEqual(byName.get('Leave').idleHours, null, 'and never in Idle Hours');
 
     /* AND THE PROJECT LINE BESIDE THEM is what it always was. */
     const work = anaRows.find((r) => r.projectName === 'Orbit');
@@ -541,7 +554,10 @@ test('the Non-Projects lines, end to end, in a real workbook', { skip: SKIP }, a
       assert.strictEqual(row.projectName, exporter.NON_PROJECT_LABEL);
       assert.strictEqual(row.artist, 'Bo Li', 'the submitter is named on every one');
     }
-    assert.strictEqual(rows.find((r) => r.assetName === 'Leave').taskHours, null);
+    /* Prompt 91: leave carries its hours now. Somebody whose whole day was
+       leave is in the file WITH a number, which is what the owner reported as
+       missing. */
+    assert.strictEqual(rows.find((r) => r.assetName === 'Leave').taskHours, 8);
     assert.strictEqual(
       rows.find((r) => r.assetName.startsWith('Idle')).idleHours, 2);
     assert.strictEqual(

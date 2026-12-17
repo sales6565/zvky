@@ -455,24 +455,32 @@ test('an approved vacation on the timesheet, end to end',
       assert.ok(line, 'a filled-in line to check');
       assert.strictEqual(line.cat, 'leave');
 
-      /* THE EXPORT GIVES LEAVE A ROW WITH NO HOURS IN IT — Prompt 77's change to
-         Prompt 62's rule, which dropped the row altogether. The line is in the
-         file, named and against the person who filed it, and its hours are in
-         neither hour column, so nothing that reads the Task Hours column reads
-         leave as worked time. Asserted against the module's own set and its own
-         mapping rather than by running an export, so the claim is about the
-         rule and not about one fixture. */
+      /* THE EXPORT NOW GIVES LEAVE ITS HOURS, and this assertion is the record
+         of a decision being REVERSED rather than a rule being discovered.
+         
+         Prompt 62 dropped the leave row altogether. Prompt 77 put the row back
+         and deliberately left both hour columns empty, so that a reader
+         totalling Task Hours by hand got WORKED hours — the reasoning that used
+         to be quoted here. Prompt 91 reports the opposite requirement from the
+         owner, in as many words: "Leave hours do not appear in the downloaded
+         sheet." So the hours are in Task Hours now.
+         
+         THE COST THE OLD RULE WAS PAYING FOR IS REAL AND IS PAID ELSEWHERE:
+         totalling Task Hours by hand now includes leave. The Submissions sheet
+         carries Project, Non-Project, Meeting and Leave hours as separate
+         columns, which answers the same need without making one column mean
+         two things. */
       const exportSrc = require('node:fs').readFileSync(
         require('node:path').join(__dirname, '..', 'src', 'timesheet-export.js'), 'utf8');
-      assert.match(exportSrc, /const HOURS_BLANK = new Set\(\['leave'\]\)/,
-        'Leave hours go in neither hour column');
+      assert.match(exportSrc, /const HOURS_BLANK = new Set\(\[\]\)/,
+        'leave hours belong in Task Hours (Prompt 91 reverses Prompt 77 here)');
       const exporter = require('../src/timesheet-export');
       const leaveRow = exporter.mapRow(
         { day: day, artist: 'Ana', hours: '8.00', category: 'leave' },
         new Map(), new Map(), new Map([['leave', 'Leave']]));
       assert.ok(leaveRow, 'a leave line is a row');
-      assert.strictEqual(leaveRow.taskHours, null, 'no task hours');
-      assert.strictEqual(leaveRow.idleHours, null, 'no idle hours');
+      assert.strictEqual(leaveRow.taskHours, 8, 'the vacation hours are in Task Hours (Prompt 91)');
+      assert.strictEqual(leaveRow.idleHours, null, 'and never in Idle Hours');
       assert.strictEqual(leaveRow.assetName, 'Leave', 'and it says what it is');
 
       /* AND NOTHING ABOUT AN ASSET READS THE TIMESHEET. hoursLoggedOn() is the

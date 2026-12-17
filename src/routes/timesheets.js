@@ -7,6 +7,7 @@ const db = require('../db');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { holds } = require('../permissions');
 const permissions = require('../permissions');
+const meetingControls = require('../timesheet-meeting-controls');
 const tlReview = require('../tl-review');
 const sheets = require('../timesheets');
 const workSchedule = require('../work-schedule');
@@ -554,7 +555,22 @@ async function projectMeetingProjectsFor(user) {
   const ids = reach.map((p) => p.id).filter(Boolean);
   if (!ids.length) return [];
   const led = await permissions.reviewTeamProjects(user.id, ids).catch(() => new Set());
-  return ids.filter((id) => !led.has(id));
+  /* THROUGH THE ONE DECISION, and this is the bug fix (Prompt 91 Part B).
+   *
+   * This used to be `ids.filter((id) => !led.has(id))` — every project they can
+   * see MINUS the ones they lead — on the assumption that a lead gets TL Action
+   * instead. tlActionProjectsFor() below only offers that to somebody holding
+   * timesheet.tl_action, so a lead WITHOUT that key fell between the two lists
+   * and saw neither control on their own project. Nothing in either function
+   * was wrong on its own; the gap was between them, which is why the rule is
+   * now one function both of them ask. */
+  return ids.filter((id) => meetingControls.meetingControlFor({
+    leadsProject: led.has(id),
+    hasTlAction: holds(user, 'timesheet.tl_action'),
+    tlActionEnabled: Boolean(policy().tlAction),
+    hasProjectMeeting: true,            // asked above, before any of this work
+    projectMeetingEnabled: true,        // likewise
+  }) === meetingControls.MEETING_CONTROL.projectMeeting);
 }
 
 async function tlActionProjectsFor(user) {
@@ -563,7 +579,15 @@ async function tlActionProjectsFor(user) {
   const ids = reach.map((p) => p.id).filter(Boolean);
   if (!ids.length) return [];
   const led = await permissions.reviewTeamProjects(user.id, ids).catch(() => new Set());
-  return ids.filter((id) => led.has(id));
+  /* The same one decision, asked for the other answer — so the two lists are
+     complementary by construction rather than by two filters agreeing. */
+  return ids.filter((id) => meetingControls.meetingControlFor({
+    leadsProject: led.has(id),
+    hasTlAction: true,                  // asked above
+    tlActionEnabled: true,              // likewise
+    hasProjectMeeting: holds(user, 'timesheet.project_meeting'),
+    projectMeetingEnabled: Boolean(policy().projectMeeting),
+  }) === meetingControls.MEETING_CONTROL.tlAction);
 }
 
 /* GET /api/timesheets/week?date=&userId= — seven days, for filling in.

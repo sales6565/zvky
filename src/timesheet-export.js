@@ -120,7 +120,23 @@ const IDLE_LIKE = new Set(['idle']);
  * NOTHING SUMS A COLUMN IN THIS FILE, so an empty cell costs nothing: there is
  * no totals row (the writer has none, and Prompt 77 does not add one), and a
  * reader adding up Task Hours by hand gets worked hours, exactly as before. */
-const HOURS_BLANK = new Set(['leave']);
+/* EMPTY NOW, AND THE REVERSAL IS DELIBERATE (Prompt 91).
+ *
+ * Prompt 77 put 'leave' in here so that a reader totalling the Task Hours
+ * column by hand got WORKED hours: the leave line was in the file, named,
+ * against the person who filed it, and carried no number. The owner reports
+ * the opposite requirement — "Leave hours do not appear in the downloaded
+ * sheet" — and Prompt 91 asks for the leave hours in Task Hours.
+ *
+ * SO THE COST IS REAL AND IS PAID SOMEWHERE ELSE. Totalling Task Hours by hand
+ * now includes leave, which is what the earlier decision existed to prevent.
+ * The Submissions sheet is the better answer to that need: it carries Project,
+ * Non-Project, Meeting and Leave hours as separate columns, so the split is
+ * available without making one column mean two things.
+ *
+ * Kept as a set rather than deleted, because it is the one place this decision
+ * lives and a studio that wants the old behaviour back changes one line. */
+const HOURS_BLANK = new Set([]);
 
 /* The Project Name a non-project line carries. One word, in one place, so the
    column can be filtered on — see the header. */

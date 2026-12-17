@@ -10055,6 +10055,30 @@ function tlSyncActionType(){
  * files, so ticking it is the whole of the decision: the Asset field goes and
  * the hours become typed, immediately.
  */
+/* WHICH MEETING CONTROL (Prompt 91 Part B), mirrored from
+ * src/timesheet-meeting-controls.js character for character — a test compares
+ * the two, and there is no build step. The page draws what this says and the
+ * server decides what it accepts from the same words, so the control a person
+ * sees and the line the server takes cannot disagree.
+ *
+ * The lists below still come from the server; this is here so the page can
+ * explain itself and so the two copies of the rule are provably one. */
+/* ===== MIRROR START: meeting-controls ===== */
+const MEETING_CONTROL = { tlAction: 'tl_action', projectMeeting: 'project_meeting', none: null };
+
+function meetingControlFor({
+  leadsProject = false,
+  hasTlAction = false,
+  tlActionEnabled = false,
+  hasProjectMeeting = false,
+  projectMeetingEnabled = false,
+} = {}) {
+  if (leadsProject && hasTlAction && tlActionEnabled) return MEETING_CONTROL.tlAction;
+  if (hasProjectMeeting && projectMeetingEnabled) return MEETING_CONTROL.projectMeeting;
+  return MEETING_CONTROL.none;
+}
+/* ===== MIRROR END: meeting-controls ===== */
+
 const pmAllowed = () => Boolean(
   ((tsState.week||{}).workingDay||{}).projectMeeting && can('timesheet.project_meeting')
 );
