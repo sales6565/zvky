@@ -393,13 +393,52 @@ function timesheetWindow() {
  * weekend whether anybody meant it to, so the tracker has to know which of the
  * days it crossed count. Same setting, read by both, asked differently.
  */
+/* THE EVENING RULE'S END OF DAY, APPLIED HERE AND NOWHERE ELSE (Prompt 90).
+ *
+ * The studio's recording day ends at 19:00 (day_end_min, 1140). The evening
+ * rule moves that to 20:00 so a timer can run into the last hour and be
+ * credited for the minutes Forge was open — but ONLY while the rule is in
+ * force. Writing 1200 into work_schedule instead would move the boundary for
+ * every reader the moment it was saved, switch off, and quietly credit an extra
+ * unconditional hour to everybody.
+ *
+ * So it is an override on the one object the clock already reads, rather than a
+ * second place to ask when the day ends. isRecording(), stopsAt(), resumesAt(),
+ * the pause sweep and the overnight resume all take their answer from
+ * trackingWindow(), so they move together or not at all.
+ *
+ * NOT ON timesheetWindow(), WHICH RETURNS THE SAME FIELD TWENTY LINES UP. The
+ * Time Sheet is hand-entered hours measured against a required figure, and
+ * stretching its window to 20:00 would let somebody file an hour nobody
+ * recorded. Prompt 85's measure switch is deliberately kept off the Time Sheet
+ * for the same reason; this is the same line in the same place.
+ *
+ * NOT APPLIED TO NAMED RECORDING WINDOWS either. When a studio has named its
+ * own windows, spansOn() builds the day from those and never reads dayEnd, so
+ * an override here would be a setting that silently did nothing. Such a studio
+ * extends its last window instead — the same edit, in the place it already
+ * makes it. Said in the Settings screen rather than left to be found.
+ *
+ * REQUIRED LAZILY because src/presence-settings.js is a settings mirror like
+ * this one and the two load in an order this module does not choose. */
+function recordingEndFor(dayEnd) {
+  try {
+    const presence = require('./presence-settings');
+    if (!presence.effectiveAt()) return dayEnd;
+    const end = Number(presence.current().dayEndMin);
+    /* NEVER SHORTENS THE DAY. The rule exists to let the evening be recorded
+       conditionally, not to stop recording earlier than the studio asked for. */
+    return Number.isInteger(end) && end > dayEnd ? end : dayEnd;
+  } catch { return dayEnd; }
+}
+
 function trackingWindow() {
   const entries = namedEntries();
   const shaped = shapeOf(entries);
   return {
     workingDays: [...(shaped ? shaped.workingDays : cache.workingDays)],
     dayStart: shaped ? shaped.dayStart : cache.dayStart,
-    dayEnd: shaped ? shaped.dayEnd : cache.dayEnd,
+    dayEnd: recordingEndFor(shaped ? shaped.dayEnd : cache.dayEnd),
     breaks: shaped ? shaped.breaks : breakWindows(),
     /* THE OTHER LINE THE TIMER ITSELF READS, beside `entries` below and for the
        same reason. src/working-time.js hands back no spans at all for a day in

@@ -1644,6 +1644,86 @@ async function ensureAuthSettings(db, log) {
   log('Schema: auth_settings created — Remember me and Forgot password are on.');
 }
 
+/* THE EVENING RULE'S SETTINGS AND ITS PRESENCE LOG (Prompt 90).
+ *
+ * Two tables, and they are deliberately not one: the settings are a single
+ * mirrored row like every other switch in this file, and the presence log is
+ * per-user interval data that housekeeping prunes.
+ *
+ * WHY THE DAY END LIVES HERE AND NOT IN work_schedule. The studio's recording
+ * day ends at 19:00 today (work_schedule.day_end_min, 1140) and the new rule
+ * wants it at 20:00 — but ONLY while the rule is in force. Writing 1200 into
+ * work_schedule would move the boundary for every reader the moment it was
+ * saved, including with the switch off, which would quietly count an extra
+ * unconditional hour for everybody. So the new end is stored beside the switch
+ * that governs it and applied by work-schedule.trackingWindow(), which is
+ * already the one object the clock reads. One read path, one documented
+ * override, and nothing moves until the rule is effective.
+ */
+async function ensurePresenceSettings(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS presence_settings (
+      id                TINYINT      NOT NULL PRIMARY KEY,
+      -- "After the cutoff, count time only while Forge is open." OFF, because a
+      -- rule that can only ever subtract time from somebody's day is the kind
+      -- that must be switched on deliberately.
+      enabled           TINYINT(1)   NOT NULL DEFAULT 0,
+      -- Minutes past midnight IST, the unit work_schedule and timesheet_entries
+      -- already use: wall clock in one office, nothing to convert.
+      cutoff_min        SMALLINT     NOT NULL DEFAULT 1140,   -- 19:00
+      day_end_min       SMALLINT     NOT NULL DEFAULT 1200,   -- 20:00
+      -- Nothing before this instant is judged by the new rule, and nothing
+      -- already stored is recomputed. NULL means the rule has never been armed.
+      effective_from    DATETIME     NULL,
+      -- A page that goes quiet for less than this is still "open": background
+      -- throttling in a hidden tab stretches a 60-second ping.
+      gap_minutes       TINYINT      NOT NULL DEFAULT 3,
+      -- Optional and off: presence alone means the app is open, which is what
+      -- the owner asked for. This adds "and somebody was at the keyboard".
+      require_activity  TINYINT(1)   NOT NULL DEFAULT 0,
+      activity_minutes  SMALLINT     NOT NULL DEFAULT 15,
+      retention_days    SMALLINT     NOT NULL DEFAULT 90,
+      updated_by        CHAR(36)     NULL,
+      updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  const { rows } = await db.query('SELECT id FROM presence_settings WHERE id = 1');
+  if (!rows.length) {
+    await db.query('INSERT INTO presence_settings (id) VALUES (1)');
+    log('Schema: presence_settings seeded — the evening rule is off until a Super Admin arms it.');
+  }
+}
+
+/* WHO HAD FORGE OPEN, AS MERGED INTERVALS RATHER THAN A ROW PER PING.
+ *
+ * A ping every sixty seconds per person would be some thousands of rows a day
+ * on shared hosting for a figure that only ever asks "was this minute
+ * covered". An interval that the next ping EXTENDS answers the same question
+ * in one row per unbroken stretch, and the gap setting is what decides whether
+ * a ping extends the last one or starts a new one.
+ *
+ * NOTHING IS STORED OUTSIDE THE EVENING WINDOW. A ping at 11am is answered and
+ * dropped: the only question presence exists to settle is what happened between
+ * the cutoff and the end of the day, and keeping the rest would be collecting
+ * attendance data the rule has no use for.
+ */
+async function ensureUserPresence(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS user_presence (
+      id           CHAR(36)  NOT NULL PRIMARY KEY,
+      user_id      CHAR(36)  NOT NULL,
+      -- Server clock only. A client-supplied time is never read: a page that
+      -- could name its own minutes could name minutes it was not open for.
+      start_at     DATETIME  NOT NULL,
+      end_at       DATETIME  NOT NULL,
+      last_ping_at DATETIME  NOT NULL,
+      -- Only meaningful while require_activity is on; recorded either way so
+      -- turning the switch on does not need a backfill it cannot do.
+      active       TINYINT(1) NOT NULL DEFAULT 1,
+      created_at   DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_presence_user_span (user_id, start_at, end_at),
+      INDEX idx_presence_prune (end_at)
+    )`));
+  log('Schema: user_presence ready.');
+}
+
 async function ensureOnsiteSettings(db, log) {
   await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS onsite_settings (
       id          TINYINT    NOT NULL PRIMARY KEY,
@@ -7144,6 +7224,9 @@ const STEPS = [
   ['password resets', ensurePasswordResets],
   ['auth settings', ensureAuthSettings],
   ['auth settings mirror', (db) => require('./auth-settings').load(db)],
+  ['presence settings', ensurePresenceSettings],
+  ['user presence', ensureUserPresence],
+  ['presence mirror', (db) => require('./presence-settings').load(db)],
   ['on site settings', ensureOnsiteSettings],
   ['on site ranges', ensureOnsiteRanges],
   ['on site mirror', (db) => require('./onsite-settings').load(db)],
