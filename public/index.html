@@ -2604,6 +2604,18 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 .hist-presence{margin-top:6px;}
 .hist-pres-out{margin-top:4px;display:flex;flex-direction:column;gap:2px;}
 .hist-pres-row{display:flex;gap:6px;align-items:baseline;font-size:11.5px;}
+/* Departments (Prompt 91). One row per department: the name, how many people
+   are in it, and the actions that are actually possible for it — a department
+   somebody belongs to offers Deactivate and says "in use" where Delete would
+   be, because a Delete that always fails teaches people to distrust the
+   screen. */
+.dept-list{display:flex;flex-direction:column;gap:2px;margin:8px 0;}
+.dept-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);}
+.dept-row:last-child{border-bottom:none;}
+.dept-name{font-weight:600;}
+.dept-off{opacity:.6;text-decoration:line-through;}
+.dept-count{font-size:11.5px;}
+.dept-actions{margin-left:auto;display:flex;gap:4px;align-items:center;}
 .an-hist-row:last-child{border-bottom:none;}
 .an-hist-names{color:var(--ink);}
 .an-hist-names .was{color:var(--ink-faint);text-decoration:line-through;}
@@ -17466,6 +17478,10 @@ async function renderSettings(){
          unconditionally is the same act as setting the windows, and a second
          key would let a studio hold two answers to who decides its clock. -->
     ${can('settings.recording_hours') ? '<div id="presenceRuleSection"></div>' : ''}
+    <!-- DEPARTMENTS (Prompt 91). Behind departments.manage, which is Super
+         Admin by default: this is the studio's own list of what it is made of,
+         and renaming one reaches every user and every future report. -->
+    ${can('departments.manage') ? '<div id="departmentsSection"></div>' : ''}
     ${can('settings.holidays_view') ? '<div id="holidaysSection"></div>' : ''}
     ${can('timesheet.options') ? '<div id="timesheetOptionsSection"></div>' : ''}
     ${/* THE HISTORY TAB, under the timesheet section's own key: these three
@@ -17524,6 +17540,7 @@ async function renderSettings(){
   if(can('settings.branding')) renderBranding();
   if(can('settings.recording_hours')) renderRecordingHours();
   if(can('settings.recording_hours')) renderPresenceRule();
+  if(can('departments.manage')) renderDepartments();
   if(can('settings.holidays_view')) renderHolidays();
   if(can('timesheet.options')) renderTimesheetOptions();
   if(can('settings.nudges')) renderNudgeSettings();
@@ -23745,6 +23762,171 @@ function evPreview(){
     + `<strong>${always} min</strong> up to ${evClock(cutoff)} and `
     + `<strong>${present} min</strong> after it — ${always + present} minutes in all. `
     + `With Forge shut all evening it would count ${always} minutes.`;
+}
+
+/* ---------- Settings -> Departments (Prompt 91 Part C) --------------------
+ *
+ * The list, who is in each, and the switch that can make one compulsory.
+ *
+ * DELETE IS OFFERED ONLY WHERE IT IS POSSIBLE. A department somebody belongs to
+ * cannot be deleted — the server refuses with the count and the database
+ * refuses behind it — so the button is a Deactivate instead, with the count
+ * beside it saying why. Offering a Delete that always fails would be a screen
+ * teaching people to distrust it.
+ *
+ * AND THE SWITCH CANNOT BE ARMED INTO AN EMPTY LIST, which the server also
+ * refuses: turning it on with no active department would refuse every new user
+ * with no way to satisfy the rule. The control says so rather than letting
+ * somebody find out from the Add User form.
+ */
+let deptState = { data:null, adding:'', busy:false, error:null, renaming:null };
+
+async function renderDepartments(){
+  const el = document.getElementById('departmentsSection');
+  if(!el) return;
+  if(!deptState.data){
+    try{
+      const [list, settings] = await Promise.all([
+        api('/departments'),
+        api('/admin/settings/departments').catch(()=>({ settings:{}, active:0, withoutDepartment:0 })),
+      ]);
+      deptState.data = { ...list, ...settings };
+    }catch(err){
+      el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`;
+      return;
+    }
+  }
+  const d = deptState.data;
+  const list = d.departments || [];
+  const required = Boolean((d.settings||{}).requireOnAdd);
+  const activeCount = list.filter(x=>x.active).length;
+
+  const rows = list.map((dep)=>`
+    <div class="dept-row" data-id="${escapeHTML(dep.id)}">
+      <span class="dept-name${dep.active?'':' dept-off'}">${escapeHTML(dep.name)}</span>
+      <span class="muted dept-count">${dep.people} ${dep.people===1?'person':'people'}</span>
+      ${dep.active ? '' : '<span class="badge">inactive</span>'}
+      <span class="dept-actions">
+        <button class="btn btn-ghost btn-sm dept-rename" data-id="${escapeHTML(dep.id)}">Rename</button>
+        <button class="btn btn-ghost btn-sm dept-toggle" data-id="${escapeHTML(dep.id)}"
+          data-active="${dep.active?'1':'0'}">${dep.active?'Deactivate':'Reactivate'}</button>
+        ${dep.people === 0
+          ? `<button class="btn btn-ghost btn-sm dept-del" data-id="${escapeHTML(dep.id)}">Delete</button>`
+          : '<span class="muted" title="Deactivate it instead, or move these people first.">in use</span>'}
+      </span>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>Departments</h3><span class="rh-badge">Super Admin</span></div>
+      <div class="ref-note">
+        Who somebody belongs to, as this studio names it. A department is
+        <strong>informational</strong>: it never changes what anybody can see or do.
+        It fills the Department column of the timesheet download — including on the
+        Non-Project, Meeting and Leave rows, which carry no asset and were always blank there.
+        Renaming one reaches every user and every future report at once, because people are
+        stored against the department rather than against its name.
+      </div>
+      ${deptState.error ? `<div class="ref-err">${escapeHTML(deptState.error)}</div>` : ''}
+      <div class="dept-list">${rows || '<div class="muted">No departments yet.</div>'}</div>
+      <div class="ref-add">
+        <div class="rh-f">
+          <label for="dept_new">Add a department</label>
+          <input type="text" id="dept_new" maxlength="60" value="${escapeHTML(deptState.adding)}"
+            placeholder="Game Art">
+        </div>
+        <div style="align-self:end;">
+          <button class="btn btn-primary" id="dept_add" ${deptState.busy?'disabled':''}>Add</button>
+        </div>
+      </div>
+      ${(d.suggestions||[]).length ? `<div class="ref-note">
+        Already in your reports: ${d.suggestions.map(n=>
+          `<button class="btn btn-ghost btn-sm dept-suggest" data-name="${escapeHTML(n)}">${escapeHTML(n)}</button>`
+        ).join(' ')}
+        <br>These are the words the Department column already shows, offered as a starting point —
+        nothing is created until you press one.</div>` : ''}
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="dept_required"${required?' checked':''}
+            ${activeCount?'':' disabled'}>
+            <strong>Require a department when adding a user</strong></label>
+          <div class="muted" style="font-size:11.5px">
+            ${activeCount
+              ? 'Only when ADDING somebody. The ' + (d.withoutDepartment||0) + ' existing '
+                + ((d.withoutDepartment===1)?'person':'people') + ' without one are never blocked by it.'
+              : 'Make an active department first — turning this on with none would refuse every new user.'}
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const refresh = async ()=>{ deptState.data = null; await renderDepartments(); };
+  const run = async (fn)=>{
+    deptState.busy = true; deptState.error = null;
+    try{ await fn(); }catch(err){ deptState.error = err.message; }
+    deptState.busy = false;
+    await refresh();
+  };
+
+  const addBox = el.querySelector('#dept_new');
+  if(addBox) addBox.addEventListener('input', ()=>{ deptState.adding = addBox.value; });
+  el.querySelector('#dept_add').onclick = ()=>run(async ()=>{
+    const name = (addBox.value||'').trim();
+    if(!name){ deptState.error = 'Give the department a name.'; return; }
+    await api('/departments', { method:'POST', body:{ name } });
+    deptState.adding = '';
+    showToast(`${name} added.`);
+  });
+  el.querySelectorAll('.dept-suggest').forEach(b=>{ b.onclick = ()=>run(async ()=>{
+    await api('/departments', { method:'POST', body:{ name: b.dataset.name } });
+    showToast(`${b.dataset.name} added.`);
+  }); });
+
+  el.querySelectorAll('.dept-rename').forEach(b=>{ b.onclick = async ()=>{
+    const dep = list.find(x=>x.id===b.dataset.id);
+    /* askText, which is this page's one in-page text prompt — there is no
+       openPrompt, a name I invented and checked before shipping. */
+    const next = await askText({
+      title: `Rename ${dep.name}`,
+      message: 'Everybody in it keeps it, and every future report shows the new name.',
+      label: 'Name', value: dep.name, maxLength: 60, minLength: 1,
+      confirmLabel: 'Rename',
+    }).catch(()=>null);
+    if(next === null || next === undefined) return;
+    run(async ()=>{ await api(`/departments/${dep.id}`, { method:'PUT', body:{ name: next } });
+      showToast('Renamed.'); });
+  }; });
+
+  el.querySelectorAll('.dept-toggle').forEach(b=>{ b.onclick = async ()=>{
+    const dep = list.find(x=>x.id===b.dataset.id);
+    const on = b.dataset.active === '1';
+    const ok = await askConfirm({
+      title: on ? `Deactivate ${dep.name}?` : `Reactivate ${dep.name}?`,
+      message: on
+        ? `The ${dep.people} ${dep.people===1?'person':'people'} in it keep it, and it goes on `
+          + 'showing in their reports. Nobody new can be put in it until it is reactivated.'
+        : 'It can be chosen again on the Add User and Edit User forms.',
+      confirmLabel: on ? 'Deactivate' : 'Reactivate',
+    }).catch(()=>false);
+    if(!ok) return;
+    run(async ()=>{ await api(`/departments/${dep.id}`, { method:'PUT', body:{ active: !on } }); });
+  }; });
+
+  el.querySelectorAll('.dept-del').forEach(b=>{ b.onclick = async ()=>{
+    const dep = list.find(x=>x.id===b.dataset.id);
+    const ok = await askConfirm({
+      title: `Delete ${dep.name}?`,
+      message: 'Nobody belongs to it, so nothing is lost. This cannot be undone.',
+      confirmLabel: 'Delete', danger: true,
+    }).catch(()=>false);
+    if(!ok) return;
+    run(async ()=>{ await api(`/departments/${dep.id}`, { method:'DELETE' }); showToast('Deleted.'); });
+  }; });
+
+  const req = el.querySelector('#dept_required');
+  if(req) req.onchange = ()=>run(async ()=>{
+    await api('/admin/settings/departments', { method:'PUT', body:{ requireOnAdd: req.checked } });
+  });
 }
 
 async function renderPresenceRule(){

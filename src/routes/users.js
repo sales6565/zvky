@@ -480,6 +480,15 @@ router.post('/', requirePermission('user.add'), async (req, res) => {
    and this row is sent to the browser. */
 const USER_COLUMNS =
   'u.id, u.`name`, u.email, u.`role`, u.manager_id, u.team_lead_id, u.reports_to_id, u.reports_to_l2_id, u.created_at, '
+  /* THE DEPARTMENT (Prompt 91), so an edit that sets it can show it back
+     instead of leaving the form to re-read the user to find out whether it
+     took. It belongs HERE and not only in src/user-fields.js, which this
+     constant SHADOWS: that one is the full profile list and this one is the
+     deliberately short, photo-free projection the comment above describes. I
+     added the column to the other one first and the field simply never
+     appeared, which is exactly how a shadowed name fails — quietly, with both
+     edits looking correct. */
+  + 'u.department_id AS `departmentId`, '
   + 'u.avatar_updated_at AS `photoUpdatedAt`';
 
 async function describeUser(row) {
