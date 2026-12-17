@@ -343,6 +343,22 @@ router.get('/me', authenticate, async (req, res) => {
        copy of "may this person see the tab" is the drift this file's other
        comments keep warning about. */
     onsiteTabEnabled: require('../onsite-settings').tabEnabled(),
+    /* THE EVENING RULE, on the same poll (Prompt 90). The page needs three
+       things from it and no more: whether to ping at all, when to start saying
+       "time now counts only while Forge is open", and whether the ping should
+       carry the activity boolean.
+       WHAT IS NOT SENT: anybody's presence. The page is told the RULE, never
+       who was online — that is Part E's read, behind its own key. */
+    presence: (() => {
+      const ps = require('../presence-settings').current();
+      return {
+        enabled: require('../presence-settings').effectiveAt(),
+        cutoffMin: ps.cutoffMin,
+        dayEndMin: require('../work-schedule').trackingWindow().dayEnd,
+        requireActivity: ps.requireActivity,
+        activityMinutes: ps.activityMinutes,
+      };
+    })(),
     /* PROJECT HOLD'S TWO SWITCHES, on the same twenty-second poll every other
        switch rides (Prompt 82).
        

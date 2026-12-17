@@ -42,6 +42,8 @@ const chatSettingsRoutes = require('./routes/chat-settings');
 const assetSettingsRoutes = require('./routes/asset-settings');
 const projectHoldSettingsRoutes = require('./routes/project-hold-settings');
 const onsiteRoutes = require('./routes/onsite');
+const presenceRoutes = require('./routes/presence');
+const presenceSettingsRoutes = require('./routes/presence-settings');
 const onsiteSettingsRoutes = require('./routes/onsite-settings');
 const freelancerSettingsRoutes = require('./routes/freelancer-settings');
 const nudgeRoutes = require('./routes/nudges');
@@ -262,6 +264,11 @@ app.use('/api/admin/settings/asset-names', assetSettingsRoutes);
    require, so tests/activity-log.test.js can see a state-changing router. */
 app.use('/api/admin/settings/project-hold', projectHoldSettingsRoutes);
 app.use('/api/onsite', onsiteRoutes);
+/* "Forge is open" (Prompt 90). Mounted unconditionally: it writes nothing while
+   the evening rule is off, so there is nothing for a switch to protect, and a
+   page can keep pinging across the rule being armed without a reload. */
+app.use('/api/presence', presenceRoutes);
+app.use('/api/admin/settings/presence', presenceSettingsRoutes);
 app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);
 app.use('/api/admin/settings/auth', authSettingsRoutes);
 /* THE PUBLIC RESET ROUTES (Prompt 88 Part B). Pre-login by necessity, so they
@@ -868,6 +875,13 @@ async function start() {
        same reasoning as the sweep above it: the pass that runs now is the one
        that clears what expired while this process was not running. */
     require('./api-log').schedule(db);
+    /* And forget presence intervals past their retention (Prompt 90). Same
+       shape and same reasoning as the sweep above it, with one difference
+       worth naming: the window is a SETTING rather than a constant, because
+       presence is the one log here that records when a named person was at
+       their desk. A studio that wants to keep less than ninety days of that
+       should be able to say so without a deployment. */
+    require('./presence').schedule(db);
     /* And deliver what this application owes the outside world. Inert unless both
        INTEGRATION_OUTBOUND_URL and INTEGRATION_OUTBOUND_SECRET are set, so a
        deployment that has not configured an integration runs exactly as before —

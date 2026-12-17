@@ -118,8 +118,12 @@ function effectiveAt(at = Date.now()) {
   return Number(at) >= new Date(cache.effectiveFrom).getTime();
 }
 
+/* THE SAME SHAPE EVERY OTHER SETTINGS MODULE HERE ANSWERS IN — { ok, status,
+   errors } — so the routes stay interchangeable and a reader of one knows the
+   others. A second convention for one module is how a route ends up reading a
+   field that is not there. */
 function validate(next) {
-  const bad = (message) => ({ ok: false, message });
+  const bad = (message) => ({ ok: false, status: 400, errors: [{ message }] });
   if (next.cutoffMin !== undefined || next.dayEndMin !== undefined) {
     const cutoff = next.cutoffMin === undefined ? cache.cutoffMin : Number(next.cutoffMin);
     const dayEnd = next.dayEndMin === undefined ? cache.dayEndMin : Number(next.dayEndMin);
@@ -171,6 +175,7 @@ const COLUMNS = {
 async function save(db, next, userId = null) {
   const verdict = validate(next);
   if (!verdict.ok) return verdict;
+  const before = current();
   const sets = [];
   const params = [];
   for (const [field, column] of Object.entries(COLUMNS)) {
@@ -183,12 +188,12 @@ async function save(db, next, userId = null) {
           : Number(v)
     );
   }
-  if (!sets.length) return { ok: true, settings: current() };
+  if (!sets.length) return { ok: true, before, settings: current() };
   sets.push(`updated_by = $${params.length + 1}`);
   params.push(userId);
   await db.query(`UPDATE presence_settings SET ${sets.join(', ')} WHERE id = 1`, params);
   await load(db);
-  return { ok: true, settings: current() };
+  return { ok: true, before, settings: current() };
 }
 
 /* For the audit entry and the Settings screen's own summary line. */

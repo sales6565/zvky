@@ -4222,7 +4222,7 @@ async function refreshPermissions(){
   try{
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
       assetRenameEnabled, historyEnabled, projectTeams, projectHold,
-      freelancerStage, onsiteTabEnabled } = await api('/auth/me');
+      freelancerStage, onsiteTabEnabled, presence } = await api('/auth/me');
     state.currentUser = user;
     /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
        reason they ride this endpoint: a Super Admin turning the feature off
@@ -4233,6 +4233,14 @@ async function refreshPermissions(){
     /* AND THE FREELANCER STAGE TABLE (Prompt 86), on the same poll and for
        the same reason: the switch can move while a panel is open. */
     if(freelancerStage) state.freelancerStage = freelancerStage;
+    /* THE EVENING RULE, on this same poll (Prompt 90). Arming it starts the
+       pinging and disarming it stops it, inside the refresh cycle and with no
+       reload — the same bargain every other switch on this payload makes. */
+    if(presence){
+      const wasOn = presenceRule().enabled === true;
+      state.presence = presence;
+      if(presence.enabled !== wasOn){ if(presence.enabled) startPresence(); else stopPresence(); }
+    }
     /* BEING ADDED TO A PROJECT'S TEAM — OR TAKEN OFF IT — ON THIS SAME POLL.
      *
      * THE GAP THIS CLOSES. An owner names somebody Acting Team Lead in the project edit
@@ -6845,6 +6853,7 @@ async function boot(){
          is a server change and nothing here. */
       if(projectHold) state.projectHold = projectHold;
       if(freelancerStage) state.freelancerStage = freelancerStage;
+      if(presence) state.presence = presence;
       /* In hand before the first paint, so the first board drawn either has the
          pencils on it or does not — rather than growing them a moment later. */
       if(assetRenameEnabled !== undefined) state.assetRenameEnabled = Boolean(assetRenameEnabled);
@@ -7188,6 +7197,9 @@ function logout(options = {}){
      paths that do not reload. The open/closed preference goes with them: it
      belongs to the person who set it. */
   stopChat();
+  /* And the presence ping. Signing out is one of the four ways the brief says
+     the signals simply stop — nothing is queued, nothing is sent afterwards. */
+  stopPresence();
   forgetChatOpen();
   const bar = document.getElementById('notifPermBar');
   if(bar){ bar.hidden = true; document.body.classList.remove('perm-bar-on'); }
@@ -7248,6 +7260,10 @@ async function showApp(){
     // Once there is a session to poll for.
     startNotifications();
     startChat();
+    /* And "Forge is open", if the evening rule is armed (Prompt 90). Inert
+       otherwise: startPresence() returns without a timer, so a studio that has
+       not turned the rule on sends nothing at all. */
+    startPresence();
     /* Asked on every sign-in, which is the "and periodically if declined" the
        studio asked for. The bar it paints is also the only place a person who
        has been refused by their browser can find out why nothing arrives. */
@@ -30288,6 +30304,76 @@ async function applyPermissionChange(){
     return;
   }
   await render();
+}
+
+/* ---------- "Forge is open" (Prompt 90 Part B) ----------
+ *
+ * While the evening rule is armed, a signed-in page says so about once a
+ * minute. The server decides from its OWN clock whether that minute is one the
+ * rule needs evidence for; this side decides nothing except whether to speak.
+ *
+ * WHY IT PINGS ONLY WHILE THE RULE IS ARMED, which is not the server deciding
+ * less: the window check, the working-day check and the effective-from check
+ * all stay on the server and the page never asks about any of them. It simply
+ * does not generate four hundred requests a day per person for a rule the
+ * studio has not turned on. state.presence.enabled arrives on the same
+ * /auth/me poll as every other switch, so arming the rule starts the pinging
+ * inside the refresh cycle with no reload.
+ *
+ * VISIBLE OR HIDDEN. Deliberately not paused on visibilitychange: a tab behind
+ * another window is still Forge being open, and the owner's rule is about the
+ * app being open rather than being looked at. A hidden tab's timer is
+ * throttled by the browser, which is exactly what the gap setting absorbs —
+ * three minutes of tolerance against a timer that may fire once a minute or
+ * once every few.
+ *
+ * ACTIVITY IS A BOOLEAN AND NOTHING ELSE. The listeners below record only WHEN
+ * something last happened, never what: no key, no coordinate, no element. The
+ * ping carries "there was input in the last N minutes" or nothing at all, and
+ * only while the studio has asked for it. */
+const presenceState = { timer: null, lastInput: 0, wired: false };
+
+function presenceRule(){
+  return (state.presence && typeof state.presence === 'object') ? state.presence : {};
+}
+
+function wirePresenceActivity(){
+  if(presenceState.wired) return;
+  presenceState.wired = true;
+  const touched = ()=>{ presenceState.lastInput = Date.now(); };
+  /* Passive, because none of these handlers do anything a browser should wait
+     for before scrolling. */
+  for(const ev of ['mousedown','keydown','touchstart','scroll','wheel']){
+    document.addEventListener(ev, touched, { passive: true, capture: true });
+  }
+  presenceState.lastInput = Date.now();
+}
+
+async function presencePing(){
+  if(!state.token || !presenceRule().enabled) return;
+  const rule = presenceRule();
+  const within = Number(rule.activityMinutes) > 0 ? Number(rule.activityMinutes) : 15;
+  const active = !rule.requireActivity
+    || (Date.now() - presenceState.lastInput) <= within * 60 * 1000;
+  /* SILENT ON FAILURE. A ping that does not arrive is a minute with no
+     evidence, which is exactly what the rule treats it as — there is no queue
+     and nothing to retry, by design. A toast for a lost ping would be telling
+     somebody off for their network. */
+  try{ await api('/presence/ping', { method:'POST', body:{ active } }); }
+  catch{ /* the minute simply goes unrecorded */ }
+}
+
+function startPresence(){
+  stopPresence();
+  if(!state.token || !presenceRule().enabled) return;
+  wirePresenceActivity();
+  presencePing();
+  presenceState.timer = setInterval(presencePing, 60 * 1000);
+  if(presenceState.timer.unref) presenceState.timer.unref();
+}
+
+function stopPresence(){
+  if(presenceState.timer){ clearInterval(presenceState.timer); presenceState.timer = null; }
 }
 
 function startNotifications(){

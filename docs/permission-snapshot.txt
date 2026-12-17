@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 359
+# roles: 60   routes: 362
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -258,6 +258,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = yes
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = yes
   POST /api/project-reviews/:id/acknowledge = yes
   POST /api/project-reviews/:id/close = yes
@@ -307,6 +308,7 @@ write routes:
   PUT /api/admin/settings/onsite = yes
   PUT /api/admin/settings/password-reset = yes
   PUT /api/admin/settings/password-reset/default = yes
+  PUT /api/admin/settings/presence = yes
   PUT /api/admin/settings/project-hold = yes
   PUT /api/admin/settings/recording-hours/:id = yes
   PUT /api/admin/settings/timesheet = yes
@@ -519,6 +521,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -568,6 +571,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -780,6 +784,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -829,6 +834,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -1041,6 +1047,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -1090,6 +1097,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -1302,6 +1310,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -1351,6 +1360,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -1563,6 +1573,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -1612,6 +1623,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -1824,6 +1836,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -1873,6 +1886,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -2085,6 +2099,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -2134,6 +2149,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -2346,6 +2362,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -2395,6 +2412,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -2607,6 +2625,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -2656,6 +2675,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -2868,6 +2888,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -2917,6 +2938,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -3129,6 +3151,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -3178,6 +3201,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -3390,6 +3414,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -3439,6 +3464,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -3651,6 +3677,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -3700,6 +3727,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -3912,6 +3940,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -3961,6 +3990,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -4173,6 +4203,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -4222,6 +4253,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -4434,6 +4466,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -4483,6 +4516,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -4695,6 +4729,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -4744,6 +4779,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -4956,6 +4992,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -5005,6 +5042,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -5217,6 +5255,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -5266,6 +5305,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -5478,6 +5518,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -5527,6 +5568,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -5739,6 +5781,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -5788,6 +5831,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -6000,6 +6044,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -6049,6 +6094,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -6261,6 +6307,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -6310,6 +6357,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -6522,6 +6570,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -6571,6 +6620,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -6783,6 +6833,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -6832,6 +6883,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -7044,6 +7096,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -7093,6 +7146,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -7305,6 +7359,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -7354,6 +7409,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -7566,6 +7622,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -7615,6 +7672,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -7827,6 +7885,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -7876,6 +7935,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -8088,6 +8148,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -8137,6 +8198,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -8349,6 +8411,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -8398,6 +8461,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -8610,6 +8674,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -8659,6 +8724,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -8871,6 +8937,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -8920,6 +8987,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -9132,6 +9200,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -9181,6 +9250,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -9393,6 +9463,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -9442,6 +9513,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -9654,6 +9726,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -9703,6 +9776,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -9915,6 +9989,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -9964,6 +10039,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -10176,6 +10252,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -10225,6 +10302,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -10437,6 +10515,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -10486,6 +10565,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -10698,6 +10778,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -10747,6 +10828,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -10959,6 +11041,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -11008,6 +11091,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -11220,6 +11304,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -11269,6 +11354,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -11481,6 +11567,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -11530,6 +11617,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -11742,6 +11830,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -11791,6 +11880,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -12003,6 +12093,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -12052,6 +12143,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -12264,6 +12356,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -12313,6 +12406,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -12525,6 +12619,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -12574,6 +12669,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -12786,6 +12882,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -12835,6 +12932,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -13047,6 +13145,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -13096,6 +13195,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -13308,6 +13408,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -13357,6 +13458,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -13569,6 +13671,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -13618,6 +13721,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -13830,6 +13934,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -13879,6 +13984,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -14091,6 +14197,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -14140,6 +14247,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -14352,6 +14460,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -14401,6 +14510,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -14613,6 +14723,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -14662,6 +14773,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -14874,6 +14986,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -14923,6 +15036,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -15135,6 +15249,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -15184,6 +15299,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -15396,6 +15512,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -15445,6 +15562,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
@@ -15657,6 +15775,7 @@ write routes:
   POST /api/password-reset = conditional
   POST /api/password-reset/:token = conditional
   POST /api/permissions/roles/:key/reset = no
+  POST /api/presence/ping = conditional
   POST /api/project-reviews = no
   POST /api/project-reviews/:id/acknowledge = no
   POST /api/project-reviews/:id/close = no
@@ -15706,6 +15825,7 @@ write routes:
   PUT /api/admin/settings/onsite = no
   PUT /api/admin/settings/password-reset = no
   PUT /api/admin/settings/password-reset/default = no
+  PUT /api/admin/settings/presence = no
   PUT /api/admin/settings/project-hold = no
   PUT /api/admin/settings/recording-hours/:id = no
   PUT /api/admin/settings/timesheet = no
