@@ -233,7 +233,26 @@ async function forUser(db, user, { now = Date.now(), gate = null, settings = nul
        ran through lunch does not count lunch, so the indicator agrees with the
        timesheet instead of being a second, larger number beside it. */
     const age = Number(open.age_seconds) || 0;
-    const elapsed = workLog.liveSeconds(age, now);
+    /* AND THE EVENING RULE, SUBTRACTED HERE TOO (Prompt 90).
+     *
+     * Without this the pill is the ONE figure in the application that does not
+     * agree with the rest. While the page is open the two match by
+     * coincidence — a page that is open is a page that is pinging, so the
+     * evening counts — but somebody who shut their laptop at 19:05 and opened
+     * it again at 19:40 would come back to an indicator that had gone on
+     * counting the thirty-five minutes nothing recorded. Every other surface
+     * reaches the rule through windowsForSpan() or liveLeaveIndex(); this one
+     * asks for its own person's windows because it is already a per-user call.
+     *
+     * Empty while the rule is off, so the figure is unchanged for a studio that
+     * has not armed it. */
+    let evening = [];
+    try {
+      evening = await require('./presence').unattendedWindows(
+        db, user.id, now - age * 1000, now
+      );
+    } catch { evening = []; }
+    const elapsed = workLog.liveSeconds(age, now, evening);
     return {
       on: true,
       state: STATES.running,

@@ -1714,6 +1714,12 @@ tr.past-round{opacity:0.62;}
 .tmr-dot{font-size:11px;line-height:1;flex:none;}
 .tmr-what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .tmr-time{font-family:'IBM Plex Mono';font-size:11px;color:var(--ink-muted);flex:none;}
+/* THE EVENING NOTE (Prompt 90). Beside the figure, quieter than it, and it
+   wraps to its own line on a narrow header rather than pushing the time out of
+   the pill — the number is what somebody looks at and the sentence is what
+   explains it, so the sentence yields. */
+.tmr-evening{font-size:10px;line-height:1.3;color:var(--ink-muted);opacity:.85;flex:1 1 100%;}
+@media (max-width:860px){ .tmr-evening{display:none;} }
 .tmr.is-running{border-color:var(--tmr-running);}
 .tmr.is-running .tmr-dot{color:var(--tmr-running);}
 .tmr.is-running .tmr-time{color:var(--tmr-running);}
@@ -6579,10 +6585,12 @@ function paintTimerPill(){
   if(d.state === 'running' && d.running){
     el.innerHTML = `<span class="tmr-dot" aria-hidden="true">${face.glyph}</span>`
       + `<span class="tmr-what">${escapeHTML(d.running.code || d.running.name || 'Running')}</span>`
-      + `<span class="tmr-time" id="timerElapsed">${escapeHTML(hms(d.running.elapsedSeconds))}</span>`;
+      + `<span class="tmr-time" id="timerElapsed">${escapeHTML(hms(d.running.elapsedSeconds))}</span>`
+      + eveningNoteHTML();
     el.title = `${d.running.name || ''} — running since `
       + `${new Date(d.running.startedAt).toLocaleTimeString()}`
-      + (d.running.ticking ? '' : ' (the studio is not recording at the moment)');
+      + (d.running.ticking ? '' : ' (the studio is not recording at the moment)')
+      + eveningNoteTitle();
     el.setAttribute('aria-label', `Timer running on ${d.running.name || d.running.code || 'a task'}`
       + `, ${hms(d.running.elapsedSeconds)} so far. Open it.`);
     return;
@@ -6594,6 +6602,54 @@ function paintTimerPill(){
   el.title = d.reason || 'Nothing is being recorded against your name.';
   el.setAttribute('aria-label', `${d.label || 'No timer running'}. `
     + `${d.reason || ''} Open your tasks.`);
+}
+
+/* ---------- the evening rule, beside the running timer (Prompt 90 Part D) ----
+ *
+ * SHOWN ONLY WHEN IT IS TRUE OF RIGHT NOW: the rule is armed AND the clock has
+ * passed the cutoff. Before seven the sentence would be a warning about
+ * something that is not happening, and a studio that has not armed the rule
+ * should never see it at all.
+ *
+ * AND THE TICKING IS ALREADY HONEST. The figure comes from the server, which
+ * subtracts the stretches nobody had Forge open for, and the page adds a second
+ * per second only while it is itself open — which is exactly when a second
+ * counts. So the number beside this note is the number the evening is worth,
+ * without the page knowing anything about the rule.
+ *
+ * The minute is formatted from the server's own cutoff rather than written out,
+ * so a studio that moves it to half past six does not read "7:00 PM". */
+function eveningCutoffLabel(){
+  const min = Number((state.presence || {}).cutoffMin);
+  if(!Number.isInteger(min)) return null;
+  const h24 = Math.floor(min / 60); const m = min % 60;
+  const h12 = ((h24 + 11) % 12) + 1;
+  return `${h12}:${String(m).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+}
+
+function eveningActiveNow(){
+  const rule = state.presence || {};
+  if(!rule.enabled) return false;
+  const now = new Date();
+  /* IST, whatever the laptop is set to — the same statement the Settings screen
+     and every server-side window make. */
+  const ist = new Date(now.getTime() + (now.getTimezoneOffset() + 330) * 60000);
+  const minute = ist.getHours() * 60 + ist.getMinutes();
+  return minute >= Number(rule.cutoffMin) && minute < Number(rule.dayEndMin);
+}
+
+function eveningNoteHTML(){
+  if(!eveningActiveNow()) return '';
+  const label = eveningCutoffLabel();
+  if(!label) return '';
+  return `<span class="tmr-evening" id="timerEveningNote">`
+    + `After ${escapeHTML(label)} time counts only while Forge is open.</span>`;
+}
+
+function eveningNoteTitle(){
+  if(!eveningActiveNow()) return '';
+  const label = eveningCutoffLabel();
+  return label ? ` — after ${label} this counts only while Forge is open` : '';
 }
 
 /* An elapsed figure as h:mm:ss. */
@@ -17312,6 +17368,11 @@ async function renderSettings(){
     ${can('settings.theme') ? '<div id="themeSection"></div>' : ''}
     ${can('settings.branding') ? '<div id="brandingSection"></div>' : ''}
     ${can('settings.recording_hours') ? '<div id="recordingHoursSection"></div>' : ''}
+    <!-- THE EVENING RULE (Prompt 90), behind the SAME key as the windows above
+         it: deciding where the recording day ends and which part of it counts
+         unconditionally is the same act as setting the windows, and a second
+         key would let a studio hold two answers to who decides its clock. -->
+    ${can('settings.recording_hours') ? '<div id="presenceRuleSection"></div>' : ''}
     ${can('settings.holidays_view') ? '<div id="holidaysSection"></div>' : ''}
     ${can('timesheet.options') ? '<div id="timesheetOptionsSection"></div>' : ''}
     ${/* THE HISTORY TAB, under the timesheet section's own key: these three
@@ -17369,6 +17430,7 @@ async function renderSettings(){
   if(can('settings.theme')) renderThemeSection();
   if(can('settings.branding')) renderBranding();
   if(can('settings.recording_hours')) renderRecordingHours();
+  if(can('settings.recording_hours')) renderPresenceRule();
   if(can('settings.holidays_view')) renderHolidays();
   if(can('timesheet.options')) renderTimesheetOptions();
   if(can('settings.nudges')) renderNudgeSettings();
@@ -23526,6 +23588,194 @@ function rhListHTML(type){
       ${rows.length ? rows.join('') : `<div class="rh-empty">No ${heading.toLowerCase()} set.</div>`}
       <button class="btn btn-sm rh-add" data-type="${type}">+ Add ${type==='recording'?'Recording Hour':'Non-Recording Hour'}</button>
     </div>`;
+}
+
+/* THE ev_ PREFIX, NOT pr_, AND THAT IS NOT A STYLE CHOICE. The password-reset
+ * settings panel (Prompt 70) already owns pr_ — pr_force, pr_hours and, fatally,
+ * pr_save. Two buttons shared one id, so document.querySelector('#pr_save')
+ * returned THAT panel's Save and a click on it did nothing here. The binding
+ * inside this function was never wrong, because it scopes to its own container;
+ * what was wrong was the page carrying a duplicate id at all, which is invalid
+ * markup and exactly the trap it looks like. A browser probe clicking the wrong
+ * Save is how it surfaced.
+ */
+/* ---------- Settings -> the evening rule (Prompt 90 Part D) ---------------
+ *
+ * A rule that can only ever SUBTRACT time from days people have already worked
+ * should not be armed from a check box alone. So this panel does three things
+ * beyond holding the fields:
+ *
+ *   it says what the rule DOES in plain sentences, including the part a studio
+ *     will not think of — that a dropped connection or a flat battery is
+ *     indistinguishable from nobody being there;
+ *   it previews the rule against the owner's own example, computed from the
+ *     DRAFT values rather than written out, so moving the cutoff moves the
+ *     example;
+ *   it says how many people have ever pinged and how many did this week.
+ *     Arming the rule while nobody is pinging means every evening after the
+ *     cutoff counts as nothing, and that belongs on the screen rather than in
+ *     next month's Profit & Loss.
+ */
+let evState = { data:null, draft:{}, busy:false, error:null };
+
+function evClock(min){
+  const n = Number(min);
+  if(!Number.isInteger(n)) return '';
+  return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
+}
+function evMinutes(label){
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(label||'').trim());
+  if(!m) return null;
+  const n = Number(m[1]) * 60 + Number(m[2]);
+  return n >= 0 && n <= 1440 ? n : null;
+}
+function evValue(field){
+  const live = evState.data ? evState.data.settings : {};
+  return evState.draft[field] === undefined ? live[field] : evState.draft[field];
+}
+
+/* THE PREVIEW, from the draft and not from prose. 18:30 to 19:45 with the app
+   open 19:10 to 19:30 is the example the owner gave; the arithmetic below is
+   the same subtraction the server does, which is why it cannot drift from it
+   while the numbers are the ones on screen. */
+function evPreview(){
+  const cutoff = Number(evValue('cutoffMin'));
+  const end = Number(evValue('dayEndMin'));
+  if(!Number.isInteger(cutoff) || !Number.isInteger(end)) return '';
+  const start = 18 * 60 + 30; const stop = 19 * 60 + 45;
+  const openFrom = 19 * 60 + 10; const openTo = 19 * 60 + 30;
+  const always = Math.max(0, Math.min(stop, cutoff) - start);
+  const evening = [Math.max(start, cutoff), Math.min(stop, end)];
+  const present = evening[1] > evening[0]
+    ? Math.max(0, Math.min(evening[1], openTo) - Math.max(evening[0], openFrom)) : 0;
+  return `A timer running 18:30 to 19:45, with Forge open 19:10 to 19:30, counts `
+    + `<strong>${always} min</strong> up to ${evClock(cutoff)} and `
+    + `<strong>${present} min</strong> after it — ${always + present} minutes in all. `
+    + `With Forge shut all evening it would count ${always} minutes.`;
+}
+
+async function renderPresenceRule(){
+  const el = document.getElementById('presenceRuleSection');
+  if(!el) return;
+  if(!evState.data){
+    try{ evState.data = await api('/admin/settings/presence'); }
+    catch(err){ el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`; return; }
+  }
+  const d = evState.data;
+  const on = Boolean(evValue('enabled'));
+  const from = evValue('effectiveFrom');
+  const fromValue = from ? new Date(from).toISOString().slice(0, 16) : '';
+
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>Evening Recording Rule</h3><span class="rh-badge">Super Admin</span></div>
+      <div class="ref-note">
+        <strong>Up to the cutoff, a running timer counts whatever happens</strong> — browser shut,
+        signed out, machine off. After it, and until recording ends, time counts only for the
+        minutes somebody actually had Forge open and signed in.
+        <br><br>
+        <strong>What that means in practice.</strong> Forge cannot tell a closed laptop from a flat
+        battery, a dropped connection or a hotel's wifi: all four look like nobody being there, and
+        all four cost the person those minutes. The rule can only ever take time away from a day
+        that has already been worked, never add it. Nothing already recorded is rewritten — the
+        moment below is where it starts applying, and everything before it keeps the hours it was
+        given.
+      </div>
+      ${evState.error ? `<div class="ref-err">${escapeHTML(evState.error)}</div>` : ''}
+      <!-- THE SAME CLASSES THE SIGN-IN PANEL USES — ref-add for the grid,
+           rh-check for a switch, rh-f for a field. I wrote ref-grid and
+           ref-check first; neither exists, which is a mistake I have made in
+           this file before and which no test would have caught, because
+           unstyled markup still renders. -->
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="ev_enabled"${on ? ' checked' : ''}>
+            <strong>Count the evening only while Forge is open</strong></label>
+        </div>
+        <div class="rh-f">
+          <label for="ev_cutoff">Always counted until</label>
+          <input type="text" id="ev_cutoff" value="${escapeHTML(evClock(evValue('cutoffMin')))}" placeholder="19:00">
+          <div class="muted" style="font-size:11.5px">IST, 24-hour</div>
+        </div>
+        <div class="rh-f">
+          <label for="ev_end">Recording ends</label>
+          <input type="text" id="ev_end" value="${escapeHTML(evClock(evValue('dayEndMin')))}" placeholder="20:00">
+          <div class="muted" style="font-size:11.5px">while the rule is in force</div>
+        </div>
+        <div class="rh-f">
+          <label for="ev_from">Effective from</label>
+          <input type="datetime-local" id="ev_from" value="${escapeHTML(fromValue)}">
+          <div class="muted" style="font-size:11.5px">nothing before this is touched</div>
+        </div>
+        <div class="rh-f">
+          <label for="ev_gap">Count a gap of up to</label>
+          <input type="number" id="ev_gap" min="2" max="10" value="${escapeHTML(String(evValue('gapMinutes')))}">
+          <div class="muted" style="font-size:11.5px">minutes as still open (2&ndash;10)</div>
+        </div>
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="ev_activity"${evValue('requireActivity') ? ' checked' : ''}>
+            <strong>Require recent activity</strong></label>
+        </div>
+        <div class="rh-f">
+          <label for="ev_activity_min">Activity within</label>
+          <input type="number" id="ev_activity_min" min="1" max="240" value="${escapeHTML(String(evValue('activityMinutes')))}">
+          <div class="muted" style="font-size:11.5px">minutes, only while that switch is on</div>
+        </div>
+        <div class="rh-f">
+          <label for="ev_retention">Forget presence after</label>
+          <input type="number" id="ev_retention" min="7" max="730" value="${escapeHTML(String(evValue('retentionDays')))}">
+          <div class="muted" style="font-size:11.5px">days (7&ndash;730)</div>
+        </div>
+      </div>
+      <div class="ref-note" id="ev_preview">${evPreview()}</div>
+      <div class="ref-note">
+        <strong>${d.peopleWithPresence}</strong> ${d.peopleWithPresence === 1 ? 'person has' : 'people have'}
+        presence recorded at all, <strong>${d.peopleThisWeek}</strong> in the last seven days.
+        ${d.peopleWithPresence === 0 && on
+          ? '<br>⚠ Nobody is signalling yet, so every evening after the cutoff currently counts as nothing.'
+          : ''}
+        ${Number(d.scheduleDayEnd) === Number(evValue('dayEndMin')) ? '' :
+          `<br>The studio's recording hours end at ${escapeHTML(evClock(d.scheduleDayEnd))} today; `
+          + `the rule moves that to ${escapeHTML(evClock(evValue('dayEndMin')))} while it is in force. `
+          + 'A studio using named recording windows extends its last window instead — this setting '
+          + 'does not reach those.'}
+      </div>
+      <div class="ref-actions">
+        <button class="btn btn-primary" id="ev_save" ${evState.busy ? 'disabled' : ''}>Save</button>
+        <span class="ref-note">${d.effective ? 'In force now.' : 'Not in force.'}</span>
+      </div>
+    </div>`;
+
+  const read = ()=>{
+    evState.draft.enabled = el.querySelector('#ev_enabled').checked;
+    evState.draft.cutoffMin = evMinutes(el.querySelector('#ev_cutoff').value);
+    evState.draft.dayEndMin = evMinutes(el.querySelector('#ev_end').value);
+    const f = el.querySelector('#ev_from').value;
+    evState.draft.effectiveFrom = f ? new Date(f).toISOString() : null;
+    evState.draft.gapMinutes = Number(el.querySelector('#ev_gap').value);
+    evState.draft.requireActivity = el.querySelector('#ev_activity').checked;
+    evState.draft.activityMinutes = Number(el.querySelector('#ev_activity_min').value);
+    evState.draft.retentionDays = Number(el.querySelector('#ev_retention').value);
+  };
+  /* THE PREVIEW FOLLOWS THE TYPING, because a preview that only updates on save
+     is a preview of what you already decided. */
+  el.querySelectorAll('input').forEach(i=>i.addEventListener('input', ()=>{
+    read();
+    const box = el.querySelector('#ev_preview');
+    if(box) box.innerHTML = evPreview();
+  }));
+
+  el.querySelector('#ev_save').onclick = async ()=>{
+    read();
+    evState.busy = true; evState.error = null;
+    try{
+      evState.data = await api('/admin/settings/presence', { method:'PUT', body: evState.draft });
+      evState.draft = {};
+      showToast('Evening recording rule saved.');
+    }catch(err){ evState.error = err.message; }
+    evState.busy = false;
+    renderPresenceRule();
+  };
 }
 
 async function renderRecordingHours(){
