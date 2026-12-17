@@ -1698,6 +1698,23 @@ async function ensureDepartments(db, log) {
   log('Schema: departments ready.');
 }
 
+async function ensureDepartmentSettings(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS department_settings (
+      id             TINYINT    NOT NULL PRIMARY KEY,
+      -- OFF. A restrictive rule, and one that must never reach the people who
+      -- already exist without a department: it is asked on CREATE and nowhere
+      -- else.
+      require_on_add TINYINT(1) NOT NULL DEFAULT 0,
+      updated_by     CHAR(36)   NULL,
+      updated_at     DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  const { rows } = await db.query('SELECT id FROM department_settings WHERE id = 1');
+  if (!rows.length) {
+    await db.query('INSERT INTO department_settings (id) VALUES (1)');
+    log('Schema: department_settings seeded — a department is optional when adding a user.');
+  }
+}
+
 async function ensureUserDepartment(db, log) {
   const { rows } = await db.query(
     `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS
@@ -7289,6 +7306,8 @@ const STEPS = [
   ['auth settings mirror', (db) => require('./auth-settings').load(db)],
   ['departments', ensureDepartments],
   ['user department', ensureUserDepartment],
+  ['department settings', ensureDepartmentSettings],
+  ['department mirror', (db) => require('./department-settings').load(db)],
   ['presence settings', ensurePresenceSettings],
   ['user presence', ensureUserPresence],
   ['presence mirror', (db) => require('./presence-settings').load(db)],

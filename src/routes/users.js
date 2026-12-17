@@ -8,6 +8,8 @@ const bcrypt = require('bcryptjs');
 const { v4: uuid } = require('uuid');
 const db = require('../db');
 const { authenticate, requireCapability, requirePermission, can } = require('../middleware/auth');
+const departments = require('../departments');
+const departmentSettings = require('../department-settings');
 const { roleKeys, activeRoles, isRole, roleDef, capabilitiesFor, isContributor } = require('../roles');
 const activity = require('../activity');
 const passwordPolicy = require('../password-policy');
@@ -345,9 +347,54 @@ router.get('/', requirePermission('user.view'), async (req, res) => {
 });
 
 // POST /api/users — create an account with one of the studio's designations.
+/* THE DEPARTMENT ON A USER RECORD (Prompt 91 Part C).
+ *
+ * One resolver for Add and Edit, because the three rules are the same in both
+ * and the only difference is what "absent" means:
+ *
+ *   setting one at all needs users.assign_department. The key is as wide as
+ *     user.add and user.edit, so this almost never refuses anybody who got
+ *     this far — but a studio CAN take it away without also taking away user
+ *     editing, and then this is what holds.
+ *   a NEW assignment must be to an ACTIVE department. Somebody already in an
+ *     inactive one keeps it: deactivating reorganises the future, not the past.
+ *   null clears it, and clearing is always allowed, inactive or not.
+ *
+ * ABSENT IS NOT null. A PATCH that does not mention the department must leave
+ * it alone — otherwise every edit of somebody's name would quietly empty it.
+ */
+async function resolveDepartment(req, { present, value, currentId = null }) {
+  if (!present) return { ok: true, change: false };
+  if (!can(req, 'users.assign_department')) {
+    return { ok: false, status: 403,
+      error: 'You cannot set which department somebody is in.' };
+  }
+  if (value === null || value === '' || value === undefined) {
+    return { ok: true, change: true, departmentId: null };
+  }
+  const dept = await departments.byId(db, value);
+  if (!dept) return { ok: false, status: 404, error: 'That department does not exist.' };
+  if (!dept.active && dept.id !== currentId) {
+    return { ok: false, status: 409,
+      error: `"${dept.name}" is inactive, so nobody new can be put in it.` };
+  }
+  return { ok: true, change: true, departmentId: dept.id, department: dept };
+}
+
 router.post('/', requirePermission('user.add'), async (req, res) => {
-  const { name, email, role, teamLeadId, projectId, password } = req.body || {};
+  const { name, email, role, teamLeadId, projectId, password, departmentId } = req.body || {};
   if (!name || !email || !role) return res.status(400).json({ error: 'Name, email, and role are required' });
+
+  /* THE SWITCH IS ASKED ONLY ON CREATE, which is what "required when ADDING a
+     user" means and is the whole of its safety: the many people who already
+     exist without a department are never blocked from anything by it. */
+  const wantDept = await resolveDepartment(req, {
+    present: departmentId !== undefined, value: departmentId });
+  if (!wantDept.ok) return res.status(wantDept.status).json({ error: wantDept.error });
+  if (departmentSettings.required() && !wantDept.departmentId) {
+    return res.status(400).json({ field: 'departmentId',
+      error: 'Choose a department for this person.' });
+  }
   if (!isRole(role)) return res.status(400).json({ error: 'Invalid role' });
   if (!assignableRolesFor(req.user).includes(role)) {
     return res.status(403).json({ error: `You cannot create accounts with the ${roleDef(role).label} role` });
@@ -384,9 +431,11 @@ router.post('/', requirePermission('user.add'), async (req, res) => {
   const leadId = isContributor(def) ? teamLeadId || null : null;
 
   await db.query(
-    `INSERT INTO users (id, name, email, password_hash, role, manager_id, team_lead_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [id, name.trim(), email.trim(), hash, role, req.user.id, leadId]
+    `INSERT INTO users (id, name, email, password_hash, role, manager_id, team_lead_id,
+                        department_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [id, name.trim(), email.trim(), hash, role, req.user.id, leadId,
+      wantDept.departmentId || null]
   );
 
   // Attach them to the project they were created for, on whichever side of the
@@ -401,7 +450,13 @@ router.post('/', requirePermission('user.add'), async (req, res) => {
   }
 
   const { rows } = await db.query(
-    'SELECT id, name, email, role, manager_id, team_lead_id FROM users WHERE id = $1',
+    'SELECT id, name, email, role, manager_id, team_lead_id, '
+    /* THE DEPARTMENT IN THE REPLY, so the form that just set it can show it
+       back rather than having to re-read the user to find out whether it
+       took. A hand-written column list, so it is added here as well as to
+       userFields(); the two are different projections on purpose — this one
+       is the smallest a create needs. */
+    + 'department_id AS `departmentId` FROM users WHERE id = $1',
     [id]
   );
   req.activity({
@@ -466,7 +521,13 @@ router.patch('/:id', requirePermission('user.edit'), async (req, res) => {
     return res.status(403).json({ error: 'Accounts with full studio access cannot be changed here' });
   }
 
-  const { name, email, role, teamLeadId, reportsToId, reportsToL2Id, projectId } = req.body || {};
+  const { name, email, role, teamLeadId, reportsToId, reportsToL2Id, projectId,
+    departmentId } = req.body || {};
+
+  const wantDept = await resolveDepartment(req, {
+    present: departmentId !== undefined, value: departmentId,
+    currentId: target.department_id || null });
+  if (!wantDept.ok) return res.status(wantDept.status).json({ error: wantDept.error });
 
   // Editing a user and changing their role, project or reporting line are
   // separate permissions: somebody may be trusted to correct a name without
@@ -598,6 +659,15 @@ router.patch('/:id', requirePermission('user.edit'), async (req, res) => {
     if (!(await userProject.exists(db, projectId))) {
       return res.status(400).json({ error: 'That project does not exist.', field: 'projectId' });
     }
+  }
+
+  /* THE DEPARTMENT JOINS THE SAME UPDATE, so one edit is one statement and one
+     row version. Added here rather than beside the other fields because the
+     permission and the active check happened above, before anything else was
+     decided — a refusal must not land after half the edit has been built. */
+  if (wantDept.change) {
+    fields.push(`department_id = $${values.length + 1}`);
+    values.push(wantDept.departmentId);
   }
 
   if (!fields.length && projectId === undefined) {

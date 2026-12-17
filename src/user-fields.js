@@ -31,6 +31,10 @@ const USER_COLUMNS = [
   // NULL until somebody finishes or skips the Quick Tour, which is what
   // decides whether it launches itself on sign-in.
   'tour_seen_at AS `tourSeenAt`',
+  /* The id, so the Edit form can preselect it; the NAME is joined where a
+     screen needs it (the Users list, the export) rather than carried here,
+     because this list is read on every request that loads a user. */
+  'department_id AS `departmentId`',
   /* Set when an administrator resets this account's password. While it is on,
      authenticate() answers nothing but the password change — so it has to
      travel with the user on every request, not just at sign-in. */
