@@ -400,6 +400,24 @@ async function windowsForSpan(db, userId, startMs, endMs) {
   const map = await statusesFor(db, [userId], from, to);
   const out = [];
   for (const row of map.values()) out.push(...windowsFromRow(row));
+  /* AND THE EVENING RULE'S UNATTENDED STRETCHES (Prompt 90), appended to the
+   * very same list rather than counted by a second mechanism. countedMsByDay()
+   * subtracts whatever is in here, so "time after the cutoff that nobody had
+   * Forge open for" arrives the way leave does: as windows removed from the one
+   * function that decides what working hours are.
+   *
+   * THIS IS WHY THE LEAVE RECOUNT CANNOT GET IT WRONG. recount() rewrites a
+   * session's cached seconds whenever a leave is marked or undone, and it
+   * reaches that figure through this function — so a recount is presence-aware
+   * for free. Gathering presence at the call sites instead would have left
+   * recount() quietly overwriting a presence-aware number with a blind one, on
+   * a path nobody would think to test.
+   *
+   * Empty while the rule is off, so this function answers exactly what it
+   * always answered. */
+  try {
+    out.push(...await require('./presence').unattendedWindows(db, userId, startMs, endMs));
+  } catch { /* an unmigrated deployment has no presence to subtract */ }
   return out;
 }
 

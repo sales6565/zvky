@@ -296,6 +296,39 @@ async function liveLeaveIndex(db, now = Date.now()) {
     if (!wins.length) continue;
     index.set(row.userId, (index.get(row.userId) || []).concat(wins));
   }
+
+  /* AND THE EVENING RULE, ON THE SAME INDEX (Prompt 90).
+   *
+   * liveSeconds() subtracts whatever this map holds for a person, so the
+   * unattended stretches after the cutoff belong here beside their leave rather
+   * than in a second lookup beside the first.
+   *
+   * ASKED FOR THE PEOPLE WITH AN OPEN SESSION, not for everybody with leave:
+   * this index is keyed by person and the leave half is built from the leave
+   * rows, so a person with no leave is simply absent from it — which is the
+   * right answer for leave and the WRONG one for presence, where somebody with
+   * a running timer and no ping is exactly the case the rule exists for. Open
+   * sessions are a handful at any moment, so the extra question is cheap and
+   * precisely aimed.
+   *
+   * Nothing is added while the rule is off: unattendedIndex() returns an empty
+   * map, and liveSeconds() goes on answering what it always answered. */
+  try {
+    const presence = require('./presence');
+    const { rows: open } = await db.query(
+      'SELECT DISTINCT user_id AS userId FROM work_sessions WHERE ended_at IS NULL'
+    );
+    const ids = open.map((r) => r.userId).filter(Boolean);
+    const span = [
+      workingTime.instantAt(workingTime.istPartsOf(now).day - LIVE_LEAVE_LOOKBACK_DAYS, 0),
+      now,
+    ];
+    const unattended = await presence.unattendedIndex(db, ids, span[0], span[1]);
+    for (const [userId, wins] of unattended) {
+      index.set(userId, (index.get(userId) || []).concat(wins));
+    }
+  } catch { /* no presence table, or no sessions table — nothing to subtract */ }
+
   return index;
 }
 

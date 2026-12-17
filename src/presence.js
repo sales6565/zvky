@@ -55,16 +55,19 @@ function unavailable(err) {
  * its own: it is already the one funnel that knows about holidays, weekly offs
  * and named recording windows, and a second opinion here is how a holiday ends
  * up recorded by one half of a feature and not the other. */
-function windowFor(at, schedule = workSchedule.trackingWindow(), settings = presenceSettings.current()) {
-  const { day } = workingTime.istPartsOf(Number(at));
+function windowOnDay(day, schedule = workSchedule.trackingWindow(), settings = presenceSettings.current()) {
   if (!workingTime.spansOn(day, schedule).length) return null;
   const cutoff = Number(settings.cutoffMin);
   const end = Number(schedule.dayEnd);
   if (!Number.isInteger(cutoff) || !Number.isInteger(end) || cutoff >= end) return null;
-  const from = workingTime.instantAt(day, cutoff);
-  const to = workingTime.instantAt(day, end);
-  if (Number(at) < from || Number(at) >= to) return null;
-  return [from, to];
+  return [workingTime.instantAt(day, cutoff), workingTime.instantAt(day, end)];
+}
+
+function windowFor(at, schedule = workSchedule.trackingWindow(), settings = presenceSettings.current()) {
+  const window = windowOnDay(workingTime.istPartsOf(Number(at)).day, schedule, settings);
+  if (!window) return null;
+  if (Number(at) < window[0] || Number(at) >= window[1]) return null;
+  return window;
 }
 
 /* Record a ping. Returns what happened, for the route's reply and for tests:
@@ -170,6 +173,111 @@ async function absentWindows(db, userId, fromMs, toMs, settings = presenceSettin
   return workingTime.subtract([[Number(fromMs), Number(toMs)]], present);
 }
 
+/* ---------------------------------------------------------------------------
+ * WHAT THE COUNTING FUNCTION SUBTRACTS.
+ *
+ * src/day-status.js already counts a span as
+ *     workingMsByDay(span) - workingMsByDay(span ∩ windows)
+ * where `windows` are the leave windows. The evening rule is MORE OF THOSE and
+ * not a second opinion beside them: the stretches of the span that fall after
+ * the cutoff, on a working day, at or after the moment the studio armed the
+ * rule, and that no presence interval covers.
+ *
+ * Expressed as a subtraction rather than as a second walk for the same reason
+ * the leave note gives: there is exactly one piece of code in this application
+ * that decides what "inside working hours" means, and everything else is a thing
+ * removed from its answer.
+ *
+ * THE EFFECTIVE-FROM MOMENT IS A CLIP, WHICH IS THE SPLIT THE BRIEF ASKS FOR.
+ * Nothing before it is ever subtracted, so a session that spans the moment is
+ * counted in full up to it and by the new rule after it — without any special
+ * case for "spanning", because clipping the start of the unattended window is
+ * the same statement.
+ *
+ * NOTHING IS RETURNED WHILE THE RULE IS OFF, so countedMsByDay() receives the
+ * windows it always received and answers exactly what it always answered.
+ */
+const MAX_SPAN_DAYS = 400;
+
+async function unattendedWindows(db, userId, startMs, endMs, {
+  schedule = workSchedule.trackingWindow(),
+  settings = presenceSettings.current(),
+} = {}) {
+  if (!userId) return [];
+  if (!settings.enabled || !settings.effectiveFrom) return [];
+  const armedAt = new Date(settings.effectiveFrom).getTime();
+  if (!Number.isFinite(armedAt)) return [];
+  const from = Number(startMs);
+  const to = Number(endMs);
+  if (!(to > from)) return [];
+
+  const firstDay = workingTime.istPartsOf(from).day;
+  const lastDay = workingTime.istPartsOf(to).day;
+  /* The same cap windowsForSpan() uses, and for the same reason: a corrupt
+     stamp must not turn one figure into a four-hundred-query walk. */
+  if (lastDay - firstDay > MAX_SPAN_DAYS) return [];
+
+  /* WHERE THE STUDIO'S DAY ENDED BEFORE THE RULE EXISTED. recordingEndFor()
+     extends trackingWindow().dayEnd to 20:00 the moment the rule is armed, and
+     it asks effectiveAt() about NOW because a schedule object has no instant in
+     it. That is right for today and WRONG for a day before the rule was armed:
+     without the clause below, arming the rule would silently add the 19:00-20:00
+     hour to every historical evening — unconditionally, since presence was not
+     being recorded then. A probe caught it as a Friday-to-Monday span answering
+     150 minutes where the old rules answer 90.
+
+     So the stretch the override CREATED is itself subtracted on any day the rule
+     was not yet in force. "Nothing before the effective-from moment is counted
+     differently" then holds without a second schedule, a second counting
+     function, or recomputing anything that is stored. */
+  const storedEnd = Number(workSchedule.rawWindow().dayEnd);
+
+  const out = [];
+  for (let day = firstDay; day <= lastDay; day += 1) {
+    const window = windowOnDay(day, schedule, settings);
+    if (!window) continue;                       // shut that day, or no window
+    const a = Math.max(window[0], from);
+    const b = Math.min(window[1], to);
+    if (!(b > a)) continue;                      // the span misses the evening
+
+    /* BEFORE THE RULE WAS ARMED: only the extension is taken back. The hours the
+       studio was already recording that day are untouched, which is the whole
+       point — the old answer has to come out unchanged. */
+    const preEnd = Math.min(b, armedAt);
+    if (preEnd > a && Number.isInteger(storedEnd)) {
+      const extensionFrom = Math.max(a, workingTime.instantAt(day, storedEnd));
+      if (preEnd > extensionFrom) out.push({ from: extensionFrom, to: preEnd });
+    }
+
+    /* AT OR AFTER IT: presence decides, and the clip at armedAt is the "split a
+       session spanning the moment" the brief asks for — expressed as a clip
+       rather than a special case, because they are the same statement. */
+    const postStart = Math.max(a, armedAt);
+    if (b > postStart) {
+      for (const [s, e] of await absentWindows(db, userId, postStart, b, settings)) {
+        out.push({ from: s, to: e });
+      }
+    }
+  }
+  return out;
+}
+
+/* THE SAME ANSWER FOR MANY PEOPLE AT ONCE, for the paths that draw four hundred
+ * assets and must not ask per row. Returns a Map of userId -> windows, shaped
+ * like liveLeaveIndex()'s so the two can simply be concatenated. */
+async function unattendedIndex(db, userIds, startMs, endMs, opts = {}) {
+  const index = new Map();
+  const ids = [...new Set((userIds || []).filter(Boolean))];
+  if (!ids.length) return index;
+  const settings = opts.settings || presenceSettings.current();
+  if (!settings.enabled || !settings.effectiveFrom) return index;
+  for (const id of ids) {
+    const windows = await unattendedWindows(db, id, startMs, endMs, { ...opts, settings });
+    if (windows.length) index.set(id, windows);
+  }
+  return index;
+}
+
 async function sweep(db, days = null) {
   const configured = Number(presenceSettings.current().retentionDays);
   const window = Number.isFinite(Number(days)) && Number(days) > 0 ? Number(days)
@@ -197,5 +305,6 @@ function schedule(db, logLine = console.log) {
 
 module.exports = {
   RETENTION_DAYS, SWEEP_HOURS,
-  windowFor, record, intervalsFor, absentWindows, sweep, schedule,
+  windowOnDay, windowFor, record, intervalsFor, absentWindows,
+  unattendedWindows, unattendedIndex, sweep, schedule,
 };

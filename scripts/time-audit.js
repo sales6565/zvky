@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/* WHY IS THIS EVENING WORTH THIS MUCH? — the diagnostic (Prompt 90).
+ *
+ * ===========================================================================
+ * WHAT IT IS FOR. The evening rule can only ever SUBTRACT time from a day
+ * somebody has already worked, on evidence a flat battery destroys. The first
+ * question anybody will ask is "why is Tuesday evening worth twenty minutes",
+ * and the honest answer has four parts: the span the timer ran for, the
+ * schedule in force, the windows taken out of it, and the pings those windows
+ * were derived from. This prints all four.
+ *
+ *     node scripts/time-audit.js <user> <date> [asset-name-fragment]
+ *
+ *     node scripts/time-audit.js ana@studio.test 2026-12-15
+ *     node scripts/time-audit.js "Artist A" 2026-12-15 CHR-028
+ *
+ * <user> is an email, a name, or an id — whichever the person asking has to
+ * hand, because somebody reading a complaint has a name and somebody reading a
+ * log has an id.
+ *
+ * ===========================================================================
+ * READ ONLY, structurally rather than carefully: every statement is a SELECT,
+ * and it calls only the read functions the routes call. A test asserts that no
+ * writing statement appears anywhere in the file — and this note deliberately
+ * does not spell those three words out, because the guard is a plain scan and a
+ * comment naming them would be the only thing it ever found.
+ *
+ * ===========================================================================
+ * IT ASKS THE APPLICATION'S OWN FUNCTIONS. A diagnostic with its own copy of
+ * the rule tells you what the diagnostic thinks, which is the opposite of
+ * useful when the question is what the server thinks. So the windows come from
+ * dayStatus.windowsForSpan(), the figure from dayStatus.countedSeconds(), the
+ * schedule from workSchedule.trackingWindow() and the pings from
+ * presence.intervalsFor() — the same four that decide the number on the screen.
+ */
+const db = require('../src/db');
+const workingTime = require('../src/working-time');
+const workSchedule = require('../src/work-schedule');
+const presenceSettings = require('../src/presence-settings');
+const presence = require('../src/presence');
+const dayStatus = require('../src/day-status');
+
+const [who, date, fragment] = process.argv.slice(2);
+
+const pad = (n) => String(n).padStart(2, '0');
+const clock = (ms) => {
+  const d = new Date(Number(ms) + (5 * 60 + 30) * 60000);
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+};
+const hm = (seconds) => {
+  const m = Math.floor(Math.max(0, Number(seconds)) / 60);
+  return `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
+};
+const minutesOf = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+
+async function main() {
+  if (!who || !date) {
+    console.error('usage: node scripts/time-audit.js <user> <date> [asset-name-fragment]');
+    process.exit(2);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    console.error(`"${date}" is not a date. Use YYYY-MM-DD, in the studio's own calendar.`);
+    process.exit(2);
+  }
+
+  await workSchedule.load(db).catch(() => {});
+  await presenceSettings.load(db).catch(() => {});
+
+  const { rows: people } = await db.query(
+    'SELECT id, `name`, email FROM users WHERE id = $1 OR email = $2 OR `name` = $3 LIMIT 2',
+    [who, who, who]
+  );
+  if (!people.length) { console.error(`No user matches "${who}".`); process.exit(1); }
+  if (people.length > 1) { console.error(`"${who}" matches more than one person. Use the id.`); process.exit(1); }
+  const person = people[0];
+
+  const day = workingTime.istPartsOf(new Date(`${date}T06:00:00+05:30`).getTime()).day;
+  const schedule = workSchedule.trackingWindow();
+  const settings = presenceSettings.current();
+  const window = presence.windowOnDay(day, schedule, settings);
+
+  console.log(`\n${person.name} <${person.email}>   ${date}`);
+  console.log('='.repeat(72));
+  console.log('THE STUDIO\'S DAY');
+  console.log(`  recording        ${minutesOf(schedule.dayStart)} to ${minutesOf(schedule.dayEnd)}`
+    + `  (stored: to ${minutesOf(workSchedule.rawWindow().dayEnd)})`);
+  /* BREAKS ARE {label, key, start, end}, not pairs. Printed with their labels
+     because "11:00-11:15" means nothing to somebody asking why an evening is
+     short, and "Morning break 11:00-11:15" means everything. */
+  const breaks = (schedule.breaks || [])
+    .map((b) => `${b.label || b.key || 'break'} ${minutesOf(b.start)}-${minutesOf(b.end)}`);
+  console.log(`  breaks           ${breaks.join(', ') || 'none'}`);
+  console.log(`  open that day    ${workingTime.spansOn(day, schedule).length ? 'yes' : 'NO — weekly off or holiday'}`);
+  console.log('\nTHE EVENING RULE');
+  console.log(`  switch           ${settings.enabled ? 'on' : 'off'}`);
+  console.log(`  effective from   ${settings.effectiveFrom ? new Date(settings.effectiveFrom).toISOString() : 'not set'}`);
+  console.log(`  in force now     ${presenceSettings.effectiveAt() ? 'yes' : 'no'}`);
+  console.log(`  always counted   to ${minutesOf(settings.cutoffMin)}`);
+  console.log(`  evening window   ${window ? `${clock(window[0])} to ${clock(window[1])}` : 'none that day'}`);
+  console.log(`  gap tolerated    ${settings.gapMinutes} min`);
+  console.log(`  activity needed  ${settings.requireActivity ? `yes, within ${settings.activityMinutes} min` : 'no'}`);
+
+  if (window) {
+    const seen = await presence.intervalsFor(db, person.id, window[0], window[1]);
+    console.log('\nPINGS THAT EVENING, as merged intervals');
+    if (!seen.length) console.log('  none — nothing after the cutoff can be credited');
+    for (const [a, b] of seen) {
+      console.log(`  ${clock(a)} to ${clock(b)}   ${hm((b - a) / 1000)}`);
+    }
+  }
+
+  const dayFrom = workingTime.instantAt(day, 0);
+  const dayTo = workingTime.instantAt(day + 1, 0);
+  const { rows: sessions } = await db.query(
+    `SELECT w.id, w.asset_id AS assetId, a.\`code\` AS \`code\`, a.\`name\` AS assetName,
+            UNIX_TIMESTAMP(w.started_at) AS startedAt,
+            UNIX_TIMESTAMP(COALESCE(w.ended_at, NOW())) AS endedAt,
+            w.ended_at IS NULL AS stillRunning, w.seconds AS storedSeconds
+       FROM work_sessions w
+       LEFT JOIN assets a ON a.id = w.asset_id
+      WHERE w.user_id = $1
+        AND w.started_at < FROM_UNIXTIME($2) AND COALESCE(w.ended_at, NOW()) > FROM_UNIXTIME($3)
+      ORDER BY w.started_at`,
+    [person.id, Math.floor(dayTo / 1000), Math.floor(dayFrom / 1000)]
+  );
+  const wanted = fragment
+    ? sessions.filter((s) => `${s.code || ''} ${s.assetName || ''}`.toLowerCase().includes(fragment.toLowerCase()))
+    : sessions;
+
+  console.log(`\nSESSIONS${fragment ? ` matching "${fragment}"` : ''}: ${wanted.length}`);
+  for (const s of wanted) {
+    const a = Number(s.startedAt) * 1000;
+    const b = Number(s.endedAt) * 1000;
+    const windows = await dayStatus.windowsForSpan(db, person.id, a, b);
+    const counted = dayStatus.countedSeconds(a, b, { schedule, windows });
+    console.log('-'.repeat(72));
+    console.log(`  ${s.code || '(no code)'} ${s.assetName || ''}${s.stillRunning ? '   [still running]' : ''}`);
+    console.log(`  raw interval     ${clock(a)} to ${clock(b)}   ${hm((b - a) / 1000)} elapsed`);
+    console.log(`  counted          ${hm(counted)}`);
+    if (s.storedSeconds !== null && !Number(s.stillRunning)) {
+      const stored = Number(s.storedSeconds);
+      console.log(`  stored as        ${hm(stored)}`
+        + (stored === counted ? '   (agrees)' : `   <-- DIFFERS by ${hm(Math.abs(stored - counted))}`));
+    }
+    console.log(`  windows out      ${windows.length || 'none'}`);
+    for (const w of windows) {
+      /* WHICH RULE TOOK IT, said rather than left to be worked out: a window
+         inside the evening is the presence rule, anything else is leave. */
+      const evening = window && w.from >= window[0] && w.to <= window[1];
+      console.log(`    ${clock(w.from)} to ${clock(w.to)}   ${evening ? 'nobody had Forge open' : 'leave'}`);
+    }
+  }
+  console.log('');
+}
+
+main()
+  .then(() => process.exit(0))
+  .catch((err) => { console.error(err.message || err); process.exit(1); });
