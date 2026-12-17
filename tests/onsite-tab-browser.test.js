@@ -262,8 +262,36 @@ test('the On Site Employees tab, from a browser', { skip: SKIP }, async (t) => {
       assert.ok((await v.shown()).includes('onsite'));
       await as('/admin/settings/onsite', { method: 'PUT', body: { tabEnabled: false } });
       try {
-        /* ON THE SAME POLL EVERY OTHER SWITCH RIDES: no reload, no sign-out. */
-        await v.page.evaluate(() => refreshPermissions && refreshPermissions());
+        /* ON THE SAME POLL EVERY OTHER SWITCH RIDES: no reload, no sign-out.
+           THE THROTTLE IS CLEARED FIRST, and without that this case was passing
+           on thirty-six milliseconds. refreshPermissions() reads /auth/me at
+           most once every twenty seconds, and bootApp()'s last act is a setTab
+           whose render() makes exactly that read — so an explicit call here
+           lands tens of milliseconds later, is refused, and reads nothing. The
+           tab then went on hiding only because the notification poll's own read
+           landed around thirty seconds later, against a thirty-second wait. A
+           ten-second margin that any change to boot's timing can take away, and
+           a change to boot's landing tab duly did.
+           Clearing permissionsCheckedAt is what a poll twenty seconds later
+           does, so the mechanism under test — refreshPermissions() reading the
+           switch and the gates coming off an open page — is exercised exactly
+           as before, without the suite depending on which millisecond it ran
+           in.
+
+           AND IT IS applyPermissionChange(), NOT refreshPermissions(), which is
+           the other half of what was wrong here. refreshPermissions() only
+           READS /auth/me and reports whether anything moved;
+           applyPermissionChange() is what then calls reapplyPermissionGates(),
+           and it is what the notification poll calls. So the explicit call this
+           case used to make was decorative twice over: throttled, and aimed at
+           a function that applies nothing. Clearing the throttle alone made it
+           strictly worse — the read then CONSUMED the change, so the poll
+           behind it saw nothing new, returned false, and the gates were never
+           re-applied at all. */
+        await v.page.evaluate(() => {
+          permissionsCheckedAt = 0;
+          return applyPermissionChange();
+        });
         await v.page.waitForFunction(
           () => document.getElementById('onsiteTabBtn').style.display === 'none',
           null, { timeout: 30000 });
@@ -291,7 +319,14 @@ test('the On Site Employees tab, from a browser', { skip: SKIP }, async (t) => {
         body: { enabled: false } });
       assert.strictEqual(off.status, 200, JSON.stringify(off.body));
       try {
-        await v.page.evaluate(() => refreshPermissions && refreshPermissions());
+        /* The throttle cleared here too, for the reason written out above: this
+           case is the same shape and was equally marginal — it passed by luck
+           rather than by being right, and through the poll rather than through
+           the call it makes. */
+        await v.page.evaluate(() => {
+          permissionsCheckedAt = 0;
+          return applyPermissionChange();
+        });
         await v.page.waitForFunction(
           () => document.getElementById('historyTabBtn').style.display === 'none',
           null, { timeout: 30000 });
