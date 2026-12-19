@@ -77,6 +77,7 @@ const { assetDiscipline, disciplineLabel } = require('./asset-discipline');
 const referenceData = require('./reference-data');
 const tlReview = require('./tl-review');
 const writer = require('./timesheet-export-xlsx');
+const lines = require('./timesheet-lines');
 
 const MAX_SPAN_DAYS = 366;
 /* THE ROW CAP, and what it means in practice. A hundred thousand lines is
@@ -391,7 +392,10 @@ function categoryLabels() {
 function mapRow(row, labels = new Map(), disciplines = new Map(), categories = new Map()) {
   const category = row.category || null;
   const hours = writer.round2(row.hours);
-  const subLabel = row.subKey ? (labels.get(row.subKey) || row.subKey) : null;
+  /* A synthesised day carries its own description — see synthesiseLeaveDays.
+     Everything else looks its sub-option up. */
+  const subLabel = row.subLabelOverride
+    || (row.subKey ? (labels.get(row.subKey) || row.subKey) : null);
   const note = row.notes === null || row.notes === undefined ? '' : String(row.notes).trim();
 
   if (category) return nonProjectRow(row, { category, hours, subLabel, note, categories });
@@ -506,6 +510,103 @@ function nonProjectRow(row, { category, hours, subLabel, note, categories }) {
 }
 
 /* Everything the route needs: the rows, and the people they came from. */
+/* ---- LEAVE DAYS WITH NO LINE OF THEIR OWN (Prompt 91 Part A item 1) -------
+ *
+ * A leave or vacation day marked before Prompt 67C's materialiser existed has a
+ * user_day_status row and no timesheet line at all, so this report has always
+ * shown it blank — which reads as "filed nothing" rather than "was on leave".
+ * The screen has never been wrong about such a day, because it draws the MARK
+ * beside the day rather than a line; only the download lost it.
+ *
+ * READ-ONLY AND NEVER DOUBLE COUNTED. Nothing is written. A day that already
+ * carries any line — the materialiser's, or the person's own hours — yields
+ * nothing here, which is src/timesheet-lines.js's rule and not a second one.
+ *
+ * SUBMITTED DAYS ONLY, like every other row in this file: the join to
+ * timesheet_days is what makes a day eligible, so a leave day nobody ever filed
+ * stays out exactly as an unfilled working day does.
+ *
+ * One query for everybody over the whole period. The alternative — asking per
+ * person per day — is twelve hundred round trips for forty people over a month.
+ */
+/* WHICH MARKS ARE ELIGIBLE, as one clause both the rows and the count use.
+ *
+ * The first draft decided it twice — the rows from the fetched entries, the
+ * count not at all — so the file held two rows while /export/count said one.
+ * A preview number that disagrees with the file is the exact failure the count
+ * endpoint exists to prevent, so the rule is written once, here. */
+const SYNTH_FROM_SQL = `
+     FROM user_day_status s
+     JOIN timesheet_days d ON d.user_id = s.user_id AND d.work_date = s.\`date\`
+     JOIN users u ON u.id = s.user_id
+     LEFT JOIN departments ud ON ud.id = u.department_id`;
+
+const SYNTH_WHERE_SQL = `s.kind = $1 AND s.\`date\` BETWEEN $2 AND $3
+      AND s.user_id IN ($4) AND d.status IN ($5)
+      /* A DAY THAT ALREADY HOLDS A LINE IS ALREADY DESCRIBED — the
+         materialiser's, or the person's own hours. src/timesheet-lines.js makes
+         the same decision for a day it is handed; this is that decision asked
+         of the whole period at once. */
+      AND NOT EXISTS (
+        SELECT 1 FROM timesheet_entries e2
+         WHERE e2.user_id = s.user_id AND e2.entry_date = s.\`date\`)`;
+
+const synthParams = (ids, from, to) =>
+  [require('./day-status').KINDS.leave, from, to, ids, SUBMITTED_STATUSES];
+
+/* Whether this download includes the half of the form these days belong to. */
+const wantsSynth = (include) => include.includes(INCLUDE_NON_PROJECTS);
+
+async function synthesiseLeaveDays(ids, from, to) {
+  const dayStatus = require('./day-status');
+  /* The studio's full-day figure, from the settings mirror every other reader
+     of it uses (src/history.js asks the same way). Eight is the fallback the
+     brief names, for a deployment whose mirror has not loaded. */
+  const settings = require('./timesheet-settings').current() || {};
+  const fullDayHours = Number(settings.maxDayHours) || 8;
+
+  const { rows } = await db.query(
+    `SELECT DATE_FORMAT(s.\`date\`, '%Y-%m-%d') AS \`date\`, s.user_id AS userId,
+            s.kind, s.\`portion\` AS \`portion\`, s.note, s.source,
+            u.\`name\` AS artist, ud.\`name\` AS userDepartment,
+            d.submitted_at AS submittedAt${SYNTH_FROM_SQL}
+      WHERE ${SYNTH_WHERE_SQL}
+      ORDER BY s.\`date\`, u.\`name\``,
+    synthParams(ids, from, to)
+  ).catch((err) => {
+    /* A deployment without the day-status table has no marks to synthesise
+       from, and the report must still download. */
+    if (/doesn't exist|Unknown column/i.test(String(err && err.message))) return { rows: [] };
+    throw err;
+  });
+
+  const out = [];
+  for (const mark of rows) {
+    const line = lines.synthesiseFor(mark, [], { fullDayHours });
+    if (!line) continue;
+    /* Shaped as a row of the SAME form the query returns, so mapRow() maps it
+       by the ordinary rules rather than by a second set written here. */
+    out.push({
+      day: mark.date,
+      artist: mark.artist || null,
+      clientName: null, projectName: null,
+      assetName: null, assetType: null, assetCategory: null, bidHours: null,
+      hours: line.hours,
+      category: line.nonProject,
+      /* THE DESCRIPTION GOES IN THE SUB-LABEL, which is where the mapper
+         already puts "Leave — 1st half" for a materialised line. */
+      subKey: null,
+      subLabelOverride: line.label,
+      tlAction: null, projectMeeting: 0,
+      notes: line.note,
+      userDepartment: mark.userDepartment || null,
+      submittedAt: mark.submittedAt || null,
+      synthesised: true,
+    });
+  }
+  return out;
+}
+
 /* ---- WHO FILED WHAT, PER PERSON PER DAY (Prompt 91 Part A item 3) --------
  *
  * The second sheet. Prompt 77 blanked leave hours on the first one so that a
@@ -537,12 +638,21 @@ const HOUR_BUCKETS = ['project', 'nonProject', 'meeting', 'leave'];
      - a project-side line is a meeting if it carries either half of that one
        question — the TL Action or the plain Project Meeting tick — and
        otherwise it is work on an asset. */
+const TYPE_TO_BUCKET = {
+  [lines.LINE_TYPES.project]: 'project',
+  [lines.LINE_TYPES.meeting]: 'meeting',
+  [lines.LINE_TYPES.nonProject]: 'nonProject',
+  [lines.LINE_TYPES.leave]: 'leave',
+};
+
+/* ASKED OF src/timesheet-lines.js (Prompt 91 Part A), which is the one place
+   that decides what kind of line a row is. The four columns of the Submissions
+   sheet have to add up to its total AND to the first sheet's hours, and they
+   can only do that while one function answers the question for both. The map
+   above is the only thing this file still says on the subject: a type to the
+   column it belongs in. */
 function bucketFor(row) {
-  if (row.category) {
-    return row.category === LEAVE_CATEGORY ? 'leave' : 'nonProject';
-  }
-  if (row.tlAction || Number(row.projectMeeting)) return 'meeting';
-  return 'project';
+  return TYPE_TO_BUCKET[lines.typeOf(row)] || 'nonProject';
 }
 
 /* Hundredths of an hour, as an integer, from whatever the driver handed back. */
@@ -614,6 +724,12 @@ async function rowsFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) 
   if (!ids.length) return { rows: [], people: 0, asked: users.length, allowed: allowed.length };
 
   const { rows } = await db.query(rowSql(include), queryParams(from, to, ids));
+  /* DAYS A STUDIO RECORDED BEFORE ANYTHING MATERIALISED THEM (Prompt 91 Part A
+     item 1). Fetched for the same people over the same period, in ONE query
+     rather than one per person-day. */
+  const synthetic = wantsSynth(include)
+    ? await synthesiseLeaveDays(ids, from, to).catch(() => [])
+    : [];
   const labels = await subLabels(rows.map((r) => r.subKey));
   /* Both built once for the whole export, not once per row. */
   const disciplines = referenceData.categoryDisciplines();
@@ -627,10 +743,20 @@ async function rowsFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) 
     mapped.push(mapRow(row, labels, disciplines, categories));
     people.add(row.artist);
   }
+  for (const row of synthetic) {
+    mapped.push(mapRow(row, labels, disciplines, categories));
+    people.add(row.artist);
+  }
+  /* Date then artist, which is the order the query already returns and the
+     order both sheets are read in — a synthesised day has to land among the
+     real ones rather than in a block at the end. */
+  mapped.sort((a, b) => (a.date === b.date
+    ? String(a.artist || '').localeCompare(String(b.artist || ''))
+    : String(a.date).localeCompare(String(b.date))));
   return {
     rows: mapped,
     /* The second sheet, off the SAME query rows — see summarise(). */
-    submissions: summarise(rows),
+    submissions: summarise(rows.concat(synthetic)),
     people: people.size,
     asked: users.length,
     allowed: allowed.length,
@@ -647,7 +773,37 @@ async function countFor(viewer, { from, to, users = [], include = INCLUDE_ALL })
   const ids = users.length ? users.filter((id) => allowedSet.has(String(id))) : allowed;
   if (!ids.length) return { lines: 0, people: 0 };
   const { rows } = await db.query(countSql(include), queryParams(from, to, ids));
-  return { lines: Number(rows[0].lines) || 0, people: Number(rows[0].people) || 0 };
+  /* AND THE DAYS WITH NO LINE OF THEIR OWN, by the same clause that puts them in
+     the file — otherwise the preview under the controls promises a different
+     number from the one the download delivers. Still in SQL, so this endpoint
+     stays what its own comment says it is: cheap. */
+  const extra = wantsSynth(include)
+    ? await db.query(
+      /* `lines` IS RESERVED in MariaDB (LOAD DATA ... LINES TERMINATED BY), so
+         it is back-ticked. Unquoted it is a syntax error — and the first draft
+         of this swallowed that error into a zero, which is how the preview went
+         on promising one row while the file held two. */
+      `SELECT COUNT(*) AS \`lines\`, COUNT(DISTINCT s.user_id) AS people${SYNTH_FROM_SQL}
+        WHERE ${SYNTH_WHERE_SQL}`,
+      synthParams(ids, from, to)
+    ).catch((err) => {
+      /* ONLY a schema that predates the table, which is the same tolerance the
+         rows path has. Any other error is a real one and must not become a
+         quietly wrong number on screen. */
+      if (/doesn't exist|Unknown column/i.test(String(err && err.message))) {
+        return { rows: [{ lines: 0, people: 0 }] };
+      }
+      throw err;
+    })
+    : { rows: [{ lines: 0, people: 0 }] };
+  /* PEOPLE ARE NOT ADDED UP. Somebody with both a filed line and a bare leave
+     day is one person, and the two queries would each count them; the larger of
+     the two is the honest floor, and the row count is what the preview is
+     actually about. */
+  return {
+    lines: (Number(rows[0].lines) || 0) + (Number(extra.rows[0].lines) || 0),
+    people: Math.max(Number(rows[0].people) || 0, Number(extra.rows[0].people) || 0),
+  };
 }
 
 /* ---- the file name ------------------------------------------------------ */
@@ -680,6 +836,7 @@ function fileNameFor(from, to) {
 module.exports = {
   validate, rowsFor, countFor, mapRow, fileNameFor, subLabels, categoryLabels,
   summarise, bucketFor, HOUR_BUCKETS, LEAVE_CATEGORY,
+  synthesiseLeaveDays,
   parseInclude, rowSql, countSql, whereSql,
   MAX_SPAN_DAYS, MAX_ROWS, SUBMITTED_STATUSES, IDLE_LIKE, HOURS_BLANK,
   NON_PROJECT_LABEL, INCLUDE_PROJECTS, INCLUDE_NON_PROJECTS, INCLUDE_ALL,
