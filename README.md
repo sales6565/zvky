@@ -622,18 +622,27 @@ categories were six identical rows.
 | Project Name | the fixed word `Non-Project`, so the column can be filtered on |
 | Client Name | empty — there is no client, and a name there would read as billable |
 | Asset Name | the category's label, and its sub-option's after an em dash: `Idle — Left Early`, `Training — Training 2D Art` |
-| Department, Bid Hours | empty — both describe an asset |
-| Task Hours | the hours, for every category but Idle and Leave |
+| Department | the person's own department when the studio has set one, otherwise the asset's discipline as before (Prompt 91) |
+| Bid Hours | empty — it describes an asset |
+| Task Hours | the hours, for every category but Idle |
 | Idle Hours | the hours, for Idle |
 | remarks | the sub-option and the note, **for Idle only** — which is what the template's own header asks for |
 
 Both labels come from the reference tables with retired rows included, so a
 category or an option renamed in Settings re-labels every line ever filed
 against it, and a key with no row at all falls back to the key rather than to an
-empty cell. **Leave gets a row with both hour cells empty**: a day off belongs in
-the report of the timesheet and in nobody's worked total. Which categories go
-where is two sets, `IDLE_LIKE` and `HOURS_BLANK`, and changing either is a value
-somebody can find rather than a condition in a loop.
+empty cell.
+
+**Leave hours are IN the Task Hours column**, and that is a change the studio
+should know about. Prompt 77 left both hour cells empty on a Leave row so that a
+reader adding the column up by hand got *worked* hours; Prompt 91 asked for the
+figure, so `HOURS_BLANK` is now empty and a day off carries its hours like any
+other line. The consequence is the one the previous rule existed to avoid:
+totalling Task Hours by hand no longer gives worked time. The Submissions sheet
+below is the better answer to that need — the four kinds of hours, named, with a
+total that is all of them. Which categories go where is still two sets,
+`IDLE_LIKE` and `HOURS_BLANK`, so changing either is a value somebody can find
+rather than a condition in a loop.
 
 **`include=projects,nonprojects`** narrows it. Both are ticked when the modal
 opens and at least one is required; `include` **absent** means both, so a link
@@ -641,8 +650,57 @@ kept from before the choice existed downloads what it always did. The page sends
 it on every request and refuses "neither" in the page, before anything is asked
 of the server.
 
-No totals row, no extra sheet and no eleventh column — the file is compared with
-the committed template cell for cell by `tests/timesheet-export-format.test.js`.
+No totals row and no eleventh column on the first sheet — it is compared with
+the committed template cell for cell by `tests/timesheet-export-format.test.js`,
+and a byte-for-byte check against the previous writer proves the second sheet
+did not move it.
+
+#### The Submissions sheet: what each person's day added up to
+
+A second worksheet, `Submissions`, one line per person per day:
+
+| Date | Artist | Department | Submitted at (IST) | Project hours | Non-Project hours | Meeting hours | Leave hours | Total |
+
+It is computed from the **same query rows as the first sheet**, so the two
+cannot disagree about a day, and one function — `typeOf()` in
+`src/timesheet-lines.js` — decides which of the four columns a line's hours land
+in, which is what makes them add up to the total.
+
+Three details worth knowing:
+
+- **Hours are summed as whole centihours.** `timesheet_entries.hours` is
+  `DECIMAL(5,2)` and a day's lines added as floats do not always come back to
+  the figure the database holds — `8.20 + 0.10 + 0.10` is `8.399999999999999`.
+  The drift depends on the values, so a column that looks right in testing can
+  be wrong in a studio's file.
+- **"Submitted at" is text, in IST**, because the styles part is shared with the
+  first sheet and adding a date-time format would put that sheet's styling at
+  risk. `YYYY-MM-DD HH:MM` sorts as text and parses in Power Query.
+- **The sheet is omitted entirely when there is nothing to put in it**, so a
+  period nobody filed anything in downloads as the one-sheet file it always was.
+
+#### Leave days a studio recorded before the materialiser existed
+
+A leave or vacation day marked before Prompt 67C has a `user_day_status` row and
+no timesheet line at all, so the download used to show that day blank — which
+reads as "filed nothing" rather than "was on leave". The screen was never wrong
+about it, because it draws the *mark* beside the day rather than a line.
+
+`synthesiseLeaveDays()` reconstructs those days **for reading only**. Nothing is
+written; a day that already holds any line — the materialiser's, or the person's
+own hours — yields nothing, so no day is counted twice; and submitted days only,
+like every other row in the file. The eligibility rule is one SQL clause that
+both the rows and `/export/count` use, so the preview and the file agree.
+
+#### Auditing it
+
+    node scripts/timesheet-export-audit.js <user|all> <from> <to>
+
+Puts the Timesheet's lines and the report's rows side by side for each
+person-day and names every difference with its reason. It asks the report's own
+builder rather than a copy of its query — a diagnostic that re-implements what
+it audits can only agree with itself — and it writes nothing, which a scan test
+asserts. It exits non-zero when a difference needs a look.
 
 **Every download is on the record**, with who, which period, how many lines and
 how many people — see *The Activity Log: a download is an action*. A refused
@@ -1353,6 +1411,60 @@ Permissions are booleans; some things are not. `projectScope` (`all` / `owned` /
 So a permission says *what* may be done and the tier still decides *how much of
 the studio it may be done to*. Enabling `asset.edit` for a role lets it edit the
 assets its `projectScope` already reaches — not every asset in the studio.
+
+### Departments: a word on a person, and a column in the report
+
+A department is **not** the Department column the report has always had. That
+column is the *asset's* discipline — Art or Animation, worked out from the
+asset's type and category — and it is blank on every Non-Project, Meeting and
+Leave row, because those have no asset. "Which part of the studio does this
+person belong to?" was a question nothing in the schema could answer.
+
+`departments` is its own table and `users.department_id` points at it, so a
+rename reaches every person and every future report without touching a user row.
+The report prefers the person's department and falls back to the asset's
+discipline, which is why a studio that never names one reads exactly the file it
+read before.
+
+**Two keys**, both grantable to any role through role groups:
+
+| key | default | what it is for |
+| --- | --- | --- |
+| `departments.manage` | Super Admin only, danger-flagged | add, rename, reorder, deactivate and delete in Settings |
+| `users.assign_department` | every role that can add or edit users, plus Super Admin | put people in departments: the Add and Edit User forms, the bulk action and the CSV column |
+
+Reading a department name needs neither. It is part of reading somebody's
+record — a person's own Profile names theirs, read-only, and a form has to be
+able to draw its own dropdown.
+
+**What the screens do.** Settings has a Departments section with per-department
+people counts. Delete is offered only where it is possible: a department
+somebody belongs to shows "in use" with the count instead, the route refuses it
+and `ON DELETE RESTRICT` refuses it behind the route, because emptying people's
+records to honour a delete is not a thing a studio asked for. Deactivate is the
+answer instead, and its confirmation says what that means — the people in it
+keep it and it goes on printing in their reports; only *new* assignments stop.
+The Users list gains a Department column and a filter, in which **"No
+department" is a first-class choice**: "who has not been put in one yet" is the
+question the list is asked while a studio is filling the field in.
+
+**Setting it for an existing roster.** Tick people in the Users list and use
+*Set department*. Somebody already in the chosen department is left alone and
+logs nothing, so the reply says how many records actually **changed**, which is
+not the same as how many were selected. The bulk user CSV takes a `department`
+column by **name**: an unknown name is reported against its row and never
+creates a department, and the person is still imported without one — the same
+thing the `project` column does, and the better half of the trade when three
+typos would otherwise mean running a four-hundred-row file again.
+
+**The required switch** ("Department is required when adding a user", Settings)
+defaults **off**, and it cannot be armed while no active department exists —
+turning it on then would refuse every new user with no way to satisfy the rule.
+Existing people without a department are never blocked from anything.
+
+**The Reporting API** carries `department` — the name only — in the `users`
+dataset, under the ordinary `users` scope rather than `users.contact`, with the
+exact-field-set test updated so a second department field cannot follow it out.
 
 ### Migrating without changing anything
 

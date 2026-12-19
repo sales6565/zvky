@@ -90,6 +90,20 @@ const COLUMNS = [
     },
   },
   {
+    name: 'department',
+    required: false,
+    /* NAMED, NOT NUMBERED, because a studio filling in a spreadsheet knows the
+       word and not the id. An unknown name is REPORTED rather than created: a
+       file with "Animaton" in it must not quietly add a department, which is
+       the sort of typo nobody notices until the org chart has two. */
+    describe: 'The name of an existing department from Settings — left blank for none',
+    example: ['Game Art', '', 'Animation'],
+    parse(raw) {
+      const value = String(raw ?? '').trim();
+      return { value: value || null };
+    },
+  },
+  {
     name: 'password',
     required: false,
     describe: 'Leave blank to issue the default temporary password, which they replace on first sign-in',

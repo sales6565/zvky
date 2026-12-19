@@ -398,8 +398,17 @@ function mapRow(row, labels = new Map(), disciplines = new Map(), categories = n
     || (row.subKey ? (labels.get(row.subKey) || row.subKey) : null);
   const note = row.notes === null || row.notes === undefined ? '' : String(row.notes).trim();
 
-  if (category) return nonProjectRow(row, { category, hours, subLabel, note, categories });
-  return projectRow(row, { hours, disciplines });
+  /* CARRIED THROUGH, so a reader of the mapped row can tell a day that was
+     reconstructed from a mark (see synthesiseLeaveDays) from one the studio
+     actually filed. The spreadsheet writer picks its cells by column, so an
+     extra field changes no file; it is for the audit script, which must not
+     have to guess from a label. */
+  const shaped = category
+    ? nonProjectRow(row, { category, hours, subLabel, note, categories })
+    : projectRow(row, { hours, disciplines });
+  shaped.lineType = lines.typeOf(row);
+  if (row.synthesised) shaped.synthesised = true;
+  return shaped;
 }
 
 /* A LINE OF PROJECT WORK. Unchanged from Prompt 62, down to the empty remarks:

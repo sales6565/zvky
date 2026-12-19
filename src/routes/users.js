@@ -1190,6 +1190,14 @@ router.post('/bulk', requirePermission('user.bulk_upload'), uploadImport.single(
     );
     const existing = new Set(taken.map((r) => r.email));
 
+    /* Every department, once, by lower-cased name — the same shape as the
+       project lookup below it, and for the same reason: a file of four hundred
+       rows must not be four hundred lookups. */
+    const departmentsByName = new Map(
+      (await departments.all(db).catch(() => []))
+        .map((d) => [String(d.name).toLowerCase(), d]));
+    const mayAssignDepartment = can(req, 'users.assign_department');
+
     // Leads named in reports_to_email. Only a role that runs a team can be one.
     const leadEmails = [...new Set(valid.map((v) => v.values.reports_to_email).filter(Boolean))];
     const leadsByEmail = new Map();
@@ -1245,6 +1253,38 @@ router.post('/bulk', requirePermission('user.bulk_upload'), uploadImport.single(
         }
       }
 
+      /* THE DEPARTMENT, by name (Prompt 91 Part C item 4). An unknown name is
+         never a new department: it is reported against that row, and the PERSON
+         is still imported, without one. That is the same thing the `project`
+         column above already does, and it is the better half of the trade —
+         rejecting three people out of four hundred over a typo in an optional
+         field means running the whole file again, where importing them and
+         naming the typo means fixing three records with the bulk action. The
+         key that governs it is the same one the Add User form needs. */
+      if (values.department) {
+        if (!mayAssignDepartment) {
+          errors.push({
+            row: rowNumber, column: 'department', value: values.department,
+            message: 'you are not allowed to put people in departments — leave this blank',
+          });
+        } else {
+          const found = departmentsByName.get(values.department.toLowerCase());
+          if (!found) {
+            errors.push({
+              row: rowNumber, column: 'department', value: values.department,
+              message: 'no department has that name — add it in Settings first',
+            });
+          } else if (!found.active) {
+            errors.push({
+              row: rowNumber, column: 'department', value: values.department,
+              message: 'that department is inactive, so nobody new can be put in it',
+            });
+          } else {
+            entry.departmentId = found.id;
+          }
+        }
+      }
+
       if (values.project) {
         const project = projectsByName.get(values.project.toLowerCase());
         if (!project) {
@@ -1290,9 +1330,11 @@ router.post('/bulk', requirePermission('user.bulk_upload'), uploadImport.single(
 
   // --- insert in batches ----------------------------------------------------
   const USER_INSERT =
-    'INSERT INTO users (id, `name`, email, password_hash, `role`, manager_id, team_lead_id) VALUES ?';
+    'INSERT INTO users (id, `name`, email, password_hash, `role`, manager_id, team_lead_id,'
+    + ' department_id) VALUES ?';
   const userRow = (e) => [
     e.id, e.values.name, e.values.email, e.hash, e.values.role, req.user.id, e.teamLeadId || null,
+    e.departmentId || null,
   ];
 
   const created = [];
