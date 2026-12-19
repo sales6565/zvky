@@ -256,10 +256,14 @@ function submissionsSheetXml(submissions) {
  * is still sheet1.xml and styles is still the relationship it always was. */
 function build({ rows = [], submissions = null, title = TITLE } = {}) {
   const sheets = [{ name: SHEET_NAME, xml: sheetXml(rows, { title }) }];
-  /* OMITTED ENTIRELY when nothing is passed, rather than added empty. Every
+  /* OMITTED ENTIRELY when there is nothing to put in it, rather than added
+     empty. Two reasons, and the first draft of this line got it wrong: every
      caller that predates this — the format tests, the fixtures, any script —
-     keeps producing the one-sheet file it was written against. */
-  if (submissions) {
+     keeps producing the one-sheet file it was written against; and an empty
+     array is TRUTHY, so a period in which nobody filed anything would have
+     opened with a second tab holding a header and no rows, which a studio would
+     reasonably ask about. Its own test caught that. */
+  if (submissions && submissions.length) {
     sheets.push({ name: SUBMISSION_SHEET_NAME, xml: submissionsSheetXml(submissions) });
   }
   return kit.workbook({ styles: STYLES, sheets });
