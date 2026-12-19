@@ -34,9 +34,14 @@ const PASSWORD = 'Evening-Breakdown-1!';
 test('overlapping windows are subtracted once, not twice', () => {
   /* The reproduction, in minutes of a day whose schedule is wide open so that
      nothing but the windows is doing any subtracting. */
-  const schedule = { workingDays: [0, 1, 2, 3, 4, 5, 6], dayStart: 0, dayEnd: 1440,
+  /* dowOf() NUMBERS THE WEEK 1 TO 7, Sunday being 7 — so the obvious
+     [0..6] leaves Sunday out, and this test passed on a Saturday and failed
+     the moment the IST date rolled over mid-session. A fixed day index and a
+     week with all seven in it means the arithmetic below depends on the clock
+     not at all, which is what a pure test of a pure function should be. */
+  const schedule = { workingDays: [1, 2, 3, 4, 5, 6, 7], dayStart: 0, dayEnd: 1440,
     breaks: [], holidays: [], timezone: 'Asia/Kolkata' };
-  const day = workingTime.istPartsOf(Date.now()).day;
+  const day = 20800;
   const at = (min) => workingTime.instantAt(day, min);
 
   /* A leave window and an unattended window that overlap for fifteen minutes. */

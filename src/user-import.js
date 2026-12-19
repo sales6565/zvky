@@ -97,7 +97,12 @@ const COLUMNS = [
        file with "Animaton" in it must not quietly add a department, which is
        the sort of typo nobody notices until the org chart has two. */
     describe: 'The name of an existing department from Settings — left blank for none',
-    example: ['Game Art', '', 'Animation'],
+    /* BLANK, like `project` and `password` beside it. The examples are the rows
+       of the sample file a studio downloads and uploads straight back to try
+       it, and tests/user-import.test.js checks exactly that round trip — a
+       department name in here is a name a fresh studio does not have, so the
+       sample came back with two errors and a 207. */
+    example: ['', '', ''],
     parse(raw) {
       const value = String(raw ?? '').trim();
       return { value: value || null };

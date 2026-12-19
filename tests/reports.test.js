@@ -767,8 +767,13 @@ test('the brand colour is readable everywhere it is used', () => {
   assert.ok(ratio(accent, bg) >= 4.5,
     `the accent reads ${ratio(accent, bg).toFixed(2)}:1 on the page background, under AA`);
 
-  // The dark red must never be used AS text — that is the mistake this splits.
-  assert.ok(!/color:var\(--brand\)[^-]/.test(page),
+  /* The dark red must never be used AS text — that is the mistake this splits.
+   *
+   * THE PROPERTY HAS TO BE `color` EXACTLY. Without the leading guard this
+   * matches `border-color:var(--brand)` as well, which is a perfectly good
+   * border on a dark background and nothing to do with contrast; the first use
+   * of one in the page failed this test for no reason anybody could act on. */
+  assert.ok(!/(^|[^-])color:var\(--brand\)[^-]/.test(page),
     'the dark fill colour must not be used as a text colour');
 });
 

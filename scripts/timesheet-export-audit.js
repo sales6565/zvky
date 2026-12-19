@@ -189,11 +189,14 @@ async function main() {
         process.stdout.write('      !! the screen has lines the report does not\n');
       }
       if (submitted && !mine.length && theirs.length) {
-        /* ASKED OF THE ROW, not inferred from its label. The first draft
+        /* ASKED OF THE REPORT, not inferred from a label. The first draft
            string-matched "Leave" in the Asset Name, which is the category's
            display label — and in a script process that mirror is not loaded, so
-           it read the raw key and reported an intended synthesis as a fault. */
-        const synthesised = theirs.every((r) => r.synthesised);
+           it read the raw key and reported an intended reconstruction as a
+           fault. The list comes back beside the rows rather than on them,
+           because a row's keys are the spreadsheet's columns. */
+        const synthesised = (report.synthesisedDays || [])
+          .includes(`${date}\u0000${person.name || ''}`);
         if (synthesised) {
           process.stdout.write('      -- reconstructed from the day-status mark, which is intended\n');
         } else {

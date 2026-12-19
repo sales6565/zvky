@@ -264,16 +264,31 @@ test('Project Meeting, end to end', { skip: cfg ? false : SKIP_REASON }, async (
     assert.strictEqual(onBeta.status, 201, JSON.stringify(onBeta.body),
       'a meeting on the project they do NOT lead');
 
+    /* THE RULE CHANGED HERE IN PROMPT 91 PART B, and the old assertion is kept
+     * above it so the change is visible rather than quiet.
+     *
+     * It used to be: lead a project and the plain Project Meeting box is taken
+     * away, because that time is TL Action. But TL Action needs
+     * timesheet.tl_action, and Kim's designation does not hold it — so Kim got
+     * NEITHER box on the project they lead, and no way at all to file an hour
+     * spent in a meeting there. That gap was reported, and closing it is what
+     * Part B asked for in so many words: "a lead on the selected project who
+     * lacks timesheet.tl_action falls back to the plain Project Meeting box (no
+     * gap where neither shows)".
+     *
+     * So leading a project no longer takes the box away by itself — holding the
+     * key that offers the better control does. The complement property is
+     * unchanged where it was ever load-bearing: once the key is granted, below,
+     * no project is in both lists. */
     const onAlpha = await meeting('kim', id.alpha);
-    assert.strictEqual(onAlpha.status, 422, JSON.stringify(onAlpha.body),
-      'and not on the one they do — that time is TL Action');
+    assert.strictEqual(onAlpha.status, 201, JSON.stringify(onAlpha.body),
+      'and on the one they do, because without the TL key there is no other box');
 
-    /* The two lists the week payload carries are complements, which is what
-       makes the form able to draw one box or the other without asking. */
     const week = await as('kim', `/timesheets/week?date=${workingDay()}`);
     const notLed = week.body.projectMeetingProjects || [];
     assert.ok(notLed.includes(id.beta), 'Beta is offered the meeting box');
-    assert.ok(!notLed.includes(id.alpha), 'and Alpha is not — Kim leads it');
+    assert.ok(notLed.includes(id.alpha),
+      'and so is Alpha, until the studio grants Kim the TL Action key');
 
     /* THE TWO LISTS ARE COMPLEMENTS, which is what lets the form draw one box
        or the other without asking. Kim's TL list is empty until the studio
@@ -293,8 +308,14 @@ test('Project Meeting, end to end', { skip: cfg ? false : SKIP_REASON }, async (
       const stillNotLed = again.body.projectMeetingProjects || [];
       assert.ok(led.includes(id.alpha), 'Alpha is in the leads list now');
       assert.ok(stillNotLed.includes(id.beta));
+      /* AND NOW THE COMPLEMENT HOLDS. This is the assertion that was always
+         doing the work: with the key in hand the better control is offered and
+         the plain box steps aside, so a lead's meeting time on their own
+         project is filed as TL Action. */
       assert.deepStrictEqual(led.filter((p) => stillNotLed.includes(p)), [],
         'and no project is ever in both');
+      assert.ok(!stillNotLed.includes(id.alpha),
+        'Alpha has left the plain meeting list, now that TL Action is offered');
     } finally {
       await as('root', '/permissions/roles/game_artist', { method: 'PUT',
         body: { permissions: held } });

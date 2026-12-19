@@ -79,6 +79,15 @@ test('no report outside the Time Sheet reads timesheet hours', () => {
        is a usage count, not a report of hours, and it reads non_project rather
        than hours. */
     'src/reference-data.js',
+    /* THE ONE PLACE THAT SAYS WHAT KIND OF LINE A LINE IS (Prompt 91), and it
+       is allowed here because it makes the decision this test exists to force,
+       in one function somebody can read: typeOf() puts a line in exactly one of
+       project, meeting, non-project or leave, and IDLE IS NON-PROJECT — an
+       ordinary category of the non-projects half of the form, with no special
+       standing. Nothing here reports hours; hoursForMark() converts a day's
+       MARK into the studio's full-day figure so a leave day that predates the
+       materialiser can be read, and never touches timesheet_entries.hours. */
+    'src/timesheet-lines.js',
     /* THE TIMESHEET DOWNLOAD, and it is allowed here because it made the
        decision this test exists to force. It reads timesheet_entries for one
        reason — to put the studio's own spreadsheet format on disk — and it says

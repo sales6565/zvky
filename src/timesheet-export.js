@@ -398,17 +398,8 @@ function mapRow(row, labels = new Map(), disciplines = new Map(), categories = n
     || (row.subKey ? (labels.get(row.subKey) || row.subKey) : null);
   const note = row.notes === null || row.notes === undefined ? '' : String(row.notes).trim();
 
-  /* CARRIED THROUGH, so a reader of the mapped row can tell a day that was
-     reconstructed from a mark (see synthesiseLeaveDays) from one the studio
-     actually filed. The spreadsheet writer picks its cells by column, so an
-     extra field changes no file; it is for the audit script, which must not
-     have to guess from a label. */
-  const shaped = category
-    ? nonProjectRow(row, { category, hours, subLabel, note, categories })
-    : projectRow(row, { hours, disciplines });
-  shaped.lineType = lines.typeOf(row);
-  if (row.synthesised) shaped.synthesised = true;
-  return shaped;
+  if (category) return nonProjectRow(row, { category, hours, subLabel, note, categories });
+  return projectRow(row, { hours, disciplines });
 }
 
 /* A LINE OF PROJECT WORK. Unchanged from Prompt 62, down to the empty remarks:
@@ -764,6 +755,16 @@ async function rowsFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) 
     : String(a.date).localeCompare(String(b.date))));
   return {
     rows: mapped,
+    /* WHICH PERSON-DAYS WERE RECONSTRUCTED from a mark rather than filed — for
+       the audit script, which must be able to tell the two apart without
+       guessing from a label.
+     *
+     * BESIDE the rows, not ON them. A mapped row is the SPREADSHEET row: its
+     * keys are its columns, and tests/timesheet-non-projects.test.js asserts
+     * exactly that ("every field of a row has a column to go in"). An earlier
+     * draft hung the metadata on the row and that test caught it, which is the
+     * invariant working. */
+    synthesisedDays: synthetic.map((r) => `${r.day}\u0000${r.artist || ''}`),
     /* The second sheet, off the SAME query rows — see summarise(). */
     submissions: summarise(rows.concat(synthetic)),
     people: people.size,

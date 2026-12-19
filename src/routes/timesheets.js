@@ -1062,7 +1062,26 @@ async function projectMeetingFor(user, body) {
     return { ok: false, status: 403, field: 'projectId',
       error: 'That project is not one of yours.' };
   }
-  if (await permissions.isProjectLead(user, projectId)) {
+  /* THE SAME FUNCTION THE TWO LISTS ASK (Prompt 91 Part B), and it had been
+   * missed here — which is the worst half to miss. Leading a project used to
+   * refuse the plain box on its own, so somebody who leads a project and does
+   * NOT hold timesheet.tl_action was offered no control at all and could not
+   * file an hour spent in a meeting there. Part B closed that on the LIST, and
+   * the week payload duly started offering Alpha to Kim; this check went on
+   * refusing the line, so the box was a lie and the save failed with a reason
+   * that did not apply. A full-suite run found it; neither surface's own tests
+   * could, because each was right on its own.
+   *
+   * So the refusal is now what it always meant: not "you lead this" but "you
+   * are being offered the better control instead". */
+  const control = meetingControls.meetingControlFor({
+    leadsProject: await permissions.isProjectLead(user, projectId),
+    hasTlAction: holds(user, 'timesheet.tl_action'),
+    tlActionEnabled: Boolean(policy().tlAction),
+    hasProjectMeeting: holds(user, 'timesheet.project_meeting'),
+    projectMeetingEnabled: Boolean(policy().projectMeeting),
+  });
+  if (control === meetingControls.MEETING_CONTROL.tlAction) {
     return { ok: false, status: 422, field: 'projectMeeting',
       error: 'You lead that project, so your meeting time is logged as TL Action instead.' };
   }
