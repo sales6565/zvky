@@ -22,6 +22,7 @@ const { config, resetSchema, startServer, stopServer, api, sql, SKIP_REASON } = 
 const workingTime = require('../src/working-time');
 const workSchedule = require('../src/work-schedule');
 const presenceSettings = require('../src/presence-settings');
+const recordingHours = require('../src/recording-hours');
 const dayStatus = require('../src/day-status');
 
 const cfg = config('presbreak');
@@ -106,6 +107,7 @@ test('the evening rule reaches the clock, not only the setting', { skip: SKIP },
   });
 
   await t.test('the recording day really ends later once the rule is armed', async () => {
+    await recordingHours.load(db);
     await workSchedule.load(db);
     await presenceSettings.load(db);
     const before = workingTime.spansOn(day, workSchedule.trackingWindow());
@@ -115,6 +117,7 @@ test('the evening rule reaches the clock, not only the setting', { skip: SKIP },
       enabled: true, effectiveFrom: new Date(at(0)).toISOString(),
       cutoffMin: 19 * 60, dayEndMin: 20 * 60 } });
     await presenceSettings.load(db);
+    await recordingHours.load(db);
     await workSchedule.load(db);
 
     const after = workingTime.spansOn(day, workSchedule.trackingWindow());
@@ -123,6 +126,13 @@ test('the evening rule reaches the clock, not only the setting', { skip: SKIP },
     /* THE WHOLE BUG IN ONE ASSERTION. dayEnd reported the later hour all
        along; what was wrong is that the SPANS did not, because the named
        windows take precedence over it. */
+    /* THE SUITE MUST BE EXERCISING THE NAMED WINDOWS, not the four time pairs.
+       The first draft of this file never loaded the recording-hours mirror, so
+       entriesForSchedule() answered null and every assertion below went through
+       openSpans() — passing, and proving nothing about the fix, which only
+       touches the entries path. */
+    assert.ok(Array.isArray(recordingHours.entriesForSchedule()),
+      'the studio has named recording windows');
     assert.equal(endsBefore, 19 * 60, 'the studio records until seven');
     assert.equal(endsAfter, 20 * 60, 'and until eight once the rule is armed');
     assert.equal(workSchedule.trackingWindow().dayEnd, 20 * 60);
@@ -140,10 +150,60 @@ test('the evening rule reaches the clock, not only the setting', { skip: SKIP },
       body: { dayEndMin: 18 * 60 } });
     assert.notEqual(bad.status, 200, `expected a refusal, got ${bad.status}`);
     await presenceSettings.load(db);
+    await recordingHours.load(db);
     await workSchedule.load(db);
     const spans = workingTime.spansOn(day, workSchedule.trackingWindow());
     assert.equal(Math.max(...spans.map(([, to]) => to)), 20 * 60,
       'the studio is left exactly as it was');
+  });
+
+  await t.test('an end BETWEEN the cutoff and the studio\'s own close is ignored', async () => {
+    /* The reachable half of "never shortens the day". A dayEndMin the settings
+       module accepts — later than the cutoff — but EARLIER than the hour the
+       studio already records until. Without the guard the rule would cut the
+       studio's day short, which is the one thing it promises never to do. */
+    const ok = await api(server.base, '/admin/settings/presence', { token, method: 'PUT',
+      body: { cutoffMin: 18 * 60, dayEndMin: 18 * 60 + 30 } });
+    assert.equal(ok.status, 200, 'the settings module accepts it');
+    await presenceSettings.load(db);
+    await recordingHours.load(db);
+    await workSchedule.load(db);
+    const spans = workingTime.spansOn(day, workSchedule.trackingWindow());
+    assert.equal(Math.max(...spans.map(([, to]) => to)), 19 * 60,
+      'the studio still records until seven, not until half past six');
+
+    await api(server.base, '/admin/settings/presence', { token, method: 'PUT',
+      body: { cutoffMin: 19 * 60, dayEndMin: 20 * 60 } });
+    await presenceSettings.load(db);
+    await recordingHours.load(db);
+    await workSchedule.load(db);
+  });
+
+  await t.test('a blackout at the end of the day is not extended with it', async () => {
+    /* A studio that winds down with a non-recording window butting up against
+       its close. Extending THAT along with the recording window would wipe out
+       the whole evening the rule exists to allow — and it is the kind of
+       mistake that reads correctly in the code, because both entries end at the
+       same minute. */
+    const made = await api(server.base, '/admin/settings/recording-hours', { token,
+      method: 'POST', body: { type: 'non_recording', label: 'Wind down',
+        startTime: '18:45', endTime: '19:00', daysOfWeek: [1, 2, 3, 4, 5] } });
+    assert.equal(made.status, 201, JSON.stringify(made.body).slice(0, 200));
+    await recordingHours.load(db);
+    await workSchedule.load(db);
+
+    const spans = workingTime.spansOn(day, workSchedule.trackingWindow());
+    const end = Math.max(...spans.map(([, to]) => to));
+    assert.equal(end, 20 * 60, 'the evening is still recordable');
+    /* And the blackout itself is still a fifteen-minute gap, not an hour and a
+       quarter. */
+    assert.ok(spans.some(([a, b]) => a === 19 * 60 && b === 20 * 60),
+      `expected a 19:00-20:00 span, got ${JSON.stringify(spans)}`);
+
+    await api(server.base, `/admin/settings/recording-hours/${made.body.entry.id}`,
+      { token, method: 'DELETE' });
+    await recordingHours.load(db);
+    await workSchedule.load(db);
   });
 
   await t.test('the brief\'s own scenario, end to end', async () => {
