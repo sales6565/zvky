@@ -274,6 +274,30 @@ test('the evening rule reaches the clock, not only the setting', { skip: SKIP },
     assert.equal(round.eveningSeconds, 0);
   });
 
+  await t.test('a round from before the rule was armed reports no evening', async () => {
+    /* THE CLIP AT THE EFFECTIVE-FROM MOMENT, on the explanation as well as on
+       the counting. A stretch that ran into the evening a week before anybody
+       armed the rule earned its hours under the old rules, and saying "twenty
+       of these minutes were credited because Forge was open" about a day when
+       nothing was being recorded would be a sentence that is simply false. */
+    const q = (text, params) => sql(cfg, text, params);
+    let earlier = day - 7;
+    while (![1, 2, 3, 4, 5].includes(workingTime.dowOf(earlier))) earlier -= 1;
+    const was = (min) => workingTime.instantAt(earlier, min);
+
+    await q('INSERT INTO assets (id, project_id, code, `name`, `type`, status, assignee_id)'
+      + ' VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ['a-brk4', 'p-brk', 'EVE-004', 'Before The Rule', 'character', 'in_progress', me.id]);
+    await q(`INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, seconds)
+             VALUES ('ws-brk4', 'a-brk4', ?, 1, FROM_UNIXTIME(?), FROM_UNIXTIME(?), 1800)`,
+    [me.id, Math.floor(was(18 * 60 + 30) / 1000), Math.floor(was(19 * 60 + 45) / 1000)]);
+
+    const res = await api(server.base, '/assets/a-brk4/worklog', { token });
+    const [round] = res.body.work.rounds;
+    assert.equal(round.eveningSeconds, 0, 'the rule did not exist that evening');
+    assert.equal(round.crossedCutoff, false, 'so there is nothing to explain');
+  });
+
   await t.test('with the rule off, nothing is explained and nothing is credited', async () => {
     await api(server.base, '/admin/settings/presence', { token, method: 'PUT',
       body: { enabled: false } });
