@@ -147,6 +147,11 @@ const NON_PROJECT_LABEL = 'Non-Project';
    the On Site Client, the materialiser that files the line and this column
    cannot come to disagree about the word. */
 const ONSITE_CATEGORY = require('./day-status').TIMESHEET_CATEGORY.onsight;
+/* Beside it, and from the same place for the same reason: the Submissions
+   sheet has to know which category is leave to put its hours in the right
+   column, and a second copy of the word here could drift from the admin
+   form that writes it. */
+const LEAVE_CATEGORY = require('./day-status').TIMESHEET_CATEGORY.leave;
 
 /* ---- validation --------------------------------------------------------- */
 
@@ -322,7 +327,12 @@ function rowSql(include) {
             asset — and the label function reads both. */
          e.project_meeting    AS projectMeeting,
          e.notes              AS notes,
-         ud.\`name\`           AS userDepartment${FROM_SQL}
+         ud.\`name\`           AS userDepartment,
+         /* FOR THE SUBMISSIONS SHEET ONLY. The first sheet has never
+            shown it and still does not: adding a column to this SELECT
+            changes no row the mapper produces, because the mapper reads
+            fields by name and ignores the rest. */
+         d.submitted_at       AS submittedAt${FROM_SQL}
    WHERE ${whereSql(include)}
    ORDER BY e.entry_date ASC, u.\`name\` ASC, c.\`name\` ASC, p.\`name\` ASC, a.\`name\` ASC, e.id ASC`;
 }
@@ -496,6 +506,102 @@ function nonProjectRow(row, { category, hours, subLabel, note, categories }) {
 }
 
 /* Everything the route needs: the rows, and the people they came from. */
+/* ---- WHO FILED WHAT, PER PERSON PER DAY (Prompt 91 Part A item 3) --------
+ *
+ * The second sheet. Prompt 77 blanked leave hours on the first one so that a
+ * reader adding up Task Hours by hand got worked hours; Prompt 91 asks for the
+ * leave hours to be in that column, which is now the case. That trade is real —
+ * totalling Task Hours by hand no longer gives worked time — and THIS is the
+ * better answer to the need behind it: the four kinds of hours, named, with a
+ * total that is all of them.
+ *
+ * COMPUTED FROM THE SAME QUERY ROWS AS THE FIRST SHEET. Not a second query and
+ * not a second set of rules: a workbook whose two sheets disagree about the
+ * same day is worse than a workbook with one sheet.
+ *
+ * SUMMED IN WHOLE CENTIHOURS. timesheet_entries.hours is DECIMAL(5,2), and a
+ * day's lines added as floats do not always come back to the figure the
+ * database holds: 8.20 + 0.10 + 0.10 is 8.399999999999999, and three lines of
+ * 0.05 are 0.15000000000000002. (2.67 three times IS exact — which is the trap:
+ * the drift shows up on some values and not others, so a column that looks
+ * right in testing can be wrong in a studio's file.) Summing the hundredths as
+ * integers and dividing once at the end is exact for every value this column
+ * can hold.
+ */
+const HOUR_BUCKETS = ['project', 'nonProject', 'meeting', 'leave'];
+
+/* WHICH BUCKET A LINE'S HOURS BELONG IN. One function, because the four columns
+   have to add up to the total and nothing else decides this.
+     - a non-project line is leave if its category is the leave one, and
+       otherwise non-project (idle, training, On Site, whatever a studio adds);
+     - a project-side line is a meeting if it carries either half of that one
+       question — the TL Action or the plain Project Meeting tick — and
+       otherwise it is work on an asset. */
+function bucketFor(row) {
+  if (row.category) {
+    return row.category === LEAVE_CATEGORY ? 'leave' : 'nonProject';
+  }
+  if (row.tlAction || Number(row.projectMeeting)) return 'meeting';
+  return 'project';
+}
+
+/* Hundredths of an hour, as an integer, from whatever the driver handed back. */
+function centihours(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+}
+
+function summarise(rows) {
+  const byDay = new Map();
+  for (const row of rows) {
+    /* The person's id would be the stable key, but this query selects the name
+       for the file and the first sheet groups by it too. Two colleagues with
+       the same name would share a line here; the day and the department are
+       beside it, and the first sheet has always had the same property. */
+    const key = `${row.day}\u0000${row.artist || ''}`;
+    let entry = byDay.get(key);
+    if (!entry) {
+      entry = {
+        date: row.day,
+        artist: row.artist || null,
+        department: row.userDepartment || null,
+        submittedAt: row.submittedAt || null,
+        project: 0, nonProject: 0, meeting: 0, leave: 0,
+      };
+      byDay.set(key, entry);
+    }
+    entry[bucketFor(row)] += centihours(row.hours);
+    /* THE EARLIEST stamp on the day, not the latest line's. Every line of one
+       day shares one timesheet_days row, so these are all the same value; the
+       minimum is taken anyway so that a database somebody has edited produces
+       the first filing rather than whichever line sorted last. */
+    if (row.submittedAt && (!entry.submittedAt || row.submittedAt < entry.submittedAt)) {
+      entry.submittedAt = row.submittedAt;
+    }
+  }
+
+  return [...byDay.values()]
+    .map((e) => {
+      const total = HOUR_BUCKETS.reduce((sum, b) => sum + e[b], 0);
+      return {
+        date: e.date,
+        artist: e.artist,
+        department: e.department,
+        submittedAt: e.submittedAt,
+        projectHours: e.project / 100,
+        nonProjectHours: e.nonProject / 100,
+        meetingHours: e.meeting / 100,
+        leaveHours: e.leave / 100,
+        totalHours: total / 100,
+      };
+    })
+    /* Date then artist, the same order the first sheet is in, so a reader can
+       follow one person down both. */
+    .sort((a, b) => (a.date === b.date
+      ? String(a.artist).localeCompare(String(b.artist))
+      : String(a.date).localeCompare(String(b.date))));
+}
+
 async function rowsFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) {
   const allowed = await readableUserIds(viewer);
   const allowedSet = new Set(allowed.map(String));
@@ -521,7 +627,14 @@ async function rowsFor(viewer, { from, to, users = [], include = INCLUDE_ALL }) 
     mapped.push(mapRow(row, labels, disciplines, categories));
     people.add(row.artist);
   }
-  return { rows: mapped, people: people.size, asked: users.length, allowed: allowed.length };
+  return {
+    rows: mapped,
+    /* The second sheet, off the SAME query rows — see summarise(). */
+    submissions: summarise(rows),
+    people: people.size,
+    asked: users.length,
+    allowed: allowed.length,
+  };
 }
 
 /* The count line under the modal's controls. The same builder as the download,
@@ -566,6 +679,7 @@ function fileNameFor(from, to) {
 
 module.exports = {
   validate, rowsFor, countFor, mapRow, fileNameFor, subLabels, categoryLabels,
+  summarise, bucketFor, HOUR_BUCKETS, LEAVE_CATEGORY,
   parseInclude, rowSql, countSql, whereSql,
   MAX_SPAN_DAYS, MAX_ROWS, SUBMITTED_STATUSES, IDLE_LIKE, HOURS_BLANK,
   NON_PROJECT_LABEL, INCLUDE_PROJECTS, INCLUDE_NON_PROJECTS, INCLUDE_ALL,

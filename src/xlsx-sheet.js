@@ -162,30 +162,98 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 const WORKBOOK_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
 
+/* MORE THAN ONE SHEET (Prompt 91), WITHOUT MOVING A BYTE OF THE FIRST.
+ *
+ * The three constants above are the one-sheet package, and a long row of
+ * strictness tests compares real files against them. So the rule here is that
+ * the one-sheet case must come out EXACTLY as it did when those strings were
+ * literals — not nearly, exactly. The two builders below are checked against
+ * the frozen constants at the bottom of this file, and the test suite asserts
+ * the same thing, so a change that drifts cannot reach a studio quietly.
+ *
+ * The numbering is what makes it safe: sheets take rId1..rIdN and styles takes
+ * rId(N+1), so at N=1 styles is rId2 exactly as it has always been, and sheet1
+ * stays sheet1. A second sheet is added AFTER, never in front.
+ *
+ * Every part is both in [Content_Types].xml and related from the workbook. An
+ * unreferenced part is half of the Prompt 54 bug (see WORKBOOK_RELS above);
+ * tests/xlsx-validator.js walks the whole graph.
+ */
+const WORKSHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+function contentTypesFor(sheetCount) {
+  let overrides = '';
+  for (let i = 1; i <= sheetCount; i += 1) {
+    overrides += `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="${WORKSHEET_TYPE}"/>`;
+  }
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + overrides
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + '</Types>';
+}
+
+function workbookRelsFor(sheetCount) {
+  let rels = '';
+  for (let i = 1; i <= sheetCount; i += 1) {
+    rels += `<Relationship Id="rId${i}" Type="${REL}/worksheet" Target="worksheets/sheet${i}.xml"/>`;
+  }
+  /* Styles comes LAST so the sheets keep rId1..rIdN. At one sheet that puts it
+     at rId2, which is where every existing file has it. */
+  rels += `<Relationship Id="rId${sheetCount + 1}" Type="${REL}/styles" Target="styles.xml"/>`;
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + rels + '</Relationships>';
+}
+
+/* `sheetName` may be one name or a list, one per sheet. */
 function workbookXml({ sheetName, definedNames = '' }) {
+  const names = Array.isArray(sheetName) ? sheetName : [sheetName];
+  const sheets = names
+    .map((n, i) => `<sheet name="${xmlText(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+    .join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
     + '<bookViews><workbookView/></bookViews>'
-    + `<sheets><sheet name="${xmlText(sheetName)}" sheetId="1" r:id="rId1"/></sheets>`
+    + `<sheets>${sheets}</sheets>`
     + definedNames
     + '</workbook>';
 }
 
-/* The five parts every workbook this application writes is made of. One sheet,
-   because neither report has ever wanted two and an unreferenced part is the
-   other half of the Prompt 54 bug. */
-function workbook({ sheetName, styles, sheetXml, definedNames = '' }) {
+/* One sheet: pass `sheetName` and `sheetXml` as before. Several: pass `sheets`
+   as [{ name, xml }, ...]; the first is the one the file opens on, and the one
+   any definedNames with localSheetId="0" refers to. */
+function workbook({ sheetName, styles, sheetXml, definedNames = '', sheets = null }) {
+  const parts = sheets || [{ name: sheetName, xml: sheetXml }];
+  const n = parts.length;
   return zip([
-    { name: '[Content_Types].xml', contents: CONTENT_TYPES },
+    { name: '[Content_Types].xml', contents: contentTypesFor(n) },
     { name: '_rels/.rels', contents: ROOT_RELS },
-    { name: 'xl/workbook.xml', contents: workbookXml({ sheetName, definedNames }) },
-    { name: 'xl/_rels/workbook.xml.rels', contents: WORKBOOK_RELS },
+    { name: 'xl/workbook.xml',
+      contents: workbookXml({ sheetName: parts.map((p) => p.name), definedNames }) },
+    { name: 'xl/_rels/workbook.xml.rels', contents: workbookRelsFor(n) },
     { name: 'xl/styles.xml', contents: styles },
-    { name: 'xl/worksheets/sheet1.xml', contents: sheetXml },
+    ...parts.map((p, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, contents: p.xml })),
   ]);
+}
+
+/* THE GUARD, at module load. If either builder ever stops reproducing the
+   frozen one-sheet package byte for byte, every workbook this application
+   writes is suspect, so this fails loudly at require time rather than leaving a
+   studio to find it in Excel's repair dialog. */
+if (contentTypesFor(1) !== CONTENT_TYPES) {
+  throw new Error('xlsx-sheet: contentTypesFor(1) no longer matches the frozen [Content_Types].xml');
+}
+if (workbookRelsFor(1) !== WORKBOOK_RELS) {
+  throw new Error('xlsx-sheet: workbookRelsFor(1) no longer matches the frozen workbook.xml.rels');
 }
 
 module.exports = {
   LETTERS, dateSerial, blank, text, number, dateCell, colsXml, sheet, chunkRows,
   workbook, workbookXml, CONTENT_TYPES, ROOT_RELS, WORKBOOK_RELS, xmlText,
+  contentTypesFor, workbookRelsFor,
 };

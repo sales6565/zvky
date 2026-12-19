@@ -158,15 +158,117 @@ function sheetXml(rows, { title = TITLE } = {}) {
   });
 }
 
+/* ---- THE SECOND SHEET: WHO FILED WHAT (Prompt 91 Part A item 3) ----------
+ *
+ * One line per person per day, with the four kinds of hours named and a total
+ * that is all of them. The first sheet is the studio's printed template and
+ * does not change by a byte; this sits behind it for the reader who wants to
+ * know what a day added up to without totalling a column by hand.
+ *
+ * NO NEW STYLE. The styles part is shared by both sheets and its shape is
+ * compared against a file Excel wrote (tests/xlsx-package.test.js), so adding a
+ * number format for a timestamp would put the FIRST sheet's styling at risk for
+ * the sake of the second sheet's convenience. The four slots already there do
+ * the job: bold yellow headers, the date format, 0.00 for hours, plain text for
+ * the rest.
+ *
+ * WHICH IS WHY "Submitted at" IS TEXT. There is no date-TIME format in that
+ * part, and the alternative — a bare date — would throw away the half of the
+ * value a reader actually wants, which is what time of day it was filed. Text
+ * in "YYYY-MM-DD HH:MM" sorts correctly as text, reads correctly to a person,
+ * and parses in Power Query. The header names the timezone, because a stamp
+ * with no zone on it is the kind of thing a studio argues about.
+ */
+const SUBMISSION_SHEET_NAME = 'Submissions';
+
+const SUBMISSION_COLUMNS = [
+  { key: 'date',            header: 'Date',              width: 12,          kind: 'date' },
+  { key: 'artist',          header: 'Artist',            width: 18,          kind: 'text' },
+  { key: 'department',      header: 'Department',        width: 16,          kind: 'text' },
+  { key: 'submittedAt',     header: 'Submitted at (IST)', width: 18,         kind: 'text' },
+  { key: 'projectHours',    header: 'Project hours',     width: 13,          kind: 'hours' },
+  { key: 'nonProjectHours', header: 'Non-Project hours', width: 17,          kind: 'hours' },
+  { key: 'meetingHours',    header: 'Meeting hours',     width: 14,          kind: 'hours' },
+  { key: 'leaveHours',      header: 'Leave hours',       width: 12,          kind: 'hours' },
+  { key: 'totalHours',      header: 'Total',             width: 10,          kind: 'hours' },
+];
+
+const SUB_COL = kit.LETTERS.slice(0, SUBMISSION_COLUMNS.length);
+
+/* The studio's clock, not the server's and not the reader's. The stamp in the
+   database is UTC; a studio in Chennai filing at 6:30 in the evening must not
+   read 13:00 in their own report. +05:30 is fixed — India has no daylight
+   saving — so this is an addition rather than a timezone library. */
+const IST_OFFSET_MS = ((5 * 60) + 30) * 60 * 1000;
+
+function istStamp(value) {
+  if (!value) return null;
+  const at = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(at.getTime())) return null;
+  return new Date(at.getTime() + IST_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function submissionCell(ref, column, value) {
+  if (column.key === 'submittedAt') {
+    const stamp = istStamp(value);
+    return stamp ? kit.text(ref, S.DEFAULT, stamp) : '';
+  }
+  /* Hours of zero are WRITTEN, not left blank. "0.00" in the Leave column says
+     nobody was on leave; an empty cell says nobody filled this in, and on a
+     sheet whose point is that the four columns add up to the total, the
+     difference matters. cellFor() blanks an empty string and a null, and 0 is
+     neither. */
+  return cellFor(ref, column, value);
+}
+
+function submissionsSheetXml(submissions) {
+  const last = Math.max(submissions.length + 1, 1);
+  const cols = kit.colsXml(SUBMISSION_COLUMNS.map((c) => ({ width: c.width, bestFit: true })));
+
+  const headRow = `<row r="1">${SUBMISSION_COLUMNS.map((c, i) =>
+    kit.text(`${SUB_COL[i]}1`, S.HEAD_YELLOW, c.header)).join('')}</row>`;
+
+  const chunks = kit.chunkRows(submissions, (row, index) => {
+    const r = index + 2;
+    return `<row r="${r}">${SUBMISSION_COLUMNS.map((c, i) =>
+      submissionCell(`${SUB_COL[i]}${r}`, c, row[c.key])).join('')}</row>`;
+  });
+
+  return kit.sheet({
+    dimension: `A1:${SUB_COL[SUB_COL.length - 1]}${last}`,
+    /* NO tabSelected HERE. Exactly one sheet in a workbook carries it, and it
+       is the first: two selected tabs is a grouped selection, where typing in
+       one sheet writes into both. */
+    views: '<sheetViews><sheetView workbookViewId="0"/></sheetViews>',
+    cols,
+    headRows: [headRow],
+    rowChunks: chunks,
+  });
+}
+
 /* The whole file. `rows` are already shaped and sorted by
    src/timesheet-export.js; nothing here decides what is in the report, only
-   what it looks like. */
-function build({ rows = [], title = TITLE } = {}) {
-  return kit.workbook({ sheetName: SHEET_NAME, styles: STYLES, sheetXml: sheetXml(rows, { title }) });
+   what it looks like.
+ *
+ * TWO SHEETS, and the first is unchanged. Passing one sheet to kit.workbook()
+ * produces the package it always produced, byte for byte (the kit asserts that
+ * at load); a second sheet is added after it and never in front, so sheet1.xml
+ * is still sheet1.xml and styles is still the relationship it always was. */
+function build({ rows = [], submissions = null, title = TITLE } = {}) {
+  const sheets = [{ name: SHEET_NAME, xml: sheetXml(rows, { title }) }];
+  /* OMITTED ENTIRELY when nothing is passed, rather than added empty. Every
+     caller that predates this — the format tests, the fixtures, any script —
+     keeps producing the one-sheet file it was written against. */
+  if (submissions) {
+    sheets.push({ name: SUBMISSION_SHEET_NAME, xml: submissionsSheetXml(submissions) });
+  }
+  return kit.workbook({ styles: STYLES, sheets });
 }
 
 module.exports = {
   build, sheetXml, STYLES, COLUMNS, SHEET_NAME, TITLE, STYLE_INDEX: S, round2,
+  submissionsSheetXml, SUBMISSION_COLUMNS, SUBMISSION_SHEET_NAME, istStamp,
+  SUBMISSION_HEADERS: SUBMISSION_COLUMNS.map((c) => c.header),
   HEADERS: COLUMNS.map((c) => c.header),
   WIDTHS: COLUMNS.map((c) => c.width),
 };

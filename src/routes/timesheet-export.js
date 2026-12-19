@@ -96,8 +96,11 @@ router.get('/export', async (req, res) => {
     });
   }
 
-  const { rows, people } = await exporter.rowsFor(req.user, want);
-  const file = writer.build({ rows });
+  const { rows, people, submissions } = await exporter.rowsFor(req.user, want);
+  /* TWO SHEETS (Prompt 91). The first is the studio's printed template,
+     unchanged to the byte; the second says what each person's day added up to,
+     computed from the same query rows so the two cannot disagree. */
+  const file = writer.build({ rows, submissions });
   const name = exporter.fileNameFor(want.from, want.to);
 
   /* AUDIT-LOGGED ON THE WAY OUT, and only on the way out: a refusal above
