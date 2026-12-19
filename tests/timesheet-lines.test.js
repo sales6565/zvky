@@ -288,6 +288,51 @@ test('a leave day with no line of its own', { skip: SKIP }, async (t) => {
     assert.match((await tmpl.text()).split('\n')[0], /department/);
   });
 
+  await t.test('a role that may import but not assign cannot use the column', async () => {
+    /* THE GUARD'S ONLY REACHABLE CASE, and the mutation table found it missing:
+       every other import in this suite runs as a Super Admin, who holds the
+       key, so removing the check changed nothing. Both keys default to the same
+       holders, but a Super Admin can take users.assign_department off a role in
+       role groups and leave Bulk Upload Users on it — and then the column must
+       be refused rather than quietly obeyed. */
+    const role = 'coordinator';
+    const current = (await api(server.base, `/permissions/roles/${role}`, { token }))
+      .body.role.permissions.map((p) => p.key);
+    const without = [...new Set([...current, 'user.bulk_upload', 'user.add'])]
+      .filter((k) => k !== 'users.assign_department');
+    const saved = await api(server.base, `/permissions/roles/${role}`, { token,
+      method: 'PUT', body: { permissions: without } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body).slice(0, 200));
+
+    const importer = (await api(server.base, '/users', { token, method: 'POST', body: {
+      name: 'Importer', email: 'importer@tsl.test', password: PASSWORD, role } })).body.user;
+    assert.ok(importer, 'the importer account was created');
+    const theirToken = (await api(server.base, '/auth/login', { method: 'POST', body: {
+      email: 'importer@tsl.test', password: PASSWORD } })).body.token;
+
+    const rows = [
+      'name,email,role,reports_to_email,project,department,password',
+      'Refused Name,refused@tsl.test,game_artist,,,Game Art,',
+    ].join('\n');
+    const form = new FormData();
+    form.append('file', new Blob([rows], { type: 'text/csv' }), 'users.csv');
+    const res = await fetch(`${server.base}/users/bulk`, {
+      method: 'POST', headers: { Authorization: `Bearer ${theirToken}` }, body: form });
+    const body = await res.json();
+
+    const refusal = (body.errors || []).find((e) => e.column === 'department');
+    assert.ok(refusal, `expected the column to be refused, got ${JSON.stringify(body.errors)}`);
+    assert.match(refusal.message, /not allowed to put people in departments/);
+
+    const list = (await api(server.base, '/users', { token })).body.users;
+    const made = list.find((u) => u.name === 'Refused Name');
+    if (made) assert.equal(made.departmentName, null, 'and nobody gained one anyway');
+
+    /* Put the role back, so later cases read the studio's own defaults. */
+    await api(server.base, `/permissions/roles/${role}`, { token, method: 'PUT',
+      body: { permissions: current } });
+  });
+
   await t.test('the audit script explains the reconstructed day', async () => {
     const env = { ...process.env,
       DB_HOST: cfg.host, DB_PORT: String(cfg.port), DB_USER: cfg.user,
