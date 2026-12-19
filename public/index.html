@@ -15446,10 +15446,39 @@ async function openDrawer(id){
   if(document.getElementById('d_rounds')){
     api(`/assets/${id}/worklog`).then(({ work })=>{
       const el = document.getElementById('d_rounds');
-      if(el && work.rounds.length > 1){
+      if(!el) return;
+      if(work.rounds.length > 1){
         el.textContent = work.rounds
           .map(r=>`Round ${r.round}: ${fmtDuration(r.seconds)}`)
           .concat(`Total: ${fmtDuration(work.totalSeconds)}`).join(' · ');
+      }
+      /* WHY A STRETCH INTO THE EVENING IS WORTH LESS THAN THE CLOCK (Prompt 90).
+       *
+       * The question this panel gets asked: somebody started at half past six
+       * and stopped at a quarter to eight, so why does it say fifty minutes?
+       * Shown only for a round that actually ran past the cutoff, so a studio
+       * whose work all happens in the day never reads a word about a rule that
+       * has not touched it — and shown even when the evening earned NOTHING,
+       * because that is precisely the case somebody reports as a bug.
+       *
+       * Its own line rather than appended to the round list, which already
+       * runs long on a multi-round asset, and after it so the figures stay
+       * first. */
+      const crossed = work.rounds.filter(r=>r.crossedCutoff);
+      const after = document.getElementById('d_eveningNote');
+      if(after) after.remove();
+      /* The label is null when the page has no cutoff to name, which is the one
+         case this sentence cannot be written honestly — "Counted until null" is
+         worse than saying nothing. */
+      const cutoff = eveningCutoffLabel();
+      if(crossed.length && cutoff && state.presence && state.presence.enabled){
+        const earned = crossed.reduce((n,r)=>n + (Number(r.eveningSeconds)||0), 0);
+        const note = document.createElement('div');
+        note.id = 'd_eveningNote';
+        note.className = 'worklog-note';
+        note.textContent = `Counted until ${cutoff}, then only while Forge was open`
+          + ` (${fmtDuration(earned)} counted).`;
+        el.insertAdjacentElement('afterend', note);
       }
     }).catch(()=>{});
   }

@@ -199,6 +199,52 @@ async function absentWindows(db, userId, fromMs, toMs, settings = presenceSettin
  */
 const MAX_SPAN_DAYS = 400;
 
+/* THE EVENING ITSELF, over a span — the windows presence has a say in, whether
+ * or not anybody was present in them.
+ *
+ * NOT the same thing as unattendedWindows() below, which answers "which parts
+ * of the evening does nobody get credit for". This answers "which parts are the
+ * evening at all", and it exists so a screen can say how much of a stretch was
+ * credited by the rule rather than unconditionally:
+ *
+ *     evening counted = counted(span) - counted(span, with the evening removed)
+ *
+ * Both terms go through the ONE counting function, so the figure is a
+ * difference between two answers it already gives rather than a second opinion
+ * about the same minutes. No database: the evening is a schedule and a setting,
+ * and who was in it is the other function's question.
+ *
+ * Nothing before the effective-from moment is in it, for the reason spelled out
+ * at length in unattendedWindows(): the rule did not exist then, and the hour
+ * the override adds to the studio's day is taken back there rather than
+ * credited.
+ */
+function eveningWindows(startMs, endMs, {
+  schedule = workSchedule.trackingWindow(),
+  settings = presenceSettings.current(),
+} = {}) {
+  if (!settings.enabled || !settings.effectiveFrom) return [];
+  const armedAt = new Date(settings.effectiveFrom).getTime();
+  if (!Number.isFinite(armedAt)) return [];
+  const from = Number(startMs);
+  const to = Number(endMs);
+  if (!(to > from)) return [];
+
+  const firstDay = workingTime.istPartsOf(from).day;
+  const lastDay = workingTime.istPartsOf(to).day;
+  if (lastDay - firstDay > MAX_SPAN_DAYS) return [];
+
+  const out = [];
+  for (let day = firstDay; day <= lastDay; day += 1) {
+    const window = windowOnDay(day, schedule, settings);
+    if (!window) continue;
+    const a = Math.max(window[0], from, armedAt);
+    const b = Math.min(window[1], to);
+    if (b > a) out.push({ from: a, to: b });
+  }
+  return out;
+}
+
 async function unattendedWindows(db, userId, startMs, endMs, {
   schedule = workSchedule.trackingWindow(),
   settings = presenceSettings.current(),
@@ -305,6 +351,7 @@ function schedule(db, logLine = console.log) {
 
 module.exports = {
   RETENTION_DAYS, SWEEP_HOURS,
-  windowOnDay, windowFor, record, intervalsFor, absentWindows,
+  windowOnDay,
+  eveningWindows, windowFor, record, intervalsFor, absentWindows,
   unattendedWindows, unattendedIndex, sweep, schedule,
 };

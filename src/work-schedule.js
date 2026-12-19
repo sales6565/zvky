@@ -196,10 +196,57 @@ const numberOrNull = (v) => (v === null || v === undefined ? null : Number(v));
  * src/working-time.js. */
 function namedEntries() {
   try {
-    return require('./recording-hours').entriesForSchedule();
+    return extendedForEvening(require('./recording-hours').entriesForSchedule());
   } catch (err) {
     return null;
   }
+}
+
+/* THE EVENING RULE HAS TO REACH THE NAMED WINDOWS TOO (Prompt 90).
+ *
+ * This is the fix for a defect that made the whole rule inert, and the way it
+ * hid is worth writing down. recordingEndFor() below extends `dayEnd` from the
+ * studio's 19:00 to the rule's 20:00, and every screen duly reported 20:00 —
+ * but src/working-time.js's spansOn() prefers `entries` over the four time
+ * pairs WHENEVER it is an array, and `entries` still ended at 19:00. So the
+ * clock went on stopping at seven while the setting said eight, and a timer
+ * running 18:30 to 19:45 was credited 30 minutes with the rule armed and
+ * presence recorded, exactly as it would have been with the rule off. Both
+ * figures looked plausible; only comparing them against a hand-worked answer
+ * showed it. Any migrated deployment has seeded windows, so this was not an
+ * edge case — it was every studio.
+ *
+ * WHICH WINDOWS MOVE. Only the ones that END at the studio's day end, and only
+ * recording windows. A lunch blackout is not a day end, and a Saturday that
+ * stops at five o'clock keeps its own shape rather than gaining an evening the
+ * studio never asked about — the rule lengthens the normal end of the day, not
+ * every day's end. A window declared as crossing midnight is left alone, since
+ * "later than its end" is not a statement with one meaning there.
+ *
+ * Applied in namedEntries(), which is the ONE place both current() and
+ * trackingWindow() read, because two functions publishing the studio's hours
+ * differently is exactly how a screen ends up disagreeing with the clock.
+ */
+function extendedForEvening(entries) {
+  if (!Array.isArray(entries) || !entries.length) return entries;
+  let end = null;
+  try {
+    const presence = require('./presence-settings');
+    if (!presence.effectiveAt()) return entries;
+    end = Number(presence.current().dayEndMin);
+  } catch { return entries; }
+  if (!Number.isInteger(end)) return entries;
+
+  const recording = entries.filter((e) => e.type === 'recording' && e.enabled !== false);
+  if (!recording.length) return entries;
+  const dayEnd = Math.max(...recording.map((e) => Number(e.end)));
+  /* Never shortens the day, the same promise recordingEndFor() makes. */
+  if (!Number.isFinite(dayEnd) || end <= dayEnd) return entries;
+
+  return entries.map((e) => (
+    e.type === 'recording' && e.enabled !== false && !e.spansMidnight && Number(e.end) === dayEnd
+      ? { ...e, end }
+      : e));
 }
 
 /* The days the studio has declared shut, for working-time.js.

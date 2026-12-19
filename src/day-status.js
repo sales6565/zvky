@@ -366,7 +366,24 @@ function countedMsByDay(startMs, endMs, { schedule = workSchedule.trackingWindow
   if (!windows.length) return gross;
   const byDay = new Map(gross.byDay);
   let total = gross.total;
-  for (const w of windows) {
+  /* MERGED FIRST, because the loop below subtracts each window's intersection
+     INDEPENDENTLY and two windows that overlap would take the shared minutes
+     out twice.
+   *
+   * It is not hypothetical. windowsForSpan() appends the evening rule's
+   * unattended stretches (Prompt 90) to the day's leave windows, and a
+   * second-half leave running past seven o'clock on an evening nobody was
+   * present overlaps them exactly. A timer 17:00-20:00 with leave 18:00-19:15
+   * and nobody present 19:00-20:00 answered 0 where the union answers 60, and
+   * the Math.max(0, ...) floor below is what hid it in the obvious cases: the
+   * error only becomes visible when enough time is left over to show it.
+   *
+   * Merging makes the contract what every caller already assumed it was —
+   * "subtract the time inside ANY of these windows" — rather than a sum over a
+   * list that happens to be disjoint today. */
+  const merged = workingTime.merge(windows.map((w) => [Number(w.from), Number(w.to)]))
+    .map(([from, to]) => ({ from, to }));
+  for (const w of merged) {
     const from = Math.max(Number(startMs), w.from);
     const to = Math.min(Number(endMs), w.to);
     if (to <= from) continue;

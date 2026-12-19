@@ -1543,6 +1543,75 @@ async function cutover(db) {
   return { at: at ? new Date(at).toISOString() : null, date, legacyRows, mixed: legacyRows > 0 };
 }
 
+/* HOW MUCH OF A ROUND WAS CREDITED BY THE EVENING RULE (Prompt 90 Part D).
+ *
+ * The question a reader actually asks of this panel: somebody started at half
+ * past six and stopped at a quarter to eight, so why does it say fifty minutes?
+ * The answer is that after seven o'clock only the minutes with Forge open
+ * count — and a panel that shows the figure without the reason invites somebody
+ * to report it as a bug.
+ *
+ * NOT CACHED, DELIBERATELY. work_sessions.seconds is a cache of countedSeconds()
+ * and it has to be rewritten whenever a leave is marked over a span it covers
+ * (see day-status's recount). A second cached column beside it would be a
+ * second thing to keep in step, and the day it fell behind the panel would
+ * explain a figure with a number that was no longer true. This is computed when
+ * a panel is opened, for ONE asset, from current state — which is cheap because
+ * nothing else calls it and bounded because an asset has as many sessions as it
+ * has, not as many as the studio does.
+ *
+ * THE SUBTRACTION IS THE DEFINITION. Each session is counted twice through the
+ * same function — once as it really is, once with the whole evening removed —
+ * and the difference is what the evening contributed. There is no second
+ * opinion about a minute anywhere in here.
+ */
+async function eveningByRound(db, assetId) {
+  /* Required here rather than at the top, the same way unattendedIndex is
+     reached above: src/presence.js requires src/work-schedule.js, which this
+     file is in the middle of, and a cycle at load time is the kind of thing
+     that works until the order of two requires changes. */
+  const presence = require('./presence');
+  const presenceSettings = require('./presence-settings');
+  const settings = presenceSettings.current();
+  const byRound = new Map();
+  /* Nothing to explain when the rule is not in force, and no query either. */
+  if (!settings.enabled || !settings.effectiveFrom) return byRound;
+
+  const dayStatus = require('./day-status');
+  const { rows } = await askStamped(db, (stamp) =>
+    `SELECT round, user_id, ${AGE('started_at')} AS start_age, ${AGE(stamp())} AS end_age
+       FROM work_sessions WHERE asset_id = $1 ORDER BY round, started_at`,
+  [assetId], { rows: [] });
+
+  const now = Date.now();
+  for (const row of rows) {
+    const startedAt = instantFromAge(row.start_age, now);
+    const endedAt = instantFromAge(row.end_age, now);
+    if (!(endedAt > startedAt)) continue;
+
+    const evening = presence.eveningWindows(startedAt, endedAt, { settings });
+    if (!evening.length) continue;              // the session missed the evening
+
+    const windows = await dayStatus
+      .windowsForSpan(db, row.user_id, startedAt, endedAt).catch(() => []);
+    const counted = dayStatus.countedSeconds(startedAt, endedAt,
+      { schedule: schedule(), windows });
+    const withoutEvening = dayStatus.countedSeconds(startedAt, endedAt,
+      { schedule: schedule(), windows: windows.concat(evening) });
+
+    const round = Number(row.round) || 0;
+    const sum = byRound.get(round) || { eveningSeconds: 0, crossedCutoff: false };
+    sum.eveningSeconds += Math.max(0, counted - withoutEvening);
+    /* CROSSING IS WHAT MAKES THE NOTE WORTH SHOWING, not the figure. A stretch
+       that ran into the evening and earned nothing there — the person closed
+       the laptop at seven — is exactly the case a reader queries, and it has
+       eveningSeconds of zero. */
+    sum.crossedCutoff = true;
+    byRound.set(round, sum);
+  }
+  return byRound;
+}
+
 // The summary a screen needs: the stamps, the elapsed total, and the per-round
 // breakdown. A round still open counts up to now — that is elapsed-so-far, not
 // a clock, and nothing on screen ticks it.
@@ -1571,10 +1640,19 @@ async function summary(db, assetId, assignmentId, assigneeId) {
             MIN(CASE WHEN ended_at IS NULL THEN user_id END) AS open_user_id
        FROM work_sessions WHERE asset_id = $1 GROUP BY round ORDER BY round`,
   [assetId], { rows: [] });
+  /* Per round, how much of it the evening rule credited — see eveningByRound.
+     An empty map when the rule is not in force, which is the ordinary case and
+     costs no query. */
+  const evening = await eveningByRound(db, assetId).catch(() => new Map());
   const rounds = rows.map((r) => ({
     round: Number(r.round),
     seconds: (Number(r.seconds) || 0)
       + (addLive ? liveSeconds(r.open_age, Date.now(), liveIdx.get(r.open_user_id) || []) : 0),
+    /* Both, because the two say different things: whether the round ran into
+       the evening at all, and how much it earned there. Zero with crossed true
+       is a real answer — the person stopped at seven. */
+    eveningSeconds: (evening.get(Number(r.round)) || {}).eveningSeconds || 0,
+    crossedCutoff: Boolean((evening.get(Number(r.round)) || {}).crossedCutoff),
     startedAt: r.started_at || null,
     // An open round has no submit stamp yet. Reporting MAX(ended_at) there
     // would hand back the end of some earlier closed row in the same round,
@@ -1881,6 +1959,10 @@ module.exports = {
   liveLeaveIndex,
   heldAnyFor,
   summary, totalsFor, roundsFor, pauseOverdue, resumeOverdue, scheduleAutoPause, nextOpening,
+  /* Prompt 90: how much of a round the evening rule credited, which the
+     asset panel explains. Exported so a test can ask it directly rather
+     than inferring it from a rendered sentence. */
+  eveningByRound,
   openSession, openForUser, currentRound, available, cutover, dayTotalFor, recordedFor,
   /* Prompt 81: which assets a person's clock touched on one day. The Time
      Sheet's asset list is built from it, so it is deliberately defined beside
