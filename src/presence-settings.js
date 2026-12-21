@@ -118,6 +118,37 @@ function effectiveAt(at = Date.now()) {
   return Number(at) >= new Date(cache.effectiveFrom).getTime();
 }
 
+/* IS THE LONGER RECORDING DAY IN FORCE (Prompt 92)?
+ *
+ * THE DATE ALONE, not the switch. `dayEndMin` and `effectiveFrom` are this
+ * module's two fields for the studio's longer day — Prompt 92 reuses them
+ * rather than adding a second pair that could disagree — and they now carry two
+ * jobs that are deliberately separate:
+ *
+ *   effectiveFrom   from this date the recording day ends at dayEndMin (20:00)
+ *                   on every working day. This is a SCHEDULE fact, and both the
+ *                   evening rule and the personal daily stop are built on it.
+ *   enabled         whether 19:00-20:00 counts only while Forge is open. A
+ *                   gating rule ON TOP of the longer day, and nothing else.
+ *
+ * WHY THEY ARE SPLIT, stated because it reads as a loosening and is not: the
+ * day end used to be gated on `enabled` too, which meant the only way to have a
+ * 20:00 day was to have the presence rule as well. The owner's studio works
+ * until 20:00 whether or not anybody is checking who is at their desk, and the
+ * personal daily stop needs the longer day to have anything to stop inside. So
+ * the date says how long the day is; the switch says what the evening is worth.
+ *
+ * THE CONSEQUENCE, WHICH THE OWNER MUST KNOW: with the date set and the switch
+ * off, 19:00 to 20:00 counts for everybody with a timer running. That is the
+ * old unconditional behaviour applied to a longer day, not a new rule — but it
+ * is an hour a day of counted time, so the two belong on from the same date.
+ * The Settings screen says so, and so does the README.
+ */
+function dayEndEffectiveAt(at = Date.now()) {
+  if (!cache.effectiveFrom) return false;
+  return Number(at) >= new Date(cache.effectiveFrom).getTime();
+}
+
 /* THE SAME SHAPE EVERY OTHER SETTINGS MODULE HERE ANSWERS IN — { ok, status,
    errors } — so the routes stay interchangeable and a reader of one knows the
    others. A second convention for one module is how a route ends up reading a
@@ -209,5 +240,5 @@ function summarise(s = cache) {
 
 module.exports = {
   DEFAULTS, LIMITS,
-  load, isLoaded, current, effectiveAt, validate, save, summarise,
+  load, isLoaded, current, effectiveAt, dayEndEffectiveAt, validate, save, summarise,
 };

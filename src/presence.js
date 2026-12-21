@@ -250,7 +250,18 @@ async function unattendedWindows(db, userId, startMs, endMs, {
   settings = presenceSettings.current(),
 } = {}) {
   if (!userId) return [];
-  if (!settings.enabled || !settings.effectiveFrom) return [];
+  /* THE DATE, NOT THE SWITCH, GATES THIS ONE (Prompt 92). Two subtractions live
+     in the loop below and they answer to different settings:
+
+       before the effective moment   the hour the longer day ADDED is taken back
+       at or after it                presence decides, if the switch is on
+
+     The first has to run on the date alone, because Prompt 92 lets the date
+     lengthen the recording day without the presence rule. Left gated on
+     `enabled`, setting the date with the switch off would silently credit
+     19:00-20:00 to every historical evening — the exact defect the note below
+     describes, reintroduced through the other setting. */
+  if (!settings.effectiveFrom) return [];
   const armedAt = new Date(settings.effectiveFrom).getTime();
   if (!Number.isFinite(armedAt)) return [];
   const from = Number(startMs);
@@ -297,9 +308,12 @@ async function unattendedWindows(db, userId, startMs, endMs, {
 
     /* AT OR AFTER IT: presence decides, and the clip at armedAt is the "split a
        session spanning the moment" the brief asks for — expressed as a clip
-       rather than a special case, because they are the same statement. */
+       rather than a special case, because they are the same statement.
+       Only while the switch is on: with the date set and the switch off the
+       studio simply records until eight, and nothing about the evening is
+       conditional. */
     const postStart = Math.max(a, armedAt);
-    if (b > postStart) {
+    if (settings.enabled && b > postStart) {
       for (const [s, e] of await absentWindows(db, userId, postStart, b, settings)) {
         out.push({ from: s, to: e });
       }
@@ -316,7 +330,9 @@ async function unattendedIndex(db, userIds, startMs, endMs, opts = {}) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   if (!ids.length) return index;
   const settings = opts.settings || presenceSettings.current();
-  if (!settings.enabled || !settings.effectiveFrom) return index;
+  /* The same gate as unattendedWindows(), which this fans out to: the
+     historical take-back is owed whether or not the switch is on. */
+  if (!settings.effectiveFrom) return index;
   for (const id of ids) {
     const windows = await unattendedWindows(db, id, startMs, endMs, { ...opts, settings });
     if (windows.length) index.set(id, windows);

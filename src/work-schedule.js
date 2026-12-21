@@ -227,26 +227,70 @@ function namedEntries() {
  * trackingWindow() read, because two functions publishing the studio's hours
  * differently is exactly how a screen ends up disagreeing with the clock.
  */
+const EVENING_WEEKDAYS = [1, 2, 3, 4, 5];
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+
+/* Which weekdays does this entry cover? An absent or empty day list means every
+   day, which is what the table stores by default — the same reading
+   working-time.js's appliesOn() uses, and it has to be the same or a window
+   would be extended on a day the clock does not open it on. */
+function daysOf(entry) {
+  const days = entry.daysOfWeek;
+  return Array.isArray(days) && days.length ? days : EVERY_DAY;
+}
+
 function extendedForEvening(entries) {
   if (!Array.isArray(entries) || !entries.length) return entries;
   let end = null;
   try {
     const presence = require('./presence-settings');
-    if (!presence.effectiveAt()) return entries;
+    /* The same gate as recordingEndFor() below, and it has to be the same one:
+       a day whose `dayEnd` said 20:00 while its named windows still ended at
+       19:00 is exactly the defect Prompt 90 shipped with. */
+    if (!presence.dayEndEffectiveAt()) return entries;
     end = Number(presence.current().dayEndMin);
   } catch { return entries; }
   if (!Number.isInteger(end)) return entries;
 
-  const recording = entries.filter((e) => e.type === 'recording' && e.enabled !== false);
-  if (!recording.length) return entries;
-  const dayEnd = Math.max(...recording.map((e) => Number(e.end)));
-  /* Never shortens the day, the same promise recordingEndFor() makes. */
-  if (!Number.isFinite(dayEnd) || end <= dayEnd) return entries;
+  const movable = (e) => e.type === 'recording' && e.enabled !== false && !e.spansMidnight;
 
-  return entries.map((e) => (
-    e.type === 'recording' && e.enabled !== false && !e.spansMidnight && Number(e.end) === dayEnd
-      ? { ...e, end }
-      : e));
+  /* The latest recording end on each weekday, asked day by day rather than once
+     across the studio. A single global maximum was the earlier reading, and it
+     left exactly the day the owner asked about standing: a Friday window ending
+     at 19:00 beside a Monday-to-Thursday one ending at 20:00 is not the
+     maximum, so it was skipped and Friday went on closing an hour early while
+     every other weekday moved. */
+  const lastEnd = new Map();
+  for (const d of EVENING_WEEKDAYS) {
+    const ends = entries.filter((e) => movable(e) && daysOf(e).includes(d))
+      .map((e) => Number(e.end))
+      .filter((v) => Number.isFinite(v));
+    if (ends.length) lastEnd.set(d, Math.max(...ends));
+  }
+
+  const out = [];
+  let moved = false;
+  for (const e of entries) {
+    /* The weekdays on which THIS window is the last one of the day and the day
+       is short. Only those move: a studio recording 09:30-13:00 and 14:00-19:00
+       gains its evening on the afternoon window, not on the morning one. */
+    const targets = movable(e)
+      ? daysOf(e).filter((d) => lastEnd.has(d) && lastEnd.get(d) === Number(e.end) && lastEnd.get(d) < end)
+      : [];
+    if (!targets.length) { out.push(e); continue; }
+    moved = true;
+
+    const rest = daysOf(e).filter((d) => !targets.includes(d));
+    if (!rest.length) { out.push({ ...e, end }); continue; }
+    /* SPLIT, rather than move the window wholesale. A window covering Monday to
+       Saturday that is the last of the day on both gains an evening on the five
+       weekdays the rule names and keeps its own shape on the Saturday, which is
+       the promise the rule makes: it lengthens the normal end of the working
+       week, not every day the studio happens to open. */
+    out.push({ ...e, daysOfWeek: targets, end });
+    out.push({ ...e, daysOfWeek: rest });
+  }
+  return moved ? out : entries;
 }
 
 /* The days the studio has declared shut, for working-time.js.
@@ -442,12 +486,22 @@ function timesheetWindow() {
  */
 /* THE EVENING RULE'S END OF DAY, APPLIED HERE AND NOWHERE ELSE (Prompt 90).
  *
- * The studio's recording day ends at 19:00 (day_end_min, 1140). The evening
- * rule moves that to 20:00 so a timer can run into the last hour and be
- * credited for the minutes Forge was open — but ONLY while the rule is in
- * force. Writing 1200 into work_schedule instead would move the boundary for
- * every reader the moment it was saved, switch off, and quietly credit an extra
- * unconditional hour to everybody.
+ * The studio's recording day ends at 19:00 (day_end_min, 1140). The longer day
+ * moves that to 20:00 so a timer can run into the last hour — from the
+ * effective-from DATE, and from the date alone (Prompt 92). Which is a change
+ * worth stating against what this comment used to say: it said the move lasted
+ * only while the evening rule was in force, and warned that a plain 1200 in
+ * work_schedule would "quietly credit an extra unconditional hour to
+ * everybody". That warning is now the documented consequence rather than a
+ * danger averted. With the date set and the presence switch off, 19:00 to 20:00
+ * counts for everyone with a timer running.
+ *
+ * It is written down here, in the Settings screen and in the README because it
+ * is the one way this can surprise an owner. The reason it is nevertheless
+ * right: the studio works until eight whether or not anybody is checking who is
+ * at their desk, and Prompt 92's personal daily stop needs the longer day to
+ * have anything to stop inside. The two settings belong on from the same date,
+ * and the screen says so.
  *
  * So it is an override on the one object the clock already reads, rather than a
  * second place to ask when the day ends. isRecording(), stopsAt(), resumesAt(),
@@ -460,18 +514,26 @@ function timesheetWindow() {
  * recorded. Prompt 85's measure switch is deliberately kept off the Time Sheet
  * for the same reason; this is the same line in the same place.
  *
- * NOT APPLIED TO NAMED RECORDING WINDOWS either. When a studio has named its
- * own windows, spansOn() builds the day from those and never reads dayEnd, so
- * an override here would be a setting that silently did nothing. Such a studio
- * extends its last window instead — the same edit, in the place it already
- * makes it. Said in the Settings screen rather than left to be found.
+ * NAMED RECORDING WINDOWS ARE MOVED TOO, by extendedForEvening() above, and
+ * this paragraph used to say the opposite. It claimed a studio with named
+ * windows had to extend its last window by hand, because spansOn() builds the
+ * day from `entries` and never reads dayEnd — all true, and the conclusion
+ * drawn from it was that an override here would do nothing for such a studio,
+ * so it should not try. What the reasoning missed is that the migration seeds
+ * named windows for EVERY studio, so "such a studio" was all of them, and the
+ * setting moved a number the clock did not read. The two functions now move the
+ * same day end from the same gate; see the note on extendedForEvening().
  *
  * REQUIRED LAZILY because src/presence-settings.js is a settings mirror like
  * this one and the two load in an order this module does not choose. */
 function recordingEndFor(dayEnd) {
   try {
     const presence = require('./presence-settings');
-    if (!presence.effectiveAt()) return dayEnd;
+    /* THE DATE, NOT THE SWITCH (Prompt 92). The longer recording day is a
+       schedule fact that both the evening rule and the personal daily stop are
+       built on; `enabled` governs only whether the evening is presence-gated.
+       See dayEndEffectiveAt() for why the two are separate. */
+    if (!presence.dayEndEffectiveAt()) return dayEnd;
     const end = Number(presence.current().dayEndMin);
     /* NEVER SHORTENS THE DAY. The rule exists to let the evening be recorded
        conditionally, not to stop recording earlier than the studio asked for. */
