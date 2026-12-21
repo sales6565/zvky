@@ -632,16 +632,19 @@ function resumesAt(ms, schedule) {
  * copy of it and the audit script all get the same answer.
  *
  *   schedule    the tracking window, as trackingWindow() gives it
- *   day         the IST day index (istPartsOf(...).day)
- *   anchorMs    the instant of their first start
+ *   anchorAt    the instant of their first start; the DAY IS DERIVED FROM IT,
+ *               so there is no way to pass a day and an anchor that disagree
  *   requiredMs  what the day asks of them — 0 means nothing is owed
  *
  * Returns null when the studio is shut that day or nothing is owed, and
- * otherwise { at, anchorAt, countedMs, requiredMs, capped }.
+ * otherwise { at, anchorAt, countedMs, requiredMs, capped, day }.
  */
-function personalDayEnd(schedule, day, anchorMs, requiredMs) {
+function personalDayEnd(schedule, anchorAt, requiredMs) {
   const need = Number(requiredMs);
   if (!Number.isFinite(need) || need <= 0) return null;
+  const anchorMs = Number(anchorAt);
+  if (!Number.isFinite(anchorMs)) return null;
+  const day = istPartsOf(anchorMs).day;
   const spans = spansOn(day, schedule);
   if (!spans.length) return null;                       // shut: no rule to apply
 
@@ -660,7 +663,7 @@ function personalDayEnd(schedule, day, anchorMs, requiredMs) {
          so the stop is that many milliseconds into it — which is the exact
          instant, not the end of the span it falls in. */
       const at = spanFrom + left;
-      return { at, anchorAt: anchor, countedMs: need, requiredMs: need, capped: false };
+      return { at, anchorAt: anchor, countedMs: need, requiredMs: need, capped: false, day };
     }
     left -= have;
   }
@@ -673,6 +676,7 @@ function personalDayEnd(schedule, day, anchorMs, requiredMs) {
     countedMs: need - left,
     requiredMs: need,
     capped: true,
+    day,
   };
 }
 
