@@ -233,7 +233,16 @@ const SINCE_SNAPSHOT = [MANAGE, 'settings.email_delivery', 'report.remind', 'set
   /* SEEING THE ON SITE EMPLOYEES TAB (Prompt 84) — the only new key that
      prompt needed, since followup.mark_onsight already governs marking and
      followup.mark_past_dates already governs past dates. */
-  'onsite.view'];
+  'onsite.view',
+  /* KEEPING RECORDING PAST THE DAILY REQUIRED HOURS (Prompt 92). Super Admin
+     only, danger-flagged, and the first key in this list that is an EXEMPTION
+     rather than an ability — which is why it belongs with the strictest rather
+     than the mildest of them. Holding it reopens, for one person, exactly the
+     overcounting the daily stop was armed to end: their timers run to the close
+     of the recording day and every hour past the requirement is counted. A
+     studio will have somebody whose evening genuinely is work, so it is
+     grantable; what it must not be is quiet. */
+  'timer.beyond_daily_hours'];
 
 /* THE KEYS THAT ARE DELIBERATELY NOT SUPER-ADMIN-ONLY, listed separately so
  * each exception is argued rather than hidden in the list above.

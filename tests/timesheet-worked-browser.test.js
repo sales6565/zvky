@@ -208,6 +208,20 @@ test('an asset handed on is still in the artist\'s Time Sheet', { skip: SKIP }, 
        time, which is the most expensive thing any suite here does, and patience
        costs nothing on an idle machine. It masks nothing now that the click is
        guaranteed to have landed: the selector still has to appear. */
+    /* THE WEEK CONTAINING DAY, NAVIGATED TO (and this suite failed every Monday
+       without it).
+       
+       DAY is deliberately a day that is OVER — see the note above the picker —
+       which on any weekday but Monday is earlier in the SAME week, so the
+       Timesheet opening on the current week happened to show it. On a Monday it
+       is last Friday, in the PREVIOUS week, and the Add button the wait is
+       looking for is simply not on the screen: the figure was never wrong, the
+       week was. Ninety seconds later the suite reported a timeout against a
+       page that was working perfectly.
+       
+       tsState.date is what renderTimesheet() reads, so setting it and
+       re-rendering is exactly what the back arrow does. */
+    await page.evaluate((d) => { tsState.date = d; renderTimesheet(); }, DAY);
     await page.waitForSelector(`.ts-add[data-day="${DAY}"]`, { timeout: 90000 });
     await page.click(`.ts-add[data-day="${DAY}"]`);
     await page.waitForSelector('#tl_asset', { state: 'visible', timeout: 45000 });

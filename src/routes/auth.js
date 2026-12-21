@@ -357,12 +357,25 @@ router.get('/me', authenticate, async (req, res) => {
        who was online — that is Part E's read, behind its own key. */
     presence: (() => {
       const ps = require('../presence-settings').current();
+      const dayEndMin = require('../work-schedule').trackingWindow().dayEnd;
       return {
         enabled: require('../presence-settings').effectiveAt(),
         cutoffMin: ps.cutoffMin,
-        dayEndMin: require('../work-schedule').trackingWindow().dayEnd,
+        dayEndMin,
         requireActivity: ps.requireActivity,
         activityMinutes: ps.activityMinutes,
+        /* IS THE EVENING RUNNING AT THIS MOMENT? Added in Prompt 92 because the
+           page was working it out for itself: it rebuilt the IST minute from the
+           browser's clock and compared it with the two figures above, which is
+           schedule arithmetic in the one block that is not allowed to hold any
+           (tests/start-of-day.test.js pins that, and it had been failing since
+           Prompt 90 put the sum there). The server owns the clock, the timezone
+           and the window; the page renders a boolean that this poll refreshes
+           every twenty seconds. */
+        activeNow: (() => {
+          const minute = require('../working-time').istPartsOf(Date.now()).minute;
+          return minute >= Number(ps.cutoffMin) && minute < Number(dayEndMin);
+        })(),
       };
     })(),
     /* THE PERSONAL DAILY STOP, on the same poll (Prompt 92).

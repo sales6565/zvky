@@ -101,6 +101,14 @@ test('the catalogue covers the groups that were asked for', () => {
        would have put "may issue a credential that edits the studio" and "may
        issue one that reads it" under one heading on the permissions screen,
        which is the sort of tidiness that loses somebody a studio. */
+    /* TIMERS is its own group for one key (Prompt 92), and a group of one is
+       worth arguing. The key is an EXEMPTION from the daily stop rather than an
+       ability, and the two headings it could otherwise have sat under both read
+       as the wrong thing: under Time Sheet it would look like a filing
+       permission, and under Settings / Admin like a switch somebody flips for
+       the studio when it is a standing exception for one person. A row of its
+       own says what it is. A second timer key will have somewhere to live. */
+    'Timers',
     'Reporting API',
     'Dev & QA Integration', 'Settings / Admin',
   ]);
@@ -112,7 +120,7 @@ test('the catalogue covers the groups that were asked for', () => {
     project: 'Project Management', client: 'Client Management', report: 'Reports',
     timesheet: 'Time Sheet', chat: 'Chat', pnl: 'Profit & Loss',
     outsource: 'Outsourcing', integration: 'Dev & QA Integration', settings: 'Settings / Admin',
-    api: 'Reporting API',
+    api: 'Reporting API', timer: 'Timers',
   };
   for (const p of catalog.ALL) {
     const expected = PREFIX_GROUP[p.key.split('.')[0]];

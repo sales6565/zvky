@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 371
+# roles: 60   routes: 373
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -304,6 +304,7 @@ write routes:
   PUT /api/admin/settings/auth = yes
   PUT /api/admin/settings/chat-group-limit = yes
   PUT /api/admin/settings/chat-policy = yes
+  PUT /api/admin/settings/daily-stop = yes
   PUT /api/admin/settings/departments = yes
   PUT /api/admin/settings/freelancer-stage = yes
   PUT /api/admin/settings/holidays/:id = yes
@@ -573,6 +574,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -842,6 +844,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -1111,6 +1114,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -1380,6 +1384,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -1649,6 +1654,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -1918,6 +1924,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -2187,6 +2194,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -2456,6 +2464,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -2725,6 +2734,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -2994,6 +3004,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -3263,6 +3274,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -3532,6 +3544,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -3801,6 +3814,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -4070,6 +4084,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -4339,6 +4354,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -4608,6 +4624,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -4877,6 +4894,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -5146,6 +5164,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -5415,6 +5434,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -5684,6 +5704,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -5953,6 +5974,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -6222,6 +6244,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -6491,6 +6514,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -6760,6 +6784,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -7029,6 +7054,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -7298,6 +7324,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -7567,6 +7594,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -7836,6 +7864,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -8105,6 +8134,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -8374,6 +8404,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -8643,6 +8674,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -8912,6 +8944,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -9181,6 +9214,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -9450,6 +9484,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -9719,6 +9754,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -9988,6 +10024,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -10257,6 +10294,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -10526,6 +10564,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -10795,6 +10834,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -11064,6 +11104,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -11333,6 +11374,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -11602,6 +11644,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -11871,6 +11914,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -12140,6 +12184,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -12409,6 +12454,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -12678,6 +12724,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -12947,6 +12994,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -13216,6 +13264,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -13485,6 +13534,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -13754,6 +13804,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -14023,6 +14074,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -14292,6 +14344,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -14561,6 +14614,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -14830,6 +14884,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -15099,6 +15154,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -15368,6 +15424,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -15637,6 +15694,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -15906,6 +15964,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no
@@ -16175,6 +16234,7 @@ write routes:
   PUT /api/admin/settings/auth = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
+  PUT /api/admin/settings/daily-stop = no
   PUT /api/admin/settings/departments = no
   PUT /api/admin/settings/freelancer-stage = no
   PUT /api/admin/settings/holidays/:id = no

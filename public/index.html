@@ -6699,15 +6699,21 @@ function eveningCutoffLabel(){
   return `${h12}:${String(m).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
 }
 
+/* THE SERVER'S ANSWER, not a sum done here (corrected in Prompt 92).
+ *
+ * This rebuilt the IST minute from the browser's clock and compared it with the
+ * cutoff and the end of the day — schedule arithmetic in the one block of this
+ * file that is not allowed to hold any, and tests/start-of-day.test.js had been
+ * failing on it since Prompt 90 put it there. The reason the rule exists is that
+ * the page must not hold a second copy of a judgement spanning a timezone, a
+ * weekly off, a holiday calendar and three break windows; "is it after seven"
+ * looks like the harmless end of that, and it is the same clock.
+ *
+ * /auth/me now carries `activeNow` and refreshes it every twenty seconds. */
 function eveningActiveNow(){
   const rule = state.presence || {};
   if(!rule.enabled) return false;
-  const now = new Date();
-  /* IST, whatever the laptop is set to — the same statement the Settings screen
-     and every server-side window make. */
-  const ist = new Date(now.getTime() + (now.getTimezoneOffset() + 330) * 60000);
-  const minute = ist.getHours() * 60 + ist.getMinutes();
-  return minute >= Number(rule.cutoffMin) && minute < Number(rule.dayEndMin);
+  return Boolean(rule.activeNow);
 }
 
 /* THE PERSONAL DAILY STOP, ON THE TIMER (Prompt 92).
@@ -31124,6 +31130,11 @@ const NOTIF_TITLES = {
      design; see KINDS.role_group in src/notifications.js. */
   role_group: 'You were added to a role group',
   work_paused: 'Timer paused — outside working hours',
+  /* ITS OWN HEADING, not the one above it (Prompt 92). The studio shutting and
+     a person's own hours being complete are two different facts, and the one
+     above promises the timer comes back on its own — which is the only thing
+     that is not true here. */
+  work_paused_day_complete: 'Timer stopped — today\'s hours are complete',
   work_resumed: 'Timer resumed — the working day has started',
   /* Work coming BACK, which is neither of the two above it: `assigned` is work
      you have been given and `submitted` is work you gave out returning for
