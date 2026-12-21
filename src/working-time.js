@@ -600,6 +600,82 @@ function resumesAt(ms, schedule) {
   return null;
 }
 
+/* ---- WHEN ONE PERSON'S DAY IS DONE (Prompt 92) ----------------------------
+ *
+ * THE RULE IN ONE SENTENCE: a person's timer stops at the earliest instant at
+ * which the COUNTED SCHEDULE TIME since their first start of the day equals the
+ * hours that day requires of them.
+ *
+ * "Counted schedule time" is the studio's own measure and not a second one:
+ * wall-clock time inside the recording window, with the breaks, weekly offs,
+ * holidays and per-day overrides taken out, exactly as spansOn() already
+ * computes them. Breaks are therefore excluded — and untouched. Somebody who
+ * starts at ten o'clock on a day with an hour and a half of breaks inside the
+ * span stops nine and a half hours later, because an hour and a half of that
+ * was not work.
+ *
+ * THE ANCHOR IS THEIR FIRST START, never the studio's opening. Clamped forward
+ * to the first open minute when somebody starts before the studio does, because
+ * minutes outside the window were never counted and must not buy a later stop.
+ * Pauses, stops and restarts do not move it: the day is a fixed span of
+ * schedule time from the anchor, so a person who takes an hour off finishes at
+ * the same clock time and is simply credited an hour less.
+ *
+ * IT NEVER REACHES PAST THE DAY'S END. Somebody who starts late cannot earn
+ * their hours and the day ends when the studio's does, with fewer counted hours
+ * — nothing is extended into the evening, a night or a weekend. `capped` says
+ * which of the two happened, because a screen that says "stops at 8:00 PM"
+ * should be able to say whether that is eight hours or the end of the day.
+ *
+ * PURE: no database, no settings, no clock. It takes the schedule it is to
+ * reason about and the two numbers, which is what lets the server, the page's
+ * copy of it and the audit script all get the same answer.
+ *
+ *   schedule    the tracking window, as trackingWindow() gives it
+ *   day         the IST day index (istPartsOf(...).day)
+ *   anchorMs    the instant of their first start
+ *   requiredMs  what the day asks of them — 0 means nothing is owed
+ *
+ * Returns null when the studio is shut that day or nothing is owed, and
+ * otherwise { at, anchorAt, countedMs, requiredMs, capped }.
+ */
+function personalDayEnd(schedule, day, anchorMs, requiredMs) {
+  const need = Number(requiredMs);
+  if (!Number.isFinite(need) || need <= 0) return null;
+  const spans = spansOn(day, schedule);
+  if (!spans.length) return null;                       // shut: no rule to apply
+
+  const opensAt = instantAt(day, spans[0][0]);
+  const closesAt = instantAt(day, spans[spans.length - 1][1]);
+  const anchor = Math.max(opensAt, Math.min(closesAt, Number(anchorMs) || opensAt));
+
+  let left = need;
+  for (const [from, to] of spans) {
+    const spanFrom = Math.max(instantAt(day, from), anchor);
+    const spanTo = instantAt(day, to);
+    if (spanTo <= spanFrom) continue;                   // the anchor is past it
+    const have = spanTo - spanFrom;
+    if (have >= left) {
+      /* INSIDE THIS STRETCH. The hours complete partway through an open span,
+         so the stop is that many milliseconds into it — which is the exact
+         instant, not the end of the span it falls in. */
+      const at = spanFrom + left;
+      return { at, anchorAt: anchor, countedMs: need, requiredMs: need, capped: false };
+    }
+    left -= have;
+  }
+
+  /* THE HOURS NEVER COMPLETE. The studio shuts first, so that is the end, and
+     the day is short by what is left. */
+  return {
+    at: closesAt,
+    anchorAt: anchor,
+    countedMs: need - left,
+    requiredMs: need,
+    capped: true,
+  };
+}
+
 module.exports = {
   IST_OFFSET_MINUTES,
   istPartsOf, dowOf, istDateOf, isClosedDay,
@@ -608,4 +684,7 @@ module.exports = {
   workingSecondsBetween, isRecording, stopsAt, startsAt, resumesAt, lastStoppedAt,
   // The per-day split behind the Time Sheet's daily figure.
   workingMsByDay, elapsedMsByDay, allocateSeconds,
+  /* Prompt 92: when one person's own day is done. Pure, and mirrored into the
+     page so the widget and the server cannot disagree about a stop time. */
+  personalDayEnd,
 };
