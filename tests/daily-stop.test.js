@@ -272,7 +272,18 @@ test('a person\'s day ending', { skip: SKIP }, async (t) => {
     await reload();
   };
   const today = () => workingTime.istPartsOf(Date.now()).day;
-  const clearAnchors = () => sql(cfg, 'DELETE FROM user_day_anchors');
+  /* THE SESSIONS GO WITH THE ANCHORS, and that is not tidiness.
+   *
+   * anchorFor() falls back to the earliest surviving session of the day when no
+   * anchor row exists — which is the right behaviour for days older than the
+   * table, and which meant that clearing only the anchors left every previous
+   * case's ninety-minute-old session standing in as one. A later case that
+   * expected a fresh day was refused its start by a day that was already
+   * complete, for an anchor derived from a session three cases earlier. */
+  const clearAnchors = async () => {
+    await sql(cfg, 'DELETE FROM user_day_anchors');
+    await sql(cfg, 'DELETE FROM work_sessions WHERE user_id = ?', [artistId]);
+  };
 
   await t.test('the first start writes the anchor, and nothing moves it', async () => {
     await clearAnchors();
@@ -366,6 +377,53 @@ test('a person\'s day ending', { skip: SKIP }, async (t) => {
       'the hour they owed, and not the half hour after it');
   });
 
+  await t.test('a day before the effective date is not stopped', async () => {
+    /* THE PROMISE THE DATE MAKES, and the case a mutation found missing: with
+       the loop's per-day check removed, days before the date were stopped too
+       and every test still passed. The rule applies to whole DAYS from the
+       date, so the question is asked of each day's own midnight. */
+    await clearAnchors();
+    const yesterdayDay = workingTime.istPartsOf(Date.now()).day - 1;
+    const anchor = workingTime.instantAt(yesterdayDay, 10 * 60);
+    await sql(cfg, 'INSERT INTO user_day_anchors (`day`, user_id, anchor_at) VALUES (?, ?, ?)',
+      [yesterdayDay, artistId, new Date(anchor)]);
+
+    /* Armed from TODAY's midnight, so yesterday is before it. */
+    const armedFrom = new Date(workingTime.instantAt(workingTime.istPartsOf(Date.now()).day, 0));
+    const r = await api(server.base, '/admin/settings/daily-stop', { token: root, method: 'PUT',
+      body: { enabled: true, effectiveFrom: armedFrom.toISOString().slice(0, 19).replace('T', ' ') } });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    await reload();
+
+    /* THE SPAN STRADDLES THE DATE, which the first version of this case did not
+       — and that is why a mutation that removed the per-day check still passed
+       it. A span wholly before the date is refused by the cheap guard at the top
+       of stoppedWindows(), so it never reaches the loop at all. Only a span that
+       crosses midnight into an effective day asks the loop the question. */
+    /* ASKED OF stoppedWindows() DIRECTLY, not of windowsForSpan(), and the
+       straddling span is still the point — a span wholly before the date is
+       refused by the cheap guard at the top, so only one crossing midnight into
+       an effective day reaches the per-day check at all.
+       
+       Directly, because windowsForSpan() also carries the evening rule's
+       historical take-back: arming the shared date subtracts the hour the longer
+       day ADDED on every earlier evening, which is correct, is exactly one hour
+       long, and sat in the middle of the first version of this assertion looking
+       like the thing it was meant to catch. */
+    const stopped = await dailyStop.stoppedWindows(db, artistId, anchor, Date.now());
+    const nextMidnight = workingTime.instantAt(workingTime.istPartsOf(Date.now()).day, 0);
+    assert.deepStrictEqual(
+      stopped.filter((w) => w.from < nextMidnight), [],
+      'nothing was taken out of a day the rule did not yet apply to');
+
+    /* And today, with the same anchor hour, IS stopped — so the case is about
+       the date and not about the fixture failing to arm. */
+    await clearAnchors();
+    await dailyStop.noteStart(db, artistId, Date.now() - STARTED_AGO * 60000);
+    assert.ok((await dailyStop.stoppedWindows(db, artistId,
+      Date.now() - STARTED_AGO * 60000, Date.now())).length > 0, 'today is');
+  });
+
   await t.test('somebody who never started is not stopped', async () => {
     await clearAnchors();
     await arm();
@@ -434,10 +492,81 @@ test('a person\'s day ending', { skip: SKIP }, async (t) => {
     assert.strictEqual(closedAt, startedAt + REQUIRED_HOURS * 3600000,
       'at the instant the hours were done, not at the instant the sweep ran');
 
-    const [row] = await sql(cfg, 'SELECT ended_reason AS r, seconds FROM work_sessions WHERE asset_id = ?', [asset]);
+    const [row] = await sql(cfg,
+      'SELECT ended_reason AS r, seconds, UNIX_TIMESTAMP(ended_at) AS endedAt'
+      + ' FROM work_sessions WHERE asset_id = ?', [asset]);
     assert.strictEqual(row.r, 'daily_hours_reached');
     assert.strictEqual(Number(row.seconds), REQUIRED_HOURS * 3600,
       'and credited with the hours it owed, to the second');
+    /* THE STORED STAMP, not only the report — and the difference is a mutation
+       this case missed at first. Closing at `now` instead of at the boundary
+       left the reported instant right (the sweep reports the boundary it chose)
+       and the seconds right (the stop's own window clips them either way), so
+       nothing caught a session stamped as ending half an hour after it did. */
+    assert.ok(Math.abs(Number(row.endedAt) * 1000 - closedAt) <= 1000,
+      `stamped at the boundary, not at the sweep: ${new Date(Number(row.endedAt) * 1000).toISOString()}`);
+  });
+
+  await t.test('every timer of theirs goes down, not just one', async () => {
+    /* TWO ASSETS AT ONCE. The one-active-task rule is enforced on the routes,
+       not in the table, so a lead with two rounds open — or a row left behind by
+       a crash — is a state the sweep has to handle. It is also the only way to
+       catch a sweep that stops after the first: with one session open, "close
+       them all" and "close the first" are the same sweep. */
+    await clearAnchors();
+    const startedAt = await openSessionNow(STARTED_AGO);
+    const [{ projectId }] = await sql(cfg,
+      'SELECT project_id AS projectId FROM assets WHERE id = ?', [asset]);
+    const second = await api(server.base, `/assets/project/${projectId}`, { token: root,
+      method: 'POST', body: { name: 'Stop_Test_02', type: 'prop', assigneeId: artistId } });
+    assert.ok(second.status < 400, JSON.stringify(second.body));
+    const other = (second.body.asset || second.body.assets[0]).id;
+    await sql(cfg, 'UPDATE assets SET status = ? WHERE id = ?', ['in_progress', other]);
+    await sql(cfg,
+      'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?, ?, ?, 1, ?)',
+      [`ws-stop2-${Date.now()}`, other, artistId, new Date(startedAt)]);
+    await dailyStop.noteStart(db, artistId, startedAt);
+    await arm();
+
+    const paused = await workLog.pauseOverdue(db);
+    const mine = paused.filter((p) => p.dayComplete);
+    assert.strictEqual(mine.length, 2, JSON.stringify(paused));
+    const open = await sql(cfg,
+      'SELECT id FROM work_sessions WHERE user_id = ? AND ended_at IS NULL', [artistId]);
+    assert.deepStrictEqual(open, [], 'nothing of theirs is still running');
+  });
+
+  await t.test('the notice says the day is done, not that the studio shut', async () => {
+    /* ITS OWN KIND, and a case of its own because the sweep now closes timers
+       for two reasons in one pass and sends a different sentence for each. The
+       end-of-day notice ends with "it starts again on its own when the studio
+       next opens", which is the one thing that is not true here: nothing starts
+       again today, and somebody told otherwise waits for a timer that is not
+       coming. A mutation that sent the old kind passed everything until this. */
+    /* THROUGH scheduleAutoPause(), not pauseOverdue(). The sweep closes the
+       session; the TICK around it is what tells anybody, and the first version
+       of this case called the closer directly and then looked for a notice
+       nothing had sent. With the sweep interval at zero the tick runs once and
+       schedules nothing, which is exactly the one-shot this wants — but it is
+       not awaited, hence the poll. */
+    await clearAnchors();
+    await sql(cfg, 'DELETE FROM notifications WHERE recipient_id = ?', [artistId]);
+    const startedAt = await openSessionNow(STARTED_AGO);
+    await dailyStop.noteStart(db, artistId, startedAt);
+    await arm();
+    workLog.scheduleAutoPause(db, () => {});
+
+    let sent = [];
+    for (let i = 0; i < 40 && !sent.length; i += 1) {
+      await new Promise((r) => setTimeout(r, 250));
+      sent = await sql(cfg,
+        'SELECT kind FROM notifications WHERE recipient_id = ? ORDER BY created_at DESC LIMIT 5',
+        [artistId]);
+    }
+    const kinds = sent.map((r) => r.kind);
+    assert.ok(kinds.includes('work_paused_day_complete'), JSON.stringify(kinds));
+    assert.ok(!kinds.includes('work_paused'),
+      'and not the sentence about the studio shutting');
   });
 
   await t.test('a second sweep changes nothing', async () => {
