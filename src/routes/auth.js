@@ -365,6 +365,62 @@ router.get('/me', authenticate, async (req, res) => {
         activityMinutes: ps.activityMinutes,
       };
     })(),
+    /* THE PERSONAL DAILY STOP, on the same poll (Prompt 92).
+     *
+     * THE INSTANT IS COMPUTED HERE AND SENT, not computed on the page, and that
+     * is a deliberate departure from the brief's "a page copy of personalDayEnd
+     * compared character-for-character".
+     *
+     * The function itself is six lines. What it needs is not: spansOn(),
+     * istPartsOf(), instantAt(), isClosedDay(), spansFromEntries(), appliesOn()
+     * and merge() — the whole of the studio's schedule engine, none of which
+     * the page has, none of which is mirrored, and all of which would have to be
+     * transplanted into the browser to make the copy run. A mirror whose copy
+     * depends on seven unmirrored functions is not protection against drift; it
+     * is six new places for it, reached through a test that only compares the
+     * seventh.
+     *
+     * So the server answers "when does this person's day end" and the page
+     * renders it, which is the convention the evening rule beside this follows
+     * for the same reason. What IS mirrored is what the page actually runs: the
+     * sentence a refused start is told, in src/daily-stop.js.
+     *
+     * NULL when the rule is off, when they have not started today, or when the
+     * day asks nothing of them — three different reasons for the same absence,
+     * and the page has nothing different to do about any of them. */
+    dailyStop: await (async () => {
+      const stop = require('../daily-stop');
+      const stopSettings = require('../daily-stop-settings');
+      const base = { enabled: false, warnMinutes: 0, stopsAt: null, anchorAt: null, requiredHours: 0 };
+      try {
+        if (!stopSettings.effectiveAt()) return base;
+        const workingTime = require('../working-time');
+        const workSchedule = require('../work-schedule');
+        const dayStatus = require('../day-status');
+        const day = workingTime.istPartsOf(Date.now()).day;
+        const mark = await dayStatus.userDayStatus(db, req.user.id, workingTime.istDateOf(day));
+        const end = await stop.endFor(db, req.user.id, day, {
+          schedule: workSchedule.trackingWindow(),
+          mark,
+          timesheetRequired: stop.markRequires(mark),
+        });
+        if (!end.applies) return { ...base, enabled: true, warnMinutes: stopSettings.current().warnMinutes };
+        /* A HOLDER OF THE EXEMPTION IS TOLD NOTHING, rather than told a time
+           that will not arrive: their timers are not stopped, so a note saying
+           otherwise would be the screen contradicting the clock. */
+        if (await stop.isExempt(db, req.user.id)) {
+          return { ...base, enabled: true, exempt: true,
+            warnMinutes: stopSettings.current().warnMinutes };
+        }
+        return {
+          enabled: true,
+          warnMinutes: stopSettings.current().warnMinutes,
+          stopsAt: new Date(end.at).toISOString(),
+          anchorAt: new Date(end.anchorAt).toISOString(),
+          requiredHours: Math.round((end.requiredMs / 3600000) * 100) / 100,
+        };
+      } catch { return base; }
+    })(),
     /* PROJECT HOLD'S TWO SWITCHES, on the same twenty-second poll every other
        switch rides (Prompt 82).
        

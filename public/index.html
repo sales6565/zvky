@@ -4290,7 +4290,8 @@ async function refreshPermissions(){
   try{
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
       assetRenameEnabled, historyEnabled, projectTeams, projectHold,
-      freelancerStage, onsiteTabEnabled, presence, departmentsRequired } = await api('/auth/me');
+      freelancerStage, onsiteTabEnabled, presence, departmentsRequired,
+      dailyStop } = await api('/auth/me');
     state.currentUser = user;
     /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
        reason they ride this endpoint: a Super Admin turning the feature off
@@ -4310,6 +4311,12 @@ async function refreshPermissions(){
       state.presence = presence;
       if(presence.enabled !== wasOn){ if(presence.enabled) startPresence(); else stopPresence(); }
     }
+    /* AND THE PERSONAL DAILY STOP (Prompt 92), on the same poll — which is also
+       how the note stays right across midnight and across a Super Admin arming
+       or disarming the rule, without a reload and without anybody signing out.
+       The instant moves too: the server recomputes it each poll, so a day that
+       gains a half-day leave mark gets the earlier stop within the cycle. */
+    if(dailyStop !== undefined) state.dailyStop = dailyStop;
     /* BEING ADDED TO A PROJECT'S TEAM — OR TAKEN OFF IT — ON THIS SAME POLL.
      *
      * THE GAP THIS CLOSES. An owner names somebody Acting Team Lead in the project edit
@@ -6649,11 +6656,13 @@ function paintTimerPill(){
     el.innerHTML = `<span class="tmr-dot" aria-hidden="true">${face.glyph}</span>`
       + `<span class="tmr-what">${escapeHTML(d.running.code || d.running.name || 'Running')}</span>`
       + `<span class="tmr-time" id="timerElapsed">${escapeHTML(hms(d.running.elapsedSeconds))}</span>`
-      + eveningNoteHTML();
+      + eveningNoteHTML()
+      + dailyStopNoteHTML();
     el.title = `${d.running.name || ''} — running since `
       + `${new Date(d.running.startedAt).toLocaleTimeString()}`
       + (d.running.ticking ? '' : ' (the studio is not recording at the moment)')
-      + eveningNoteTitle();
+      + eveningNoteTitle()
+      + dailyStopNoteTitle();
     el.setAttribute('aria-label', `Timer running on ${d.running.name || d.running.code || 'a task'}`
       + `, ${hms(d.running.elapsedSeconds)} so far. Open it.`);
     return;
@@ -6699,6 +6708,83 @@ function eveningActiveNow(){
   const ist = new Date(now.getTime() + (now.getTimezoneOffset() + 330) * 60000);
   const minute = ist.getHours() * 60 + ist.getMinutes();
   return minute >= Number(rule.cutoffMin) && minute < Number(rule.dayEndMin);
+}
+
+/* THE PERSONAL DAILY STOP, ON THE TIMER (Prompt 92).
+ *
+ * The server works out WHEN each person's day ends and sends the instant on the
+ * /auth/me poll; this only renders it. The arithmetic is not copied here, and
+ * the reason is written out in src/routes/auth.js beside the field: the function
+ * is six lines but needs the whole of the studio's schedule engine, none of
+ * which the page has, and a mirror whose copy leans on seven unmirrored
+ * functions is six new places to drift rather than protection from it.
+ *
+ * WHAT IS COPIED is the sentence below, because the page says it beside a
+ * disabled button and the server says it in a 409, and those two must be one
+ * sentence. The block between the markers is a character-for-character copy of
+ * src/daily-stop.js and tests/daily-stop.test.js compares them.
+ *
+ * Do not edit the block below here. Edit src/daily-stop.js and copy it across. */
+/* ===== MIRROR START: daily-stop-message ===== */
+function completedMessage({ requiredHours = 8, opensAt = null } = {}) {
+  const hours = Number(requiredHours);
+  const shown = Number.isFinite(hours) && hours > 0
+    ? (Math.round(hours * 100) / 100).toString().replace(/\.0+$/, '')
+    : '8';
+  const when = opensAt ? clockOf(opensAt) : null;
+  return `You have completed your ${shown} hours for today.`
+    + (when ? ` Timers can start again at ${when} on the next working day.` : '');
+}
+
+/* The studio's own clock, in the twelve-hour form every screen here uses. */
+function clockOf(iso) {
+  const at = new Date(iso).getTime();
+  if (!Number.isFinite(at)) return null;
+  const ist = new Date(at + 5.5 * 3600000);
+  const h24 = ist.getUTCHours();
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h}:${String(ist.getUTCMinutes()).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
+}
+/* ===== MIRROR END: daily-stop-message ===== */
+
+/* "Stops at 7:30 PM (8h completed)" beside a running timer, and nothing at all
+   when there is no stop to announce — the rule is off, they have not started
+   today, the day asks nothing of them, or they hold the exemption. The server
+   sends null for every one of those, so this needs no branch per reason. */
+function dailyStopNoteHTML(){
+  const stop = state.dailyStop || {};
+  if(!stop.enabled || !stop.stopsAt) return '';
+  const label = clockOf(stop.stopsAt);
+  if(!label) return '';
+  const hours = Number(stop.requiredHours);
+  const shown = Number.isFinite(hours) && hours > 0
+    ? String(Math.round(hours * 100) / 100).replace(/\.0+$/, '') : null;
+  const warn = dailyStopWarning();
+  return `<span class="tmr-evening" id="timerStopNote">`
+    + `Stops at ${escapeHTML(label)}${shown ? ` (${escapeHTML(shown)}h completed)` : ''}`
+    + (warn ? ` — ${escapeHTML(warn)}` : '')
+    + `</span>`;
+}
+
+/* The countdown, which is a SENTENCE rather than a ticking number on purpose: a
+   note that says "in 7 minutes" is read once and understood, where a second
+   hand next to a figure that is already counting up is two clocks arguing. */
+function dailyStopWarning(){
+  const stop = state.dailyStop || {};
+  const warn = Number(stop.warnMinutes);
+  if(!stop.stopsAt || !Number.isFinite(warn) || warn <= 0) return '';
+  const left = Math.ceil((new Date(stop.stopsAt).getTime() - Date.now()) / 60000);
+  if(!Number.isFinite(left) || left > warn) return '';
+  if(left <= 0) return 'stopping now';
+  return left === 1 ? 'in 1 minute' : `in ${left} minutes`;
+}
+
+function dailyStopNoteTitle(){
+  const stop = state.dailyStop || {};
+  if(!stop.enabled || !stop.stopsAt) return '';
+  const began = stop.anchorAt ? clockOf(stop.anchorAt) : null;
+  return `\nToday's hours are complete at ${clockOf(stop.stopsAt)}`
+    + (began ? `, counted from your first start at ${began}.` : '.');
 }
 
 function eveningNoteHTML(){
@@ -6961,8 +7047,25 @@ async function boot(){
   if(saved){
     state.token = saved;
     try{
+      /* EVERY NAME THIS BLOCK USES, and three of them were missing — which cost
+         every signed-in person their session on every reload.
+         
+         `presence` and `departmentsRequired` were read below without ever being
+         destructured here, and an undeclared identifier read is a
+         ReferenceError, not undefined. It was thrown on the first of them, two
+         lines before applyDayState(), and landed in this block's own catch —
+         whose job is to throw away a token that no longer works. So a reload
+         signed the person out, cleared localStorage, and showed the login form
+         again, with nothing in the console and no failing request to look at.
+         
+         Found while adding `dailyStop`, by a browser probe that signed in and
+         pressed reload: token gone, stored token gone, login form back. The
+         catch is deliberately broad and should stay that way; what it must not
+         do is swallow a typo, so every name the block reads is now taken here
+         and tests/daily-stop.test.js reloads a real browser to keep it so. */
       const { user, timesheetGate, dayState, serverEnabled,
-        assetRenameEnabled, projectHold, freelancerStage } = await api('/auth/me');
+        assetRenameEnabled, projectHold, freelancerStage,
+        presence, departmentsRequired, dailyStop } = await api('/auth/me');
       state.currentUser = user;
       state.timesheetGate = timesheetGate || null;
       // Read by bootApp() before it applies the nav gates; see the note there.
@@ -6974,6 +7077,10 @@ async function boot(){
       if(freelancerStage) state.freelancerStage = freelancerStage;
       if(presence) state.presence = presence;
       if(departmentsRequired !== undefined) state.departmentsRequired = departmentsRequired;
+      /* The daily stop in hand before the first paint, like the switches above:
+         the first timer pill drawn either carries its "Stops at" note or does
+         not, rather than growing one a poll later (Prompt 92). */
+      if(dailyStop !== undefined) state.dailyStop = dailyStop;
       /* In hand before the first paint, so the first board drawn either has the
          pencils on it or does not — rather than growing them a moment later. */
       if(assetRenameEnabled !== undefined) state.assetRenameEnabled = Boolean(assetRenameEnabled);
@@ -17677,6 +17784,12 @@ async function renderSettings(){
          unconditionally is the same act as setting the windows, and a second
          key would let a studio hold two answers to who decides its clock. -->
     ${can('settings.recording_hours') ? '<div id="presenceRuleSection"></div>' : ''}
+    <!-- THE PERSONAL DAILY STOP (Prompt 92), behind the same key and beside the
+         evening rule for the same reason: when a person's timers stop is decided
+         entirely by the studio's day and the hours it asks for, which is the
+         act the key above already governs. The two share one effective date,
+         shown in both sections. -->
+    ${can('settings.recording_hours') ? '<div id="dailyStopSection"></div>' : ''}
     <!-- DEPARTMENTS (Prompt 91). Behind departments.manage, which is Super
          Admin by default: this is the studio's own list of what it is made of,
          and renaming one reaches every user and every future report. -->
@@ -17739,6 +17852,7 @@ async function renderSettings(){
   if(can('settings.branding')) renderBranding();
   if(can('settings.recording_hours')) renderRecordingHours();
   if(can('settings.recording_hours')) renderPresenceRule();
+  if(can('settings.recording_hours')) renderDailyStop();
   if(can('departments.manage')) renderDepartments();
   if(can('settings.holidays_view')) renderHolidays();
   if(can('timesheet.options')) renderTimesheetOptions();
@@ -24211,8 +24325,8 @@ async function renderPresenceRule(){
         ${Number(d.scheduleDayEnd) === Number(evValue('dayEndMin')) ? '' :
           `<br>The studio's recording hours end at ${escapeHTML(evClock(d.scheduleDayEnd))} today; `
           + `the rule moves that to ${escapeHTML(evClock(evValue('dayEndMin')))} while it is in force. `
-          + 'A studio using named recording windows extends its last window instead — this setting '
-          + 'does not reach those.'}
+          + 'Named recording windows move with it: the last window of each weekday is extended '
+          + 'to match, and a weekend keeps its own shape.'}
       </div>
       <div class="ref-actions">
         <button class="btn btn-primary" id="ev_save" ${evState.busy ? 'disabled' : ''}>Save</button>
@@ -24249,6 +24363,115 @@ async function renderPresenceRule(){
     }catch(err){ evState.error = err.message; }
     evState.busy = false;
     renderPresenceRule();
+  };
+}
+
+/* SETTINGS -> THE PERSONAL DAILY STOP (Prompt 92).
+ *
+ * The preview is the point of this screen. A rule that ends somebody's day
+ * should not be armed on the strength of four examples in a brief, so the
+ * server computes the stop for five start times against THIS studio's real
+ * hours and breaks and sends them; the owner sees their own numbers, including
+ * the ones that are capped because the day cannot reach the requirement from
+ * that start. */
+const dsState = { data: null, draft: {}, busy: false, error: null };
+const dsValue = (k)=> (dsState.draft[k] !== undefined ? dsState.draft[k]
+  : (k === 'effectiveFrom' ? (dsState.data||{}).effectiveFrom : ((dsState.data||{}).settings||{})[k]));
+
+async function renderDailyStop(){
+  const el = document.getElementById('dailyStopSection');
+  if(!el) return;
+  if(!dsState.data){
+    try{ dsState.data = await api('/admin/settings/daily-stop'); }
+    catch(err){ el.innerHTML = `<div class="ref-section"><div class="ref-err">${escapeHTML(err.message)}</div></div>`; return; }
+  }
+  const d = dsState.data;
+  const on = Boolean(dsValue('enabled'));
+  const from = dsValue('effectiveFrom');
+  const fromValue = from ? new Date(from).toISOString().slice(0, 16) : '';
+  const p = d.preview || { rows: [] };
+
+  const rows = (p.rows||[]).map(r=>`<tr><td>${escapeHTML(r.start)}</td>`
+    + `<td><strong>${escapeHTML(r.stop || '—')}</strong></td>`
+    + `<td>${r.hours === null ? '—' : escapeHTML(String(r.hours)) + 'h'}`
+    + `${r.capped ? ' <span class="muted">(capped at the close)</span>' : ''}</td></tr>`).join('');
+
+  el.innerHTML = `
+    <div class="ref-section">
+      <div class="ref-head"><h3>Daily Stop</h3><span class="rh-badge">Super Admin</span></div>
+      <div class="ref-note">
+        <strong>Each person's timers stop once the day's required hours are complete</strong>,
+        measured from their own first start rather than from the studio's opening. Start at ten
+        and they stop eight hours of counted working time later; start late enough and they stop
+        when the studio closes, because nothing is ever extended past the end of recording.
+        Breaks are excluded exactly as they are everywhere else, and nothing about them changes.
+        <br><br>
+        <strong>It takes a running timer away from somebody who did not ask it to stop</strong>,
+        so it ships off and applies only from the date below. Days before that keep the hours they
+        were given; nothing already recorded is rewritten. Somebody holding
+        <em>Keep Recording Beyond the Daily Required Hours</em> is not stopped at all.
+        <br><br>
+        <strong>The date is shared with the Evening Recording Rule above.</strong> It is the one
+        date on which the studio's new day rules begin — the longer recording day and this stop
+        arrive together, and the stop needs the longer day to have anything to stop inside.
+        Changing it here changes it there.
+      </div>
+      ${dsState.error ? `<div class="ref-err">${escapeHTML(dsState.error)}</div>` : ''}
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="ds_enabled"${on ? ' checked' : ''}>
+            <strong>Stop each person's timer after the required hours</strong></label>
+        </div>
+        <div class="rh-f">
+          <label for="ds_from">Effective from</label>
+          <input type="datetime-local" id="ds_from" value="${escapeHTML(fromValue)}">
+          <div class="muted" style="font-size:11.5px">shared with the evening rule</div>
+        </div>
+        <div class="rh-f">
+          <label for="ds_warn">Warn before the stop</label>
+          <input type="number" id="ds_warn" min="0" max="120" value="${escapeHTML(String(dsValue('warnMinutes') ?? 10))}">
+          <div class="muted" style="font-size:11.5px">minutes (0 disables the warning)</div>
+        </div>
+      </div>
+      <div class="ref-note">
+        <strong>What it would do, on this studio's own hours.</strong>
+        ${p.day ? `${escapeHTML(p.dayOpens)} to ${escapeHTML(p.dayCloses)}, `
+          + `${escapeHTML(String(p.recordableHours))}h recordable, `
+          + `${escapeHTML(String(p.requiredHours))}h required.`
+          : 'The studio has no open day in the next fortnight, so there is nothing to preview.'}
+        ${rows ? `<table class="ref-table" style="margin-top:8px"><thead><tr>
+          <th>First start</th><th>Stops at</th><th>Counted</th></tr></thead>
+          <tbody id="ds_preview">${rows}</tbody></table>` : ''}
+        ${Number(p.recordableHours) < Number(p.requiredHours) ? `<br>⚠ The studio records
+          ${escapeHTML(String(p.recordableHours))}h a day and asks for
+          ${escapeHTML(String(p.requiredHours))}h, so nobody can reach the requirement and every
+          stop is the close of the day. Lengthen the recording hours or lower the required hours.`
+          : ''}
+      </div>
+      <div class="ref-actions">
+        <button class="btn btn-primary" id="ds_save" ${dsState.busy ? 'disabled' : ''}>Save</button>
+        <span class="ref-note">${d.effective ? 'In force now.' : 'Not in force.'}</span>
+      </div>
+    </div>`;
+
+  el.querySelector('#ds_save').onclick = async ()=>{
+    dsState.draft.enabled = el.querySelector('#ds_enabled').checked;
+    dsState.draft.warnMinutes = Number(el.querySelector('#ds_warn').value);
+    const f = el.querySelector('#ds_from').value;
+    dsState.draft.effectiveFrom = f ? new Date(f).toISOString() : null;
+    dsState.busy = true; dsState.error = null;
+    try{
+      dsState.data = await api('/admin/settings/daily-stop', { method:'PUT', body: dsState.draft });
+      dsState.draft = {};
+      showToast('Daily stop saved.');
+      /* THE EVENING SECTION IS DROPPED, not left as it was: the date this just
+         saved is the same field that section shows, and a stale copy of it two
+         inches up the page is the screen contradicting itself. */
+      evState.data = null; evState.draft = {};
+      renderPresenceRule();
+    }catch(err){ dsState.error = err.message; }
+    dsState.busy = false;
+    renderDailyStop();
   };
 }
 
