@@ -39,6 +39,8 @@ const workSchedule = require('../src/work-schedule');
 const presenceSettings = require('../src/presence-settings');
 const presence = require('../src/presence');
 const dayStatus = require('../src/day-status');
+const dailyStopSettings = require('../src/daily-stop-settings');
+const dailyStop = require('../src/daily-stop');
 
 const [who, date, fragment] = process.argv.slice(2);
 
@@ -52,6 +54,9 @@ const hm = (seconds) => {
   return `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
 };
 const minutesOf = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+/* The day's own midnight IST, so the daily stop can be asked about THAT day
+   rather than about now — the whole point of the effective date. */
+const dayFromOf = (day) => workingTime.instantAt(day, 0);
 
 async function main() {
   if (!who || !date) {
@@ -65,6 +70,8 @@ async function main() {
 
   await workSchedule.load(db).catch(() => {});
   await presenceSettings.load(db).catch(() => {});
+  await dailyStopSettings.load(db).catch(() => {});
+  await require('../src/timesheet-settings').load(db).catch(() => {});
 
   const { rows: people } = await db.query(
     'SELECT id, `name`, email FROM users WHERE id = $1 OR email = $2 OR `name` = $3 LIMIT 2',
@@ -100,6 +107,31 @@ async function main() {
   console.log(`  gap tolerated    ${settings.gapMinutes} min`);
   console.log(`  activity needed  ${settings.requireActivity ? `yes, within ${settings.activityMinutes} min` : 'no'}`);
 
+  /* THE PERSON'S OWN END OF DAY (Prompt 92), printed beside the studio's.
+   *
+   * THE SECOND QUESTION SOMEBODY ASKS, after "why is this evening worth twenty
+   * minutes", is "why did my timer stop at half past seven" — and the honest
+   * answer has the same shape: the anchor it was measured from, what the day
+   * asked for, and whether the rule was even running that day. All of it is
+   * here rather than left to be worked out from a stop time and a schedule. */
+  const stopSettings = dailyStopSettings.current();
+  const mark = await dayStatus.userDayStatus(db, person.id, date).catch(() => null);
+  const anchorAt = await dailyStop.anchorFor(db, person.id, day).catch(() => null);
+  const personalEnd = await dailyStop.endFor(db, person.id, day, {
+    schedule, mark, timesheetRequired: dailyStop.markRequires(mark) })
+    .catch(() => ({ applies: false }));
+  const exempt = await dailyStop.isExempt(db, person.id).catch(() => false);
+  console.log('\nTHE DAILY STOP');
+  console.log(`  switch           ${stopSettings.enabled ? 'on' : 'off'}`);
+  console.log(`  in force that day ${dailyStopSettings.effectiveAt(dayFromOf(day)) ? 'yes' : 'no'}`);
+  console.log(`  exempt           ${exempt ? 'YES — never stopped (timer.beyond_daily_hours)' : 'no'}`);
+  console.log(`  day's mark       ${mark ? `${mark.kind}${mark.portion ? ` (${mark.portion})` : ''}` : 'none'}`);
+  console.log(`  required         ${hm((personalEnd.requiredMs || 0) / 1000)}`
+    + `  (setting: ${require('../src/timesheet-settings').current().maxDayHours}h)`);
+  console.log(`  first start      ${anchorAt === null ? 'they never started that day' : clock(anchorAt)}`);
+  console.log(`  stops at         ${personalEnd.applies ? clock(personalEnd.at) : 'nothing to stop'}`
+    + (personalEnd.capped ? '   (capped at the close of the day)' : ''));
+
   if (window) {
     const seen = await presence.intervalsFor(db, person.id, window[0], window[1]);
     console.log('\nPINGS THAT EVENING, as merged intervals');
@@ -109,7 +141,6 @@ async function main() {
     }
   }
 
-  const dayFrom = workingTime.instantAt(day, 0);
   const dayTo = workingTime.instantAt(day + 1, 0);
   const { rows: sessions } = await db.query(
     `SELECT w.id, w.asset_id AS assetId, a.\`code\` AS \`code\`, a.\`name\` AS assetName,
@@ -121,7 +152,7 @@ async function main() {
       WHERE w.user_id = $1
         AND w.started_at < FROM_UNIXTIME($2) AND COALESCE(w.ended_at, NOW()) > FROM_UNIXTIME($3)
       ORDER BY w.started_at`,
-    [person.id, Math.floor(dayTo / 1000), Math.floor(dayFrom / 1000)]
+    [person.id, Math.floor(dayTo / 1000), Math.floor(dayFromOf(day) / 1000)]
   );
   const wanted = fragment
     ? sessions.filter((s) => `${s.code || ''} ${s.assetName || ''}`.toLowerCase().includes(fragment.toLowerCase()))
@@ -147,7 +178,15 @@ async function main() {
       /* WHICH RULE TOOK IT, said rather than left to be worked out: a window
          inside the evening is the presence rule, anything else is leave. */
       const evening = window && w.from >= window[0] && w.to <= window[1];
-      console.log(`    ${clock(w.from)} to ${clock(w.to)}   ${evening ? 'nobody had Forge open' : 'leave'}`);
+      /* THREE RULES CAN TAKE A WINDOW OUT NOW, not two. A stretch beginning
+         where this person's day ended is the daily stop, and it is asked FIRST
+         because a stop at half past seven sits inside the evening window and
+         would otherwise be reported as the evening rule — which is the wrong
+         answer to the only question this script exists to answer. */
+      const stopped = personalEnd.applies && w.from >= personalEnd.at;
+      console.log(`    ${clock(w.from)} to ${clock(w.to)}   `
+        + (stopped ? 'their day\'s hours were already complete'
+          : evening ? 'nobody had Forge open' : 'leave'));
     }
   }
   console.log('');

@@ -2294,9 +2294,17 @@ so `validate()` refuses to turn the switch on without an `effective from`
 moment. Everything before that moment keeps the hours it was given; nothing
 stored is recomputed.
 
-**The end of the day is an override, not a second setting.** `work_schedule`
-says the studio records to 19:00. The rule moves that to 20:00 while in force,
-applied inside `workSchedule.trackingWindow()` — the one object the clock reads —
+**The end of the day is an override, not a second setting — and from Prompt 92
+it answers to the DATE alone, not the switch.** `work_schedule` says the studio
+records to 19:00. The `effective from` moment moves that to 20:00 on every
+working day, whether or not the evening rule's switch is on; the switch decides
+only whether 19:00–20:00 is conditional on somebody having Forge open. **So with
+the date set and the switch off, that last hour counts for everyone with a timer
+running.** The two belong on from the same date, and the Settings screen says
+so. The reason for the split is that the studio works until eight whether or not
+anybody is checking who is at their desk, and the personal daily stop below
+needs the longer day to have anything to stop inside. The override is applied
+inside `workSchedule.trackingWindow()` — the one object the clock reads —
 so `isRecording()`, `stopsAt()`, `resumesAt()`, the pause sweep and the
 overnight resume all move together. It is deliberately **not** applied to
 `timesheetWindow()`: the Time Sheet is hand-entered hours against a required
@@ -2348,6 +2356,77 @@ day, the rule's state, the pings as merged intervals, and for each session the
 raw interval, the counted figure, the stored figure and which rule took each
 window out. Read-only, and every figure comes from the application's own
 functions rather than a second copy of the arithmetic.
+
+## The personal daily stop: each person's timers end when their hours are done
+
+**Settings → Daily Stop. Off until a studio arms it, and it shares the evening
+rule's `effective from` date.** With it on, a person's timers are closed once
+they have recorded the day's required hours of counted working time, measured
+from **their own first start** rather than from the studio's opening.
+
+On a studio recording 09:30 to 20:00 with 1h30 of breaks and 8 hours required:
+
+| First start | Stops at | Counted |
+|---|---|---|
+| 9:30 AM  | 7:00 PM | 8h |
+| 10:00 AM | 7:30 PM | 8h |
+| 10:29 AM | 7:59 PM | 8h |
+| 10:30 AM | 8:00 PM | 8h |
+| 11:00 AM | 8:00 PM | 7h 30m (capped at the close) |
+
+Nothing is ever extended past the end of recording, so a start after 10:30
+simply runs to the close with fewer than the required hours. Breaks are excluded
+exactly as they are everywhere else, and nothing about them changes. The
+required figure is Prompt 64's own (`requiredCentiFor`), so a half day of leave
+makes it four hours and a full day of leave or an approved vacation asks for
+nothing at all — there is then no end to reach and nothing to stop.
+
+**One date, shared with the evening rule.** The longer recording day and this
+stop are the same change to the studio's day arriving together, so there is no
+second `effective from` beside the first: a pair that could disagree is exactly
+the state in which a stop is computed against a day end that has not arrived.
+The Settings section shows and edits the shared field and says that it does.
+
+**It is expressed as a window subtracted, not as a clip.** "From this person's
+personal end to the close of their day, removed" joins leave, holidays and the
+evening rule on the list `countedMsByDay()` already subtracts, which is what
+makes `recount()` stop-aware for nothing: it rewrites a session's cached seconds
+through `windowsForSpan()`, so a figure stays right even when a sweep runs late.
+
+**The anchor is stored, not derived.** `work_sessions` rows are deleted by
+CASCADE with their asset, so reading `MIN(started_at)` would move somebody's
+anchor later when the asset they started their morning on was deleted — handing
+them extra hours because a project was tidied up. The first start writes a row in
+`user_day_anchors` and nothing moves it; first-writer-wins through the primary
+key is also what makes two tabs starting together safe without a lock. Days older
+than the table fall back to the earliest surviving session.
+
+**Closing and refusing.** The sweep closes at exactly the personal end with
+reason `daily_hours_reached`, whenever it happens to run — it asks only about the
+day a session began, because a personal end can never be later than its day's
+close, so the off-hours path picks up from there. The resume sweep never crosses
+it, because `start()` refuses once the hours are complete; so does Accept and
+Start and so does Resume, with a 409 and `code: DAY_COMPLETE`. The person gets an
+in-app notice of its own wording — not the end-of-day one, because "it starts
+again on its own when the studio next opens" is the one thing that is not true of
+a finished day.
+
+**`timer.beyond_daily_hours`** ("Keep Recording Beyond the Daily Required Hours",
+Super Admin only, danger-flagged, grantable through role groups) exempts a person
+entirely: their timers are not stopped and every hour counts. It exempts nothing
+else — the recording day still closes at its own end, the evening rule still
+applies if it is armed, and a holiday is still a holiday.
+
+**What off means:** nothing clips, nothing closes early, and starting a timer is
+refused for exactly the reasons it was refused before.
+
+### The diagnostic
+
+`node scripts/time-audit.js <user> <date>` prints the stop beside the evening
+rule: the switch, whether it was in force on that day, whether the person is
+exempt, the day's mark, what the day asked for, their first start and when they
+stop. Where a window was taken out of a session it says which of the three rules
+took it.
 
 ## The timesheet hours rule: a day must be exactly the required hours
 
