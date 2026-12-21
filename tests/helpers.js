@@ -247,6 +247,77 @@ async function sql(cfg, statement, params) {
   }
 }
 
+/* ---- A DAY THE STUDIO IS OPEN ON -------------------------------------------
+ *
+ * WHY THIS EXISTS. A fixture that files an hour on "today" passes from Monday
+ * to Friday and fails every Saturday and Sunday, because the seeded studio logs
+ * hours Monday to Friday and the routes refuse a closed day with
+ * {"code":"non_working_day"}. A fixture that uses "yesterday" fails every
+ * Monday for the same reason. A full-suite run on a Sunday had a hundred and
+ * four failures, thirty-seven of them carrying one of those refusals in their
+ * own output, and the set grew mid-run as the IST date rolled over — so the
+ * suite could not give a reading at a weekend at all.
+ *
+ * Four suites had each written their own copy of this walk, with different
+ * search lengths and two different ideas of what "today" is. One copy, here.
+ *
+ * THE NUMBERING IS THE APPLICATION'S. isoDayOf() is what the gate itself uses,
+ * Monday being 1 and Sunday 7 — not getUTCDay(), where Sunday is 0 and the
+ * obvious [0..6] silently omits it. That exact mistake cost a test of mine a
+ * passing Saturday and a failing Sunday.
+ *
+ *   workingDay()        the most recent day the studio is open on, today
+ *                       included — what a fixture filing "a normal day" wants
+ *   workingDay(1)       the one before that, for "yesterday's sheet" cases
+ *   workingDayBefore(d) the last open day strictly before d
+ *
+ * `days` is the studio's loggable week, defaulting to the seeded Mon-Fri. A
+ * suite that reconfigures the week passes its own.
+ */
+const LOGGABLE_DAYS = [1, 2, 3, 4, 5];
+const SEARCH_DAYS = 21;   // three weeks: enough for a long holiday run
+
+function workingDay(skip = 0, { from = null, days = LOGGABLE_DAYS } = {}) {
+  const gate = require('../src/timesheet-gate');
+  const start = from || gate.istDate();
+  let found = 0;
+  for (let back = 0; back < SEARCH_DAYS; back += 1) {
+    const date = gate.shiftDays(start, -back);
+    if (gate.isWorkingDay(date, { loggableDays: days })) {
+      if (found === skip) return date;
+      found += 1;
+    }
+  }
+  throw new Error(
+    `no ${skip + 1} working day(s) in the ${SEARCH_DAYS} before ${start} for week [${days}]`);
+}
+
+/* The last open day strictly BEFORE a given one — "the day before this one, as
+   the studio counts days". Monday's answer is the previous Friday. */
+function workingDayBefore(date, { days = LOGGABLE_DAYS } = {}) {
+  const gate = require('../src/timesheet-gate');
+  return workingDay(0, { from: gate.shiftDays(date, -1), days });
+}
+
+/* Is this date one the studio is open on? For a fixture that needs to assert
+   about a CLOSED day and must therefore find one. */
+function isOpenDay(date, { days = LOGGABLE_DAYS } = {}) {
+  const gate = require('../src/timesheet-gate');
+  return gate.isWorkingDay(date, { loggableDays: days });
+}
+
+/* A day the studio is SHUT on, for the cases that test a refusal. Walks forward
+   from today so it never collides with the open days above. */
+function closedDay({ from = null, days = LOGGABLE_DAYS } = {}) {
+  const gate = require('../src/timesheet-gate');
+  const start = from || gate.istDate();
+  for (let ahead = 0; ahead < SEARCH_DAYS; ahead += 1) {
+    const date = gate.shiftDays(start, ahead);
+    if (!gate.isWorkingDay(date, { loggableDays: days })) return date;
+  }
+  throw new Error(`the studio is open every day in the ${SEARCH_DAYS} from ${start}`);
+}
+
 /* The text a PDF actually shows a reader.
  *
  * Asserting on the byte length, or on the "%PDF" magic bytes, only proves a
@@ -496,4 +567,7 @@ module.exports = {
   openStudio, assetRuleOff, SKIP_REASON,
   MINUTES_PER_DAY, IST_OFFSET_MINUTES, wrapMinute, clockLabel, studioMinute, windowAgo,
   RECORDING_HOURS_ROOT, setRecordingWindows,
+  /* A day the studio is open on — see the long note above. Four suites had
+     each written their own walk; this is the one copy. */
+  workingDay, workingDayBefore, isOpenDay, closedDay, LOGGABLE_DAYS,
 };

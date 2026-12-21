@@ -35,7 +35,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { config, resetSchema, startServer, stopServer, api, openStudio, sql,
-  systemClientId, SKIP_REASON } = require('./helpers');
+  systemClientId, SKIP_REASON, isOpenDay } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
@@ -359,8 +359,18 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
     /* THE WHOLE POINT OF PART B. Before this prompt the first two refused and
        the last two did not look at the date at all. */
     const twoBack = workingShift(-2);
+    /* THE WINDOW IS OPENED EXPLICITLY FIRST, rather than inherited. twoBack is
+       two WORKING days back, which on a Monday is the Thursday before — four
+       calendar days — so a subtest that assumed whatever policy the one before
+       it happened to leave behind failed the moment the week's shape moved the
+       gap. Said here, this subtest no longer depends on its neighbours. */
+    /* AN EXPLICIT NUMBER, not null. The settings module's convention is that an
+       absent field keeps its stored value, so null here left whatever the
+       previous subtest had set — which was the 1-day window this subtest exists
+       to narrow TO. Thirty days clears the gap on any day of the week. */
+    await setPolicy(base({ backdateDays: 30, futureDays: 30 }));
     const made = await line('ana', twoBack);
-    assert.strictEqual(made.status, 201, 'filed while the window is open');
+    assert.strictEqual(made.status, 201, JSON.stringify(made.body));
     const entryId = made.body.entry.id;
 
     await setPolicy(base({ backdateDays: 1, futureDays: 0 }));
@@ -399,13 +409,34 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
       assert.strictEqual(ahead.body.code, 'TIMESHEET_DAY_LOCKED');
 
       /* AND TODAY AND YESTERDAY STILL WORK, which is the other half: a window
-         that closed everything would pass every assertion above. */
+       * that closed everything would pass every assertion above.
+       *
+       * "YESTERDAY" IS THE CALENDAR DAY BEFORE, because that is what a window of
+       * one day admits — not the previous day the studio logs on. On a Monday
+       * those are different: the window reaches Sunday, which the routes refuse
+       * for being a closed day rather than for being out of the window. So the
+       * claim is made in the form that is true every day of the week — the
+       * window lets the previous day through, and anything that stops it is the
+       * calendar, not the window. */
       const now = await line('ana', today());
       assert.strictEqual(now.status, 201, JSON.stringify(now.body));
-      const yday = await line('ana', shift(-1));
-      assert.strictEqual(yday.status, 201, JSON.stringify(yday.body));
       await del('ana', now.body.entry.id);
-      await del('ana', yday.body.entry.id);
+
+      const prev = shift(-1);
+      const yday = await line('ana', prev);
+      if (isOpenDay(prev)) {
+        assert.strictEqual(yday.status, 201, JSON.stringify(yday.body));
+        await del('ana', yday.body.entry.id);
+      } else {
+        assert.strictEqual(yday.status, 400, JSON.stringify(yday.body));
+        /* THE REASON, in whichever form this route gives it. The closed-day
+           refusal carries a `code` on some routes and only the sentence on
+           others, so the claim is made against the words the person reads:
+           it names the days the studio logs on, which a window refusal never
+           does. */
+        assert.match(String(yday.body.error || ''), /logs hours on|nothing can be logged/,
+          'refused for the calendar, never for the window');
+      }
     } finally {
       await setPolicy(base());
       await q('DELETE FROM timesheet_entries WHERE id = ?', [entryId]).catch(() => {});
@@ -415,7 +446,7 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
   await t.test('an edit may not move a line OFF a closed day either', async () => {
     /* THE HOLE A NAIVE CHECK LEAVES: validate only the destination and somebody
        empties a closed Tuesday by moving its lines to today. */
-    const twoBack = shift(-2);
+    const twoBack = workingShift(-2);
     const made = await line('ana', twoBack);
     assert.strictEqual(made.status, 201);
     await setPolicy(base({ backdateDays: 1, futureDays: 0 }));
@@ -434,7 +465,7 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
   });
 
   await t.test('timesheet.backdate ignores the window on all four routes', async () => {
-    const twoBack = shift(-2);
+    const twoBack = workingShift(-2);
     await grant('game_artist', ['timesheet.backdate']);
     await setPolicy(base({ backdateDays: 1, futureDays: 0 }));
     try {
@@ -463,7 +494,7 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
   });
 
   await t.test('an unlock opens one day, and submitting closes it', async () => {
-    const twoBack = shift(-2);
+    const twoBack = workingShift(-2);
     await setPolicy(base({ backdateDays: 1, futureDays: 0 }));
     try {
       assert.strictEqual((await line('lee', twoBack)).status, 422, 'closed to start with');
@@ -502,7 +533,7 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
   });
 
   await t.test('unlocking needs the key and the visibility', async () => {
-    const twoBack = shift(-3);
+    const twoBack = workingShift(-3);
     /* NO KEY: 403 from requirePermission. */
     const refused = await as('ana', '/timesheets/unlock-day',
       { method: 'POST', body: { userId: people.bo, date: twoBack } });
@@ -582,8 +613,15 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
         }
       }
       const open = res.body.days.filter((d) => d.entryWindow.open).map((d) => d.date);
-      assert.deepStrictEqual(open.sort(), [shift(-1), today()].sort(),
-        'exactly today and the previous day are open');
+      /* TODAY, AND THE PREVIOUS DAY WHEN THE STUDIO LOGS ON IT. A window of one
+         day reaches the previous CALENDAR day, so on a Monday it reaches a
+         Sunday — which the payload correctly reports as closed, for the
+         calendar rather than for the window. Naming both unconditionally made
+         this subtest pass Tuesday to Friday and fail every Monday. */
+      const prevDay = shift(-1);
+      const expected = isOpenDay(prevDay) ? [prevDay, today()] : [today()];
+      assert.deepStrictEqual(open.sort(), expected.sort(),
+        'exactly today, and the day before it when the studio is open then');
     } finally {
       await setPolicy(base());
     }
@@ -623,7 +661,7 @@ test('the entry window, end to end', { skip: cfg ? false : SKIP_REASON }, async 
   });
 
   await t.test('opening a day is in the Activity Log', async () => {
-    const twoBack = shift(-4);
+    const twoBack = workingShift(-4);
     await setPolicy(base({ backdateDays: 1, futureDays: 0 }));
     try {
       /* MATCHED ON ITS CONTENT, NOT ON BEING THE NEWEST ROW.
