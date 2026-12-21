@@ -52,6 +52,12 @@ const REASONS = {
      off Hold restarts nothing, because the studio deciding to resume a project
      is not the same as each artist being back at their desk on it. */
   project_hold: 'project_hold',
+  /* THE PERSON'S OWN DAY IS COMPLETE (Prompt 92). A pause like the four above
+     it, and like on_leave and project_hold it is never resumed on anybody's
+     behalf — there is nothing left of the day to resume into. It is the first
+     reason here that is about the PERSON rather than the studio or the asset,
+     which is why the sweep has to ask it per session owner rather than once. */
+  daily_hours_reached: 'daily_hours_reached',
 };
 
 /* The two reasons that are a PAUSE rather than a hand-in.
@@ -74,7 +80,7 @@ const REASONS = {
  * ends. That is what the brief asked for, and it is also the honest reading —
  * the studio closing is the studio's doing, somebody being away is not. */
 const PAUSE_REASONS = [REASONS.held, REASONS.off_hours, REASONS.on_leave,
-  REASONS.project_hold];
+  REASONS.project_hold, REASONS.daily_hours_reached];
 const PAUSED_SQL = `IN (${PAUSE_REASONS.map((r) => `'${r}'`).join(', ')})`;
 
 /* When the studio is open, read fresh on every call.
@@ -327,6 +333,17 @@ async function liveLeaveIndex(db, now = Date.now()) {
     for (const [userId, wins] of unattended) {
       index.set(userId, (index.get(userId) || []).concat(wins));
     }
+
+    /* AND THE PERSONAL DAILY STOP (Prompt 92), aimed at the same people for the
+       same reason: somebody with a running timer and no leave is absent from the
+       leave half of this index, and they are precisely the person whose day may
+       already be complete. A sweep that has not run yet is why this matters —
+       the figure on the screen has to be right the moment the hours are done,
+       not whenever the timer is next closed. */
+    const stopped = await require('./daily-stop').stoppedIndex(db, ids, span[0], span[1]);
+    for (const [userId, wins] of stopped) {
+      index.set(userId, (index.get(userId) || []).concat(wins));
+    }
   } catch { /* no presence table, or no sessions table — nothing to subtract */ }
 
   return index;
@@ -374,6 +391,23 @@ async function available(db) {
 async function start(db, assetId, userId, assignmentId, { at = null } = {}) {
   const running = await openSession(db, assetId);
   if (running) return { ok: false, alreadyOpen: true, since: running.started_at };
+
+  /* THE DAY ALREADY COMPLETE (Prompt 92).
+   *
+   * Asked before the row is written, not after: a session opened and
+   * immediately closed would leave a dead row and a round that looks as though
+   * work resumed. The off-hours case below does open-then-close, deliberately,
+   * because there the person DID take the work on and the panel has to say so;
+   * here they have finished their day and there is nothing to record.
+   *
+   * ONLY ON THE DAY ITSELF. A start back-dated into a day whose hours were
+   * complete is not refused — the back-dating paths are the resume sweep
+   * reinstating a stretch the studio was open for, and refusing those would
+   * fight the sweep rather than the person. The stop's own windows take the
+   * time back either way. */
+  const stopped = await dayComplete(db, userId, at === null ? Date.now() : at);
+  if (stopped) return { ok: false, dayComplete: true, ...stopped };
+
   const id = uuid();
   const round = await currentRound(db, assetId);
   /* Never in the future, and never more than a day back: a clock nudged
@@ -425,7 +459,46 @@ async function start(db, assetId, userId, assignmentId, { at = null } = {}) {
     await close(db, assetId, REASONS.off_hours);
     return { ok: true, sessionId: id, round, pausedOffHours: true, opensAt: nextOpening() };
   }
+
+  /* THE DAY ANCHOR (Prompt 92), written AFTER the session rather than before.
+   *
+   * The order is what makes a refused start harmless: a click that loses the
+   * race to a colleague, or one the studio turns away for being outside hours,
+   * must not leave behind an anchor that shortens somebody's day for work they
+   * never began. Here the session exists and is running, so this really is
+   * their first start of the day if nothing has claimed it yet.
+   *
+   * SWALLOWED, because a studio with no anchor table still has a timer. The
+   * stop simply does not apply until the migration has run. */
+  try { await require('./daily-stop').noteStart(db, userId, Date.now()); } catch { /* no table */ }
   return { ok: true, sessionId: id, round };
+}
+
+/* IS THIS PERSON'S DAY ALREADY COMPLETE at this instant? Null when it is not,
+ * and the facts a refusal needs when it is. Separate from start() so Resume and
+ * any later caller ask the same question rather than each forming its own.
+ *
+ * Returns nothing at all while the switch is off, so every start behaves
+ * exactly as it did before Prompt 92. */
+async function dayComplete(db, userId, at = Date.now()) {
+  if (!userId) return null;
+  let stop;
+  try { stop = require('./daily-stop'); } catch { return null; }
+  try {
+    if (!require('./daily-stop-settings').effectiveAt(at)) return null;
+    const day = workingTime.istPartsOf(at).day;
+    const dayStatus = require('./day-status');
+    const mark = await dayStatus.userDayStatus(db, userId, workingTime.istDateOf(day));
+    const end = await stop.endFor(db, userId, day, {
+      schedule: schedule(), mark, timesheetRequired: stop.markRequires(mark) });
+    if (!end.applies || Number(at) < end.at) return null;
+    if (await stop.isExempt(db, userId)) return null;
+    return {
+      completedAt: new Date(end.at).toISOString(),
+      requiredHours: Math.round((end.requiredMs / 3600000) * 100) / 100,
+      opensAt: nextOpening(end.at),
+    };
+  } catch { return null; }
 }
 
 /* When the studio next opens, as an ISO instant — what a screen says next to a
@@ -486,7 +559,40 @@ async function pauseOverdue(db) {
    * its span with the window, and that already skips every break and every
    * evening inside it. It is still running, so it keeps running.
    */
-  if (workingTime.isRecording(now, window)) return [];
+  /* FIRST, THE PEOPLE WHOSE OWN DAY IS COMPLETE (Prompt 92).
+   *
+   * BEFORE the recording check below, and that order is the whole of why this
+   * could not simply be folded into it: a personal end at half past seven is
+   * INSIDE the studio's window, so the early return would have sent the sweep
+   * home before it ever looked. The rule above — "nothing is overdue while
+   * recording is happening" — is about the studio's day and stays exactly as
+   * it was; this is about one person's, and it is asked per session owner.
+   *
+   * A session whose owner's day finished before the session even began is left
+   * to the off-hours path, where it accrues nothing, rather than closed here at
+   * its own start with a reason that would read as "they worked their hours on
+   * this" when they did not. */
+  const paused = [];
+  const completed = await dayCompleteBoundaries(db, rows, now, window);
+  for (const row of rows) {
+    const at = completed.get(row.id);
+    if (at === undefined) continue;
+    const done = await close(db, row.assetId, REASONS.daily_hours_reached, null, { at });
+    if (!done.wasOpen) continue;                          // somebody closed it first
+    paused.push({
+      assetId: row.assetId,
+      userId: row.userId,
+      code: row.code,
+      name: row.name,
+      round: Number(row.round) || null,
+      at: new Date(at).toISOString(),
+      seconds: done.seconds,
+      startedOutsideHours: false,
+      dayComplete: true,
+    });
+  }
+
+  if (workingTime.isRecording(now, window)) return paused;
 
   /* Recording has stopped, so everything open goes down — at the moment it
      stopped, which is the LAST boundary behind us and not the first one in
@@ -496,8 +602,8 @@ async function pauseOverdue(db) {
      before. */
   const stoppedAt = workingTime.lastStoppedAt(now, window);
 
-  const paused = [];
   for (const row of rows) {
+    if (completed.has(row.id)) continue;          // already put down just above
     const startedAt = instantFromAge(row.age_seconds, now);
     /* Before the session even began: it started inside a break or after the
        day ended, so there is nothing for it to have run for. close() clamps to
@@ -519,6 +625,64 @@ async function pauseOverdue(db) {
     });
   }
   return paused;
+}
+
+/* WHERE EACH OPEN SESSION'S OWNER FINISHED THEIR DAY, when that moment is
+ * behind us and falls inside the session.
+ *
+ * ONLY THE SESSION'S OWN START DAY IS ASKED ABOUT, which looks like a shortcut
+ * and is not. A personal end can never be later than its day's close, so on the
+ * day a session began the personal end is the FIRST boundary of the two — and
+ * if it has already gone by when the session starts, the next boundary is that
+ * day's close, which the off-hours path handles at exactly the right instant.
+ * Walking later days would only ever find boundaries behind one the off-hours
+ * path has already passed, so the two together give the brief's "closes at the
+ * first missed boundary" without either needing to know about the other.
+ *
+ * Returns a Map of session id -> instant. Empty while the switch is off, which
+ * is also the only query-free path: nothing below runs for a studio that has
+ * not armed the rule.
+ */
+async function dayCompleteBoundaries(db, rows, now, window) {
+  const out = new Map();
+  if (!rows.length) return out;
+  let stop; let stopSettings;
+  try {
+    stop = require('./daily-stop');
+    stopSettings = require('./daily-stop-settings');
+  } catch { return out; }
+  if (!stopSettings.current().enabled) return out;
+
+  const dayStatus = require('./day-status');
+  /* Memoised per person per day: several assets of one artist are the ordinary
+     case for a lead, and the answer does not depend on which session is asking. */
+  const ends = new Map();
+  for (const row of rows) {
+    if (!row.userId) continue;
+    const startedAt = instantFromAge(row.age_seconds, now);
+    if (!Number.isFinite(startedAt)) continue;
+    const day = workingTime.istPartsOf(startedAt).day;
+    if (!stopSettings.effectiveAt(workingTime.instantAt(day, 0))) continue;
+
+    const key = `${row.userId}|${day}`;
+    if (!ends.has(key)) {
+      let end = { applies: false };
+      try {
+        const mark = await dayStatus.userDayStatus(db, row.userId, workingTime.istDateOf(day));
+        end = await stop.endFor(db, row.userId, day, {
+          schedule: window, mark, timesheetRequired: stop.markRequires(mark) });
+        if (end.applies && await stop.isExempt(db, row.userId)) end = { applies: false };
+      } catch { end = { applies: false }; }
+      ends.set(key, end);
+    }
+    const end = ends.get(key);
+    if (!end.applies) continue;
+    /* Behind us, and inside this session. Equal to the start is not inside: a
+       session opened at the very instant the day completed accrues nothing and
+       belongs to the off-hours path. */
+    if (end.at > startedAt && end.at <= now) out.set(row.id, end.at);
+  }
+  return out;
 }
 
 /* PICK UP AGAIN EVERY TIMER THE STUDIO CLOSED AROUND.
@@ -671,6 +835,18 @@ async function resumeOverdue(db) {
 
     const episode = await assignments.current(db, row.assetId).catch(() => null);
     const started = await start(db, row.assetId, row.userId, episode && episode.id, { at });
+    /* NOT PAST A PERSON'S OWN END OF DAY (Prompt 92). start() refuses once the
+       hours are complete, so this sweep cannot hand somebody an evening the
+       rule has just taken away — and it is refused there rather than checked
+       again here, because two places deciding when a day is over is how a sweep
+       and a button end up disagreeing. Logged for the reason the timesheet gate
+       above logs: a timer that did not come back is the kind of thing somebody
+       asks about. */
+    if (!started.ok && started.dayComplete) {
+      console.log(`[resume sweep] ${row.code || row.assetId} stays paused: `
+        + `${row.userId} completed their hours at ${started.completedAt}.`);
+      continue;
+    }
     /* Somebody started it themselves in the moment between the read and this —
        their session is the real one and this changed nothing. */
     if (!started.ok) continue;
@@ -1930,9 +2106,18 @@ function scheduleAutoPause(db, log = console.log) {
       .catch((err) => { log(`[day-fill] timesheet sweep failed: ${err.sqlMessage || err.message}`); return []; });
 
     const paused = await pauseOverdue(db);
-    await tell(paused, notifications.KINDS.work_paused);
+    /* TWO SENTENCES, SPLIT BY WHY (Prompt 92). pauseOverdue() now closes timers
+       for two different reasons in one pass, and telling somebody their day's
+       hours are complete with the words "it starts again on its own when the
+       studio next opens" would be telling them to wait for something that is
+       not coming. The flag the sweep sets is what separates them. */
+    await tell(paused.filter((r) => !r.dayComplete), notifications.KINDS.work_paused);
+    await tell(paused.filter((r) => r.dayComplete),
+      notifications.KINDS.work_paused_day_complete);
     if (paused.length) {
-      log(`[hours] paused ${paused.length} timer(s) outside working hours.`);
+      const done = paused.filter((r) => r.dayComplete).length;
+      log(`[hours] paused ${paused.length - done} timer(s) outside working hours`
+        + (done ? `, and ${done} whose day's hours were complete.` : '.'));
     }
 
     /* And the other direction. Pausing first is not an accident of order: a
@@ -1956,6 +2141,7 @@ function scheduleAutoPause(db, log = console.log) {
 
 module.exports = {
   REASONS, PAUSE_REASONS, WORK_CONTINUES, start, close, closeIfWorkStopped, hold, heldFor,
+  dayComplete,
   liveLeaveIndex,
   heldAnyFor,
   summary, totalsFor, roundsFor, pauseOverdue, resumeOverdue, scheduleAutoPause, nextOpening,

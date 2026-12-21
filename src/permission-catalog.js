@@ -2071,6 +2071,39 @@ const GROUPS = [
     ],
   },
   {
+    key: 'timer',
+    label: 'Timers',
+    permissions: [
+      {
+        key: 'timer.beyond_daily_hours',
+        label: 'Keep Recording Beyond the Daily Required Hours',
+        /* SUPER ADMIN ONLY, and this one is an exemption rather than an ability,
+           which is why it reads oddly beside the rest of this file.
+         *
+         * The daily stop exists so that a person's timers end when the hours
+         * the studio asks of them are complete. Somebody holding this key is
+         * simply not stopped — their timers run to the end of the recording day
+         * like before, and every hour past the requirement is counted. That is
+         * not a privilege a studio should hand out casually: it reopens, for
+         * one person, exactly the overcounting the rule was armed to end.
+         *
+         * It is still grantable, because a studio will have somebody — a
+         * supervisor on a delivery night, a lead covering a render — whose
+         * evening genuinely is work, and the alternative is turning the rule off
+         * for everybody.
+         *
+         * IT EXEMPTS NOTHING ELSE. The recording day still closes at its own
+         * end, the evening rule still applies if it is armed, and a holiday is
+         * still a holiday. */
+        impliedBy: has('managePermissions'),
+        danger: true,
+        describe: 'Timers are not stopped when the day\'s required hours are complete. Everything '
+          + 'else about the day is unchanged: recording still ends when the studio closes, and '
+          + 'the evening rule still applies if it is on.',
+      },
+    ],
+  },
+  {
     key: 'api',
     label: 'Reporting API',
     permissions: [

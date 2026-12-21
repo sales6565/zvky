@@ -44,6 +44,7 @@ const projectHoldSettingsRoutes = require('./routes/project-hold-settings');
 const onsiteRoutes = require('./routes/onsite');
 const presenceRoutes = require('./routes/presence');
 const presenceSettingsRoutes = require('./routes/presence-settings');
+const dailyStopSettingsRoutes = require('./routes/daily-stop-settings');
 const departmentsRoutes = require('./routes/departments');
 const departmentSettingsRoutes = require('./routes/department-settings');
 const onsiteSettingsRoutes = require('./routes/onsite-settings');
@@ -271,6 +272,7 @@ app.use('/api/onsite', onsiteRoutes);
    page can keep pinging across the rule being armed without a reload. */
 app.use('/api/presence', presenceRoutes);
 app.use('/api/admin/settings/presence', presenceSettingsRoutes);
+app.use('/api/admin/settings/daily-stop', dailyStopSettingsRoutes);
 app.use('/api/departments', departmentsRoutes);
 app.use('/api/admin/settings/departments', departmentSettingsRoutes);
 app.use('/api/admin/settings/onsite', onsiteSettingsRoutes);

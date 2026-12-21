@@ -2938,6 +2938,21 @@ router.post('/:id/start', async (req, res) => {
 
   const episode = await assignments.current(db, req.params.id);
   const started = await workLog.start(db, req.params.id, req.user.id, episode && episode.id);
+  if (!started.ok && started.dayComplete) {
+    /* THE DAY IS DONE (Prompt 92), and it is a 409 rather than a 403 because
+       nothing about this person or their permissions is wrong: the state of the
+       day is what refuses, and tomorrow the same request succeeds. The message
+       is the shared one, so the sentence beside a disabled button and the
+       sentence in this body cannot drift apart. */
+    return res.status(409).json({
+      error: require('../daily-stop').completedMessage(started),
+      code: 'DAY_COMPLETE',
+      dayComplete: true,
+      completedAt: started.completedAt,
+      requiredHours: started.requiredHours,
+      opensAt: started.opensAt,
+    });
+  }
   if (!started.ok) {
     // The double-click, the second tab, or a colleague a moment faster. The
     // start is already stamped, so say when.
@@ -3315,6 +3330,21 @@ router.post('/:id/resume', requirePermission('asset.hold'), async (req, res) => 
    * assigned to. WHO PRESSED IT is still recorded, in asset_events below, which is where
    * the studio reads who did what. */
   const started = await workLog.start(db, req.params.id, asset.assignee_id, episode && episode.id);
+  if (!started.ok && started.dayComplete) {
+    /* THE DAY IS DONE (Prompt 92), and it is a 409 rather than a 403 because
+       nothing about this person or their permissions is wrong: the state of the
+       day is what refuses, and tomorrow the same request succeeds. The message
+       is the shared one, so the sentence beside a disabled button and the
+       sentence in this body cannot drift apart. */
+    return res.status(409).json({
+      error: require('../daily-stop').completedMessage(started),
+      code: 'DAY_COMPLETE',
+      dayComplete: true,
+      completedAt: started.completedAt,
+      requiredHours: started.requiredHours,
+      opensAt: started.opensAt,
+    });
+  }
   if (!started.ok) {
     return res.status(409).json({ error: 'Work has already been started on this asset.', open: true, since: started.since });
   }

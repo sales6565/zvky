@@ -1772,6 +1772,64 @@ async function ensurePresenceSettings(db, log) {
   }
 }
 
+/* SETTINGS AND THE DAY ANCHOR FOR THE PERSONAL DAILY STOP (Prompt 92).
+ *
+ * TWO TABLES, and the second is the one that needs explaining.
+ *
+ * A person's stop is measured from their FIRST timer start of the day, so the
+ * obvious implementation reads MIN(started_at) from work_sessions for that
+ * person and that IST date, and stores nothing. It was not taken, for one
+ * reason: work_sessions rows are deleted by CASCADE when an asset is deleted.
+ * Delete the asset somebody started their morning on, and their anchor silently
+ * moves to whatever they touched next — which moves their stop LATER, and a
+ * rule that gives somebody extra hours because an asset was tidied up is not a
+ * rule anybody can explain.
+ *
+ * So the first start writes an anchor row and nothing ever moves it:
+ * first-writer-wins through the primary key, which is also what makes two tabs
+ * and two devices starting together safe without a lock.
+ *
+ * DERIVED WHERE NO ROW EXISTS. Days that closed before this table existed have
+ * no anchor and never will; for those the earliest surviving session is the
+ * honest answer and the only one available. That is a documented fallback, not a
+ * second opinion: where a row exists it is the record, and the fallback is
+ * reached only when there is nothing to read.
+ */
+async function ensureDailyStop(db, log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS daily_stop_settings (
+      id            TINYINT      NOT NULL PRIMARY KEY,
+      -- "Stop each person's timer after the required hours." OFF, because it
+      -- takes a running timer away from somebody who did not ask it to stop.
+      enabled       TINYINT(1)   NOT NULL DEFAULT 0,
+      -- Minutes of notice before the stop. 0 means no warning.
+      warn_minutes  SMALLINT     NOT NULL DEFAULT 10,
+      updated_by    CHAR(36)     NULL,
+      updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`));
+  const { rows } = await db.query('SELECT id FROM daily_stop_settings WHERE id = 1');
+  if (!rows.length) {
+    await db.query('INSERT INTO daily_stop_settings (id) VALUES (1)');
+    log('Schema: daily_stop_settings seeded — the daily stop is off until a Super Admin arms it.');
+  }
+
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS user_day_anchors (
+      -- The IST date as this application counts days everywhere else: whole
+      -- days since the epoch in Asia/Kolkata, which is what working-time.js
+      -- hands around and what makes "the same day" one integer comparison.
+      day         INT       NOT NULL,
+      user_id     CHAR(36)  NOT NULL,
+      -- The person's first timer start that day, clamped to the studio's
+      -- opening if they somehow started before it.
+      anchor_at   DATETIME(3) NOT NULL,
+      created_at  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      -- FIRST WRITER WINS, and the composite key is the whole of the
+      -- concurrency story: two tabs starting at once race to INSERT IGNORE and
+      -- the loser changes nothing.
+      PRIMARY KEY (day, user_id),
+      CONSTRAINT fk_uda_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )`));
+}
+
 /* WHO HAD FORGE OPEN, AS MERGED INTERVALS RATHER THAN A ROW PER PING.
  *
  * A ping every sixty seconds per person would be some thousands of rows a day
@@ -7311,6 +7369,8 @@ const STEPS = [
   ['presence settings', ensurePresenceSettings],
   ['user presence', ensureUserPresence],
   ['presence mirror', (db) => require('./presence-settings').load(db)],
+  ['daily stop', ensureDailyStop],
+  ['daily stop mirror', (db) => require('./daily-stop-settings').load(db)],
   ['on site settings', ensureOnsiteSettings],
   ['on site ranges', ensureOnsiteRanges],
   ['on site mirror', (db) => require('./onsite-settings').load(db)],

@@ -234,6 +234,16 @@ const REQUIRED = [
      quietly stay empty for a studio whose migration half-ran, with nothing on
      the screen or in the log to say why. /api/health names the step instead. */
   { table: 'categories',         column: 'discipline',        step: 'asset category disciplines' },
+  /* WHERE A PERSON'S DAY STARTED, for the personal daily stop (Prompt 92).
+     Listed because a copy without it DOES fail, and fails on the ordinary path:
+     every timer start writes the day's anchor, so a half-run migration turns
+     Accept and Start into a database error for everybody. The settings table
+     beside it degrades quietly — daily-stop-settings reads a missing table as
+     the shipped default, which is off — so it is listed for the other reason:
+     a Super Admin would turn the stop on, see it saved, and watch nothing
+     happen. */
+  { table: 'user_day_anchors',    column: null, step: 'daily stop' },
+  { table: 'daily_stop_settings', column: null, step: 'daily stop' },
 ];
 
 // Two queries for the whole check, rather than one per column.

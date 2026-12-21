@@ -141,6 +141,13 @@ const KINDS = {
      is something you find out about the next morning, and finding out by
      noticing an hour is missing is the outcome this exists to prevent. */
   work_paused: 'work_paused',
+  /* AND STOPPED BECAUSE THE PERSON'S OWN DAY IS DONE (Prompt 92), which is a
+     separate kind rather than a reuse of the one above — the sentence has to be
+     different, because "paused at the end of the working day, it starts again
+     on its own when the studio next opens" is the one thing that is NOT true
+     here. Nothing starts again today, and a person told otherwise would sit
+     waiting for a timer that is never coming back. */
+  work_paused_day_complete: 'work_paused_day_complete',
   /* And picked up again the next working morning, for the same person and by
      the same nobody.
      
@@ -374,6 +381,11 @@ function describe(row) {
     return `${code}${name} was paused at the end of the working day. `
       + 'Time outside working hours is not recorded — it starts again on its own '
       + 'when the studio next opens.';
+  }
+  if (row.kind === KINDS.work_paused_day_complete) {
+    return `Your timer on ${code}${name} was stopped: today's hours are complete. `
+      + 'Nothing starts again today — timers can be started again on the next '
+      + 'working day.';
   }
   if (row.kind === KINDS.work_resumed) {
     return `${code}${name} started counting again at the start of the working day. `

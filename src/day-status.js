@@ -435,6 +435,25 @@ async function windowsForSpan(db, userId, startMs, endMs) {
   try {
     out.push(...await require('./presence').unattendedWindows(db, userId, startMs, endMs));
   } catch { /* an unmigrated deployment has no presence to subtract */ }
+  /* AND THE PERSONAL DAILY STOP (Prompt 92), on the same list and for the same
+   * reason the evening rule is on it: "the stretch after this person's required
+   * hours were complete" is a window removed from the day, exactly as leave is,
+   * so countedMsByDay() needs no second mechanism and recount() is stop-aware
+   * for free — the property the comment above says a clip at the call sites
+   * would have lost.
+   *
+   * THE STATUS MAP IS HANDED OVER rather than re-read. The stop's length depends
+   * on what the day asked for, which depends on the day's mark (a half day of
+   * leave is a four-hour day), and this function has already fetched every mark
+   * in the span. Letting the stop fetch its own would be a query per day on the
+   * hot path for rows already in memory.
+   *
+   * Empty while the switch is off, so this function answers exactly what it
+   * answered before Prompt 92. */
+  try {
+    out.push(...await require('./daily-stop').stoppedWindows(
+      db, userId, startMs, endMs, { marks: map }));
+  } catch { /* an unmigrated deployment has no anchors and nothing to stop */ }
   return out;
 }
 
