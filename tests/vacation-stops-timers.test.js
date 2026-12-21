@@ -36,7 +36,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { config, resetSchema, startServer, stopServer, api, openStudio, sql,
-  systemClientId, SKIP_REASON } = require('./helpers');
+  systemClientId, SKIP_REASON,
+  openTodayForTimesheet } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const DAY_STATUS = fs.readFileSync(path.join(ROOT, 'src', 'day-status.js'), 'utf8');
@@ -212,6 +213,13 @@ test('a vacation that covers now, end to end', { skip: cfg ? false : SKIP_REASON
       token.root = await login('root@vt.test');
       people.root = (await as('root', '/auth/me')).body.user.id;
       await openStudio(server.base, token.root);
+      /* AND THE TIME SHEET'S WEEK, which openStudio() above does not touch — it
+         opens the clock's week, and `loggableDays` is a different setting. Every
+         mark in this suite is for today or a range starting today, and the seeded
+         Monday-to-Friday week refuses that on a Saturday or Sunday, which is why
+         these cases disappeared every weekend. Today is added to the week and
+         nothing else, so a closed day remains for the skip rules to find. */
+      await openTodayForTimesheet(server.base, token.root);
 
       clientId = await systemClientId(server.base, token.root);
       projectId = (await as('root', '/projects', { method: 'POST',

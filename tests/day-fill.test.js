@@ -28,7 +28,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { config, resetSchema, startServer, stopServer, api, sql, SKIP_REASON } = require('./helpers');
+const { config, resetSchema, startServer, stopServer, api, sql, SKIP_REASON,
+  openTodayForTimesheet } = require('./helpers');
 
 const cfg = config('dayfill');
 const SKIP = cfg ? false : SKIP_REASON;
@@ -71,6 +72,14 @@ test('covered days, materialised', { skip: SKIP }, async (t) => {
   };
 
   /* ---- the server's calendar ------------------------------------------- */
+
+  /* TODAY HAS TO BE A DAY THE STUDIO LOGS ON, because every range in this
+     suite starts today — the admin mark may never begin in the past — and on a
+     Saturday or Sunday the seeded Monday-to-Friday week refuses the first day
+     of it. openTodayForTimesheet() adds today to the week and nothing else, so
+     the fortnight below still contains a closed day for the skip assertions to
+     find. Without it this suite lost twenty-three cases every weekend. */
+  await openTodayForTimesheet(base, token.root);
 
   const followUp = async (date) => (await as('root',
     `/admin-dashboard/follow-up${date ? `?date=${date}&mode=day` : ''}`)).body;

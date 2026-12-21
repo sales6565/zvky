@@ -247,6 +247,58 @@ async function sql(cfg, statement, params) {
   }
 }
 
+/* THE TIMESHEET'S WEEK, OPENED FOR EVERY DAY.
+ *
+ * openStudio() below opens the RECORDING schedule — the clock's week — and that
+ * is a different setting from the Time Sheet's `loggableDays`, which is what
+ * refuses a leave mark or an hour on a closed day with
+ * {"code":"non_working_day"}.
+ *
+ * WHEN TO USE WHICH. A fixture that just needs "an ordinary day" should ask
+ * workingDay() for one and leave the studio's week alone, because the week is
+ * part of what it is testing. A fixture whose SUBJECT is today — an idle mark,
+ * which the routes allow for today and no other day — cannot walk back to
+ * Friday, so it opens the week instead and makes today a day the studio logs
+ * on. Both are honest; the second is the only one available when the feature
+ * itself is pinned to the current date.
+ */
+/* OPEN THE STUDIO ON TODAY, AND LEAVE THE REST OF THE WEEK ALONE.
+ *
+ * The narrower lever, and usually the right one. A suite that marks leave from
+ * TODAY onwards — the admin range of Prompt 78, which may never start in the
+ * past — cannot begin at all on a Sunday. But several of those same suites also
+ * assert that a range SKIPS the studio's weekly offs, so opening the week to all
+ * seven days would make them pass while testing nothing.
+ *
+ * This adds today to the seeded Monday-to-Friday and nothing else: on a Saturday
+ * the week becomes Mon-Sat and Sunday is still shut, on a Sunday it becomes
+ * Mon-Fri plus Sunday and Saturday is still shut, and on a weekday it changes
+ * nothing at all. So today is always a day the studio logs on, and there is
+ * always a closed day left in the fortnight for the skip to find.
+ */
+async function openTodayForTimesheet(base, token, { days = LOGGABLE_DAYS } = {}) {
+  const gate = require('../src/timesheet-gate');
+  const week = [...new Set([...days, gate.isoDayOf(gate.istDate())])].sort((a, b) => a - b);
+  const r = await api(base, '/admin/settings/timesheet', {
+    method: 'PUT', token, body: { loggableDays: week },
+  });
+  if (r.status >= 400) {
+    throw new Error(`could not open today for the timesheet: ${r.status} ${JSON.stringify(r.body)}`);
+  }
+  return r.body.settings;
+}
+
+async function openTimesheetWeek(base, token) {
+  const r = await api(base, '/admin/settings/timesheet', {
+    method: 'PUT', token, body: { loggableDays: [1, 2, 3, 4, 5, 6, 7] },
+  });
+  if (r.status >= 400) {
+    throw new Error(
+      `could not open the timesheet week: ${r.status} ${JSON.stringify(r.body)}`);
+  }
+  return r.body.settings;
+}
+
 /* ---- A DAY THE STUDIO IS OPEN ON -------------------------------------------
  *
  * WHY THIS EXISTS. A fixture that files an hour on "today" passes from Monday
@@ -570,4 +622,5 @@ module.exports = {
   /* A day the studio is open on — see the long note above. Four suites had
      each written their own walk; this is the one copy. */
   workingDay, workingDayBefore, isOpenDay, closedDay, LOGGABLE_DAYS,
+  openTimesheetWeek, openTodayForTimesheet,
 };
