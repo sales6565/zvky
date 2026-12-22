@@ -386,7 +386,26 @@ const WIDER_THAN_SUPER_ADMIN = ['leave.request', 'leave.view_team', 'timesheet.t
      designation working on a shared machine, which is a decision to make rather
      than a default to impose. A test in tests/remember-me.test.js asserts every
      role holds it, so "non-restrictive" is pinned rather than described. */
-  'auth.remember_me'];
+  'auth.remember_me',
+  /* timer.auto_resume IS AS WIDE AS auth.remember_me, and for the same reason:
+     it grants nothing its holder cannot already do.
+     
+     Starting a timer is not gated by a key at all — a person starts work on an
+     asset assigned to them, and the only question the route asks is whether it
+     is theirs. So this key does not decide whether their clock may run; it
+     decides whether the morning's sweep presses Start FOR them, on the round
+     they were already recording when the day ended. A role without it is left
+     pressing Resume itself, which is what every role does today.
+     
+     It exists as a key rather than being unconditional so a studio CAN withhold
+     it — from a designation sharing a machine, say, or one whose evenings it
+     would rather see a deliberate click for. The brief asks for "every role that
+     can start timers today plus Super Admin", and since starting is ungated,
+     that reading is everybody.
+     
+     A test in tests/timer-resume.test.js drives the refusal end to end, so
+     "without the key the round stays down" is pinned rather than described. */
+  'timer.auto_resume'];
 
 /* PROMPT 72'S SPLIT KEY: a fourth category, and it needs one for the same reason the
  * third did.
