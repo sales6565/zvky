@@ -645,13 +645,31 @@ test('MUTATION 1b — a leave pause is never auto-resumed', () => {
   const workLog = require('../src/work-log');
   /* IT IS A PAUSE: the round stays open, the slot is freed, Resume works. */
   assert.ok(workLog.PAUSE_REASONS.includes('on_leave'));
-  /* AND IT IS NOT off_hours, which is the only reason resumeOverdue picks up —
-     so a leave pause falls out of that sweep by being a different word rather
-     than by a special case somebody could delete. */
+  /* AND IT IS NEITHER OF THE REASONS resumeOverdue PICKS UP — so a leave pause
+     falls out of that sweep by being a different word rather than by a special
+     case somebody could delete.
+
+     TWO REASONS SINCE PROMPT 95, not one: off_hours is the studio's own day and
+     daily_hours_reached is the person's, and both are day ends with the round
+     still theirs. on_leave is neither, and must never join them: resuming a
+     leave pause on somebody's behalf would start their clock on a day they are
+     not at their desk. */
   const src = SRC('work-log.js');
   const resume = src.slice(src.indexOf('async function resumeOverdue'), src.indexOf('function scheduleAutoPause'));
-  assert.match(resume, /ended_reason = '\$\{REASONS\.off_hours\}'/);
-  assert.ok(!/on_leave/.test(resume), 'resumeOverdue knows nothing about leave');
+  const where = resume.slice(resume.indexOf('WHERE w.ended_reason'));
+  const clause = where.slice(0, where.indexOf('\n', where.indexOf('AND ')));
+  assert.match(clause, /REASONS\.off_hours/);
+  assert.match(clause, /REASONS\.daily_hours_reached/);
+  assert.ok(!/on_leave/.test(clause),
+    'a leave pause cannot enter the resume sweep at all');
+
+  /* The sweep DOES now read leave, for the opposite purpose: a resume owed for
+     today lapses when the person is on leave for the whole of it, rather than
+     waiting through a week off and starting itself on their return. That is a
+     reason NOT to resume, which is why it cannot be asserted as the absence of
+     the word — so it is asserted as what it does. */
+  assert.match(resume, /LAPSE\.not_working_day/,
+    'and leave is a reason a resume lapses, not a reason it fires');
 });
 
 test('the sweep runs inside the existing one, and leave goes first', () => {

@@ -219,12 +219,28 @@ async function forDay(db, userId, date) {
  * worked since lunch breaks were built.
  */
 async function isOwed(db, sessionId) {
-  if (!sessionId) return false;
+  if (!sessionId) return true;
   try {
     const { rows } = await db.query(
       "SELECT state FROM pending_timer_resumes WHERE source_session_id = $1", [sessionId]
     );
-    return rows.length > 0 && rows[0].state === 'pending';
+    /* NO ROW MEANS "NOT THIS LEDGER'S BUSINESS", NOT "NOT OWED", and getting
+     * that the wrong way round broke the overnight resume outright.
+     *
+     * Every session paused before this table existed has no row — including the
+     * one somebody left running the evening before the deployment. Reading the
+     * absence as a refusal meant those rounds would never come back, silently,
+     * and the first version of this function did exactly that: a holiday test
+     * that had always resumed its stretch stopped, and in production it would
+     * have been every pause older than the migration.
+     *
+     * So the veto is only ever exercised by a row that EXISTS and has been
+     * settled — lapsed or done. That is what the staleness rule needs it for,
+     * and nothing else: the switch and the key are asked again per person
+     * inside the sweep, so a pause from a time the switch was off is refused
+     * there rather than by the lack of a row here. */
+    if (!rows.length) return true;
+    return rows[0].state === 'pending';
   } catch (err) {
     /* AN UNMIGRATED DEPLOYMENT KEEPS ITS OLD BEHAVIOUR: before this table
        existed every cross-day off_hours pause was resumed, and a studio that has
