@@ -42,6 +42,22 @@ const dayStatus = require('../src/day-status');
 const dailyStopSettings = require('../src/daily-stop-settings');
 const dailyStop = require('../src/daily-stop');
 
+/* The close reasons in the words the screen uses. Kept beside the printing
+   rather than imported, because src/work-log.js's REASONS is the list of keys
+   and src/work-log.js's pauseClass is the classification — neither is a
+   sentence, and a diagnostic wants the sentence. */
+const CLOSE_WORDS = {
+  submitted: 'it was handed in for review',
+  reassigned: 'somebody else has it now',
+  unassigned: 'it was taken off everybody',
+  moved: 'its stage moved to one nobody works in',
+  held: 'a person put it on Hold',
+  off_hours: 'the studio\'s recording day ended',
+  on_leave: 'they were on leave for that part of the day',
+  project_hold: 'the whole project was put on Hold',
+  daily_hours_reached: 'their own hours for the day were complete',
+};
+
 const [who, date, fragment] = process.argv.slice(2);
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -146,7 +162,8 @@ async function main() {
     `SELECT w.id, w.asset_id AS assetId, a.\`code\` AS \`code\`, a.\`name\` AS assetName,
             UNIX_TIMESTAMP(w.started_at) AS startedAt,
             UNIX_TIMESTAMP(COALESCE(w.ended_at, NOW())) AS endedAt,
-            w.ended_at IS NULL AS stillRunning, w.seconds AS storedSeconds
+            w.ended_at IS NULL AS stillRunning, w.seconds AS storedSeconds,
+            w.ended_reason AS endedReason
        FROM work_sessions w
        LEFT JOIN assets a ON a.id = w.asset_id
       WHERE w.user_id = $1
@@ -187,6 +204,67 @@ async function main() {
       console.log(`    ${clock(w.from)} to ${clock(w.to)}   `
         + (stopped ? 'their day\'s hours were already complete'
           : evening ? 'nobody had Forge open' : 'leave'));
+    }
+    /* WHY THE CLOCK STOPPED, in the words the screen uses (Prompt 95). The
+       reason is the first thing anybody asks about a round that is down, and
+       until this was printed the only place it existed was the column. */
+    if (s.endedReason) {
+      console.log(`  stopped because  ${CLOSE_WORDS[s.endedReason] || s.endedReason}`
+        + `   [${s.endedReason}]`);
+    }
+  }
+
+  /* ===========================================================================
+     AND WHAT WAS OWED A RESUME (Prompt 95).
+   *
+   * The counterpart to the close reason above: that says why the clock went
+   * down, this says what happened the next morning. A row that lapsed names the
+   * reason, which is the whole point of the ledger — "my timer did not come
+   * back" used to be answerable only from a server log, if at all.
+   *
+   * Asked for the date being audited, which is the date a resume was FOR rather
+   * than the date the pause happened: somebody auditing Tuesday wants Tuesday
+   * morning's resumes, and the pause they came from was Monday evening. */
+  const owed = await require('../src/timer-resume')
+    .forDay(db, person.id, workingTime.istDateOf(day)).catch(() => []);
+  console.log('RESUMES OWED FOR THIS DAY');
+  if (!owed.length) {
+    console.log('  none — no day-end pause was owed a resume for this date.');
+  }
+  for (const row of owed) {
+    const label = `${row.code || row.assetId} ${row.name || ''}`.trim();
+    console.log(`  ${label}`);
+    console.log(`    state          ${row.state}`
+      + (row.reason ? `   (${row.reason})` : ''));
+    console.log(`    queued         ${row.createdAt ? new Date(row.createdAt).toISOString() : '—'}`);
+    console.log(`    resolved       ${row.resolvedAt ? new Date(row.resolvedAt).toISOString() : '—'}`);
+    if (row.resumedSessionId) console.log(`    came back as   ${row.resumedSessionId}`);
+  }
+
+  /* ===========================================================================
+     AND ANY AUTOMATIC STATUS WRITE ON THOSE ASSETS.
+   *
+   * Expected to be empty for every day of every studio, which is exactly why it
+   * is printed: the thing reported was "the end of the day puts my work on
+   * Hold", and a diagnostic that says "no status was changed by anything but a
+   * person, here is the proof" is what settles it. An actorless row here is a
+   * bug in whatever wrote it. */
+  const ids = [...new Set(wanted.map((x) => x.assetId).filter(Boolean))];
+  if (ids.length) {
+    const { rows: unsigned } = await db.query(
+      `SELECT e.asset_id AS assetId, e.action, e.from_status AS fromStatus,
+              e.to_status AS toStatus, e.at
+         FROM asset_events e
+        WHERE e.asset_id IN (${ids.map((_, i) => `$${i + 1}`).join(',')})
+          AND e.actor_id IS NULL
+        ORDER BY e.at`, ids
+    ).catch(() => ({ rows: [] }));
+    console.log('');
+    console.log('AUTOMATIC STATUS WRITES ON THESE ASSETS');
+    if (!unsigned.length) console.log('  none — every status change on them names a person.');
+    for (const e of unsigned) {
+      console.log(`  ${e.action} ${e.fromStatus || '?'} -> ${e.toStatus || '?'} `
+        + `at ${new Date(e.at).toISOString()}   <-- no actor`);
     }
   }
   console.log('');

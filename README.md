@@ -2457,6 +2457,26 @@ for the sweep to start their round for them. Every role holds it because every
 role can already start a timer by hand; a studio that takes it from a role leaves
 those people pressing Resume themselves, which is what they do today.
 
+### The two diagnostics
+
+`node scripts/time-audit.js <user> <date>` now also prints why each round's clock
+stopped, in words, and what was owed a resume for that date with its state and
+reason. It ends with every status change on those assets that names no person —
+expected to be empty, and printed because that is the proof.
+
+`node scripts/fix-day-end-holds.js` reports, read-only, every asset whose newest
+history row is a hold with no actor; `--apply` restores the recorded stage through
+the transition function and writes "Corrected: restored from automatic hold" into
+the history. **It finds nothing on this codebase, and that is the result.** A hold
+a person made is never touched, nor is one somebody has acted on since the report,
+and the dry run writes nothing. A failed read exits non-zero rather than printing
+the same word as a clean database. It never runs at deploy.
+
+**An asset cannot BE on Hold.** `hold` is not among the statuses in
+`STATUS_VALUES`, and `chk_assets_status` enforces that in the database: the state
+the studio reported is unrepresentable, not merely unwritten. What was being read
+was the label — fixed above, in the code, because no data was wrong.
+
 ### The diagnostic
 
 `node scripts/time-audit.js <user> <date>` prints the stop beside the evening

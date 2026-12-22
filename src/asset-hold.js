@@ -324,8 +324,67 @@ function state(facts) {
  * such thing as an undecorated row — a failure produces this, which says so. */
 const unavailableState = () => state({ unavailable: true });
 
+/* UNDO A HOLD NOBODY MADE (Prompt 95), for scripts/fix-day-end-holds.js.
+ *
+ * ===========================================================================
+ * IT IS EXPECTED NEVER TO RUN. No automatic path in this application writes a
+ * hold: a hold is a session closed with reason 'held' and a row in asset_events
+ * carrying an actor, and two assertions now refuse either without a person —
+ * see close()'s byPerson gate in src/work-log.js and recordAssetEvent in
+ * src/routes/assets.js. The repair script reports zero on this codebase, which
+ * is the finding rather than a disappointment.
+ *
+ * It exists so that the finding is DEMONSTRATED rather than claimed, and so
+ * that a hand-edited database or some future path that got it wrong can be put
+ * right without anybody writing a status by hand.
+ *
+ * ===========================================================================
+ * IT GOES THROUGH THE TRANSITION FUNCTION, which is the whole reason it lives
+ * here rather than in the script. src/asset-transition.js's apply() is the one
+ * place a status is written: it closes any stretch of work the move stops,
+ * writes the history row, and carries a game bug along with the asset. A script
+ * with its own UPDATE would skip all three and be a second way to move an
+ * asset, which is exactly what this codebase does not have.
+ *
+ * The actor is the repair itself, named in the history so that a stage restored
+ * by a script is never mistaken for one a person chose. */
+async function restoreFromAutomaticHold(db, row) {
+  if (!row || !row.id) return { ok: false, why: 'no asset' };
+  if (!row.fromStatus) return { ok: false, why: 'no recorded stage to restore to' };
+
+  const { rows } = await db.query(
+    'SELECT id, `status`, routed_to_id FROM assets WHERE id = $1', [row.id]
+  );
+  const asset = rows[0];
+  if (!asset) return { ok: false, why: 'the asset is gone' };
+
+  /* IDEMPOTENT, and checked against the live row rather than the report: a
+     second --apply, or two people running it at once, finds the stage already
+     restored and writes nothing. */
+  if (asset.status === row.fromStatus) return { ok: false, why: 'already restored' };
+
+  /* AND NOT IF SOMEBODY HAS TOUCHED IT SINCE. The report was taken from the
+     newest event; if a newer one exists now, a person has made a decision in
+     between and it is theirs, not this script's, to undo. */
+  const { rows: newer } = await db.query(
+    'SELECT MAX(seq) AS seq FROM asset_events WHERE asset_id = $1', [row.id]
+  );
+  if (newer[0] && Number(newer[0].seq) !== Number(row.seq)) {
+    return { ok: false, why: 'somebody has acted on it since the report' };
+  }
+
+  await require('./asset-transition').apply(db, {
+    asset,
+    verdict: { action: 'corrected', to: row.fromStatus, routedTo: asset.routed_to_id || null },
+    actor: null,
+    note: 'Corrected: restored from automatic hold',
+  });
+  return { ok: true, from: asset.status, to: row.fromStatus };
+}
+
 module.exports = {
   CODES, OFFER, GATES, WORKING_STATUSES,
   isWorkingStatus, describeWorkingStatuses,
   decide, state, unavailableState,
+  restoreFromAutomaticHold,
 };

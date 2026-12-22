@@ -24492,6 +24492,28 @@ async function renderPresenceRule(){
  * the ones that are capped because the day cannot reach the requirement from
  * that start. */
 const dsState = { data: null, draft: {}, busy: false, error: null };
+/* The next working day's resume (Prompt 95). Its own state and its own route,
+   drawn inside the Daily Stop section because it is the other half of one
+   question: what happens to a running timer when the day ends. */
+const arState = { data: null, draft: {}, busy: false, error: null };
+/* The lapse reasons in words. The keys are src/timer-resume.js's LAPSE list —
+   a reason that matched nothing would print as its own key, which is ugly but
+   honest, and better than a screen that silently drops a count. */
+const AR_LAPSE_WORDS = {
+  stale: 'had missed their working day',
+  switch_off: 'were turned off meanwhile',
+  no_permission: 'lost the permission',
+  not_working_day: 'were on leave that day',
+  timesheet_owed: 'were waiting on a timesheet',
+  stage_changed: 'had moved stage',
+  reassigned: 'had been handed on',
+  on_hold: 'were on Hold',
+  user_inactive: 'belonged to a deactivated account',
+  day_complete: 'had their hours done already',
+  started_by_hand: 'were started by hand first',
+  busy_elsewhere: 'had another round running',
+  freelancer: 'were outsourced',
+};
 const dsValue = (k)=> (dsState.draft[k] !== undefined ? dsState.draft[k]
   : (k === 'effectiveFrom' ? (dsState.data||{}).effectiveFrom : ((dsState.data||{}).settings||{})[k]));
 
@@ -24512,6 +24534,17 @@ async function renderDailyStop(){
     + `<td><strong>${escapeHTML(r.stop || '—')}</strong></td>`
     + `<td>${r.hours === null ? '—' : escapeHTML(String(r.hours)) + 'h'}`
     + `${r.capped ? ' <span class="muted">(capped at the close)</span>' : ''}</td></tr>`).join('');
+
+  if(!arState.data){
+    try{ arState.data = await api('/admin/settings/auto-resume'); }
+    catch(err){ arState.data = { settings: { enabled: true }, lastWeek: {}, lapseReasons: {}, unreadable: err.message }; }
+  }
+  const ar = arState.data.settings || {};
+  const arOn = arState.draft.enabled === undefined ? Boolean(ar.enabled) : Boolean(arState.draft.enabled);
+  const arWeek = arState.data.lastWeek || {};
+  const arWhy = Object.entries(arState.data.lapseReasons || {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([why, n]) => `${n} ${AR_LAPSE_WORDS[why] || why}`);
 
   el.innerHTML = `
     <div class="ref-section">
@@ -24569,7 +24602,59 @@ async function renderDailyStop(){
         <button class="btn btn-primary" id="ds_save" ${dsState.busy ? 'disabled' : ''}>Save</button>
         <span class="ref-note">${d.effective ? 'In force now.' : 'Not in force.'}</span>
       </div>
+      <div class="ref-head" style="margin-top:18px"><h3>The next working day</h3></div>
+      <div class="ref-note">
+        <strong>A timer stopped by the end of the day starts again by itself when the studio
+        next opens</strong> — the same asset, the same round, whether it was the studio's own day
+        that ended or the person's hours that were complete. Nothing is credited for the night:
+        the round begins at the real resume moment and never earlier.
+        <br><br>
+        <strong>The task is never put on Hold by any of this.</strong> A hold is something a person
+        does, and it carries their name in the history; the end of the day only stops the clock and
+        leaves the stage exactly where it was.
+        <br><br>
+        A round does not come back if the stage changed, somebody else holds it now, the project is
+        closed or on Hold, the person is on leave for the whole day, yesterday's timesheet is owed,
+        another round of theirs is running, or the work is outsourced. Each of those is recorded with
+        its reason and the person is told once — never by email. A resume waits exactly one working
+        day: a round owed from Friday does not start itself a week later.
+        <br><br>
+        Somebody needs <em>Timers Resume Automatically Next Working Day</em> for the sweep to start
+        their round for them. Every role has it by default, because every role can already press
+        Start; taking it from a role leaves those people pressing Resume themselves.
+      </div>
+      ${arState.data.unreadable ? `<div class="ref-err">${escapeHTML(arState.data.unreadable)}</div>` : ''}
+      ${arState.error ? `<div class="ref-err">${escapeHTML(arState.error)}</div>` : ''}
+      <div class="ref-add">
+        <div style="align-self:end;">
+          <label class="rh-check"><input type="checkbox" id="ar_enabled"${arOn ? ' checked' : ''}>
+            <strong>Resume timers automatically on the next working day</strong></label>
+        </div>
+      </div>
+      <div class="ref-note">
+        <strong>The last seven days.</strong>
+        ${Number(arWeek.done || 0)} came back,
+        ${Number(arWeek.lapsed || 0)} did not,
+        ${Number(arWeek.pending || 0)} still waiting.
+        ${arWhy.length ? `<br>Why not: ${escapeHTML(arWhy.join('; '))}.` : ''}
+      </div>
+      <div class="ref-actions">
+        <button class="btn btn-primary" id="ar_save" ${arState.busy ? 'disabled' : ''}>Save</button>
+        <span class="ref-note">${arOn ? 'On.' : 'Off — nothing resumes on anybody\u2019s behalf.'}</span>
+      </div>
     </div>`;
+
+  el.querySelector('#ar_save').onclick = async ()=>{
+    arState.draft.enabled = el.querySelector('#ar_enabled').checked;
+    arState.busy = true; arState.error = null;
+    try{
+      arState.data = await api('/admin/settings/auto-resume', { method:'PUT', body: arState.draft });
+      arState.draft = {};
+      showToast('Automatic resume saved.');
+    }catch(err){ arState.error = err.message; }
+    arState.busy = false;
+    renderDailyStop();
+  };
 
   el.querySelector('#ds_save').onclick = async ()=>{
     dsState.draft.enabled = el.querySelector('#ds_enabled').checked;
