@@ -608,3 +608,51 @@ test('outsourced work is never owed a resume', async (t) => {
     schedule: require('../src/work-schedule').trackingWindow() });
   assert.deepStrictEqual(verdict, { queued: false, why: 'freelancer' });
 });
+
+test('a round that did not come back is told to its owner, and never emailed', async (t) => {
+  /* THE MUTATION THIS EXISTS FOR: dropping work_resume_lapsed from KINDS. The
+     sweep went on lapsing rows correctly and the person was simply never told —
+     which is the state this whole ledger was built to end, so a suite that did
+     not notice was asserting the machinery and not the outcome. */
+  const s = await studio('tr_told');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_told.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-015 Not back', ana);
+
+  const notifications = require('../src/notifications');
+  assert.ok(notifications.KINDS.work_resume_lapsed,
+    'there is a kind for a resume that did not happen');
+
+  await notifications.raise(s.db, { recipientId: ana, actorId: null,
+    kind: notifications.KINDS.work_resume_lapsed, assetId: a });
+
+  const rows = await h.sql(s.cfg,
+    'SELECT kind, actor_id FROM notifications WHERE recipient_id = ? AND kind = ?',
+    [ana, 'work_resume_lapsed']);
+  assert.strictEqual(rows.length, 1, 'the person has one notice');
+  assert.strictEqual(rows[0].actor_id, null, 'from nobody — the clock did this');
+
+  /* The sentence it renders, read through the application's own list rather
+     than from the table: a kind with no body renders as the fallback, which
+     would tell somebody they had been assigned something. */
+  const list = await notifications.listFor(s.db, ana);
+  const mine = list.find((n) => n.kind === 'work_resume_lapsed');
+  assert.ok(mine, 'it comes back in their list');
+  const sentence = notifications.describe(mine);
+  assert.match(sentence, /did not start again this morning/);
+  assert.match(sentence, /nothing of yesterday's time was lost/,
+    'and says plainly that the hours they worked are safe');
+  assert.ok(!/assigned you/.test(sentence),
+    'it is its own sentence, not describe()\u2019s assignment fallback');
+
+  /* AND NO EMAIL, EVER. raise() queues mail on exactly one path — the
+     assignment pair — and this kind must never reach it. Read off the source,
+     because the absence of a call is not observable from a row. */
+  const src = require('fs').readFileSync(
+    require('path').join(__dirname, '..', 'src', 'work-log.js'), 'utf8');
+  const sweep = src.slice(src.indexOf('function scheduleAutoPause('));
+  const body = sweep.slice(0, sweep.indexOf('\n}\n'));
+  assert.match(body, /work_resume_lapsed/, 'the sweep tells them about a lapse');
+  assert.ok(!/email/i.test(body), 'and the sweep touches no email path at all');
+});
