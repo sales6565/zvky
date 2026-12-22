@@ -129,18 +129,32 @@ async function recordedByDay(db, userId, from, to) {
   const out = new Map();
   let rows = [];
   try {
+    /* THE SESSIONS THEMSELVES, NOT A GROUPED SUM (Prompt 93).
+     *
+     * This asked the database to GROUP BY the IST date of started_at, which
+     * attributed every session WHOLE to the day it began on. An evening that
+     * ran into the next morning appeared entirely on the first day, and the
+     * Timesheet beside it — which splits a session across the days it covered,
+     * because the exact-hours rule requires a day to add up — offered a
+     * different figure for both days. Under the wall-clock measure it was
+     * worse: a Friday evening to Monday morning put sixty-four hours on the
+     * Friday, the shut weekend included.
+     *
+     * The split now happens in workLog.msByDay(), which both readers call. The
+     * query's job is reduced to handing over the spans; the widened date filter
+     * is what makes a session that BEGAN before the range still contribute to
+     * the days inside it, which the grouped form could not do at all.
+     */
     const got = await db.query(
-      `SELECT DATE_FORMAT(DATE_ADD(w.started_at, INTERVAL 330 MINUTE), '%Y-%m-%d') AS day,
+      `SELECT w.id,
               w.asset_id AS assetId,
-              ${workLog.MEASURE_SQL('w.')} AS seconds,
-              ${workLog.RECORDED_OPEN_AGE_SQL('w.')} AS openAge,
-              COUNT(*) AS sessions,
-              SUM(w.ended_at IS NULL) AS stillOpen
+              UNIX_TIMESTAMP(w.started_at) AS startedAt,
+              UNIX_TIMESTAMP(COALESCE(w.ended_at, NOW())) AS endedAt,
+              w.ended_at IS NULL AS stillOpen
          FROM work_sessions w
         WHERE w.user_id = $1
-          AND DATE_ADD(w.started_at, INTERVAL 330 MINUTE) >= $2
           AND DATE_ADD(w.started_at, INTERVAL 330 MINUTE) < DATE_ADD($3, INTERVAL 1 DAY)
-        GROUP BY day, w.asset_id`,
+          AND DATE_ADD(COALESCE(w.ended_at, NOW()), INTERVAL 330 MINUTE) >= $2`,
       [userId, from, to]
     );
     rows = got.rows;
@@ -148,32 +162,53 @@ async function recordedByDay(db, userId, from, to) {
     if (!unavailable(err)) throw err;
     return out;
   }
-  /* THE RUNNING SESSION, TOPPED UP — which this did not do, and which made My
-   * History report 0 h for a task the artist has had running all day.
-   *
-   * Under WORKING TIME (the default) MEASURE_SQL sums the cached `seconds`
-   * column, and that column is NULL until a session is closed: an open one
-   * contributes nothing. Every other reader adds liveSeconds() for exactly that
-   * reason — src/work-log.js's own header says the caller MUST — and this one
-   * knew the session was open (it reports `stillOpen`) while still calling its
-   * seconds zero. Under ELAPSED the expression computes from the stamps with
-   * COALESCE(ended_at, NOW()), so the running part is already in it and adding
-   * would double count; measureAddsLive() is the one place that answers which.
-   *
-   * Found by the surface-equality test (Prompt 85 item 5) once My History was
-   * actually added to it rather than merely listed in its header.
-   */
-  const addLive = workLog.measureAddsLive();
-  const liveIdx = addLive ? await workLog.liveLeaveIndex(db).catch(() => new Map()) : new Map();
-  const now = Date.now();
+
+  /* THE DAY'S SUBTRACTIONS, FETCHED ONCE for the whole range rather than per
+     session: leave, the evening rule and the daily stop are all windows, and
+     countedMsByDay() inside msByDay() takes whatever it is given. Under the
+     wall clock they do not apply — elapsed removes nothing by definition. */
+  const measure = workLog.measureAddsLive() ? 'working' : 'elapsed';
+  let windows = [];
+  if (measure === 'working' && rows.length) {
+    const spans = rows.map((r) => [Number(r.startedAt) * 1000, Number(r.endedAt) * 1000]);
+    const lo = Math.min(...spans.map((x) => x[0]));
+    const hi = Math.max(...spans.map((x) => x[1]));
+    windows = await dayStatus.windowsForSpan(db, userId, lo, hi).catch(() => []);
+  }
+
+  /* ONE ROW PER (DAY, ASSET), accumulated — two sessions on one asset in one
+     day are one line on the card, which is what the grouped query gave and what
+     the screen expects. */
+  const cells = new Map();
   for (const row of rows) {
-    if (!out.has(row.day)) out.set(row.day, []);
-    out.get(row.day).push({
-      assetId: row.assetId,
-      seconds: (Number(row.seconds) || 0)
-        + (addLive ? workLog.liveSeconds(row.openAge, now, liveIdx.get(userId) || []) : 0),
-      sessions: Number(row.sessions) || 0,
-      open: Number(row.stillOpen) > 0,
+    const a = Number(row.startedAt) * 1000;
+    const b = Number(row.endedAt) * 1000;
+    if (!(b > a)) continue;
+    const open = Number(row.stillOpen) === 1;
+    for (const [day, ms] of workLog.msByDay(a, b, { measure, windows })) {
+      if (day < from || day > to) continue;
+      const key = `${day}|${row.assetId}`;
+      if (!cells.has(key)) cells.set(key, { day, assetId: row.assetId, ms: 0, sessions: 0, open: false });
+      const cell = cells.get(key);
+      cell.ms += ms;
+      cell.sessions += 1;
+      if (open) cell.open = true;
+    }
+  }
+
+  for (const cell of [...cells.values()].sort((x, y) => (x.day < y.day ? -1 : 1))) {
+    if (!out.has(cell.day)) out.set(cell.day, []);
+    out.get(cell.day).push({
+      assetId: cell.assetId,
+      /* NO LIVE TOP-UP HERE ANY MORE, and that is the other half of the change.
+         The old query summed the cached `seconds` column, which is NULL until a
+         session closes, so a running session contributed nothing and every
+         caller had to add liveSeconds() back. msByDay() works from the STAMPS
+         with COALESCE(ended_at, NOW()), so a running session is already in the
+         figure under either measure and adding would double count it. */
+      seconds: cell.ms / 1000,
+      sessions: cell.sessions,
+      open: cell.open,
     });
   }
   return out;

@@ -421,11 +421,27 @@ test('time spent reads the same on every surface', async (t) => {
        the switch moves, or the studio has two meanings of "time spent" again. */
     const fs2 = require('node:fs');
     const path2 = require('node:path');
-    for (const rel of ['src/history.js', 'src/artist-report.js']) {
-      const text = fs2.readFileSync(path2.join(__dirname, '..', rel), 'utf8');
-      assert.match(text, /workLog\.MEASURE_SQL/,
-        `${rel} asks the shared measure`);
-    }
+    const text2 = (rel) => fs2.readFileSync(path2.join(__dirname, '..', rel), 'utf8');
+
+    assert.match(text2('src/artist-report.js'), /workLog\.MEASURE_SQL/,
+      'the Artist Report asks the shared measure');
+
+    /* MY HISTORY ASKS IT A DIFFERENT WAY NOW, and the change is the point
+       (Prompt 93). It used to GROUP BY the IST date of started_at and sum the
+       measure in SQL, which put a WHOLE session on the day it began: an evening
+       that ran into the next morning showed entirely on the first day, and
+       under the wall clock a Friday was credited with a shut weekend. It now
+       hands each session's span to workLog.msByDay(), which splits it across
+       the days it covered — the same split the Timesheet has always done, now
+       written once. So what is pinned is that it still asks the shared module
+       which measure is in force, and that it does not go back to grouping. */
+    const hist = text2('src/history.js');
+    assert.match(hist, /workLog\.msByDay/,
+      'My History splits a session across the days it covered');
+    assert.match(hist, /workLog\.measureAddsLive\(\)/,
+      'and asks the shared module which measure is in force');
+    assert.ok(!/GROUP BY day, w\.asset_id/.test(hist),
+      'and does not attribute a session to the day it started');
     /* AND THE TIMESHEET DOES NOT, which is the one deliberate exception: its
        figure is what the exact-hours rule requires a day to add up to, and
        elapsed hours would let a day of lunch breaks satisfy it. */

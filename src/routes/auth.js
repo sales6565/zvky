@@ -378,6 +378,18 @@ router.get('/me', authenticate, async (req, res) => {
         })(),
       };
     })(),
+    /* HOW TIME SPENT IS MEASURED, on the same poll (Prompt 93).
+     *
+     * The page needs it for one job only: saying, next to a figure, WHICH of
+     * the studio's two measures that figure is. The owner reported one time on
+     * an asset and a different one on the Timesheet, and the second reason for
+     * it was this switch — the asset follows it, the Timesheet never does
+     * (a timesheet is a record of working hours by definition; see the note
+     * above dayTotalFor). Both were right and neither said so.
+     *
+     * The VALUE only, never the setting's controls: changing it is behind
+     * settings.time_measure and has its own screen. */
+    timeMeasure: require('../asset-settings').timeMeasure(),
     /* THE PERSONAL DAILY STOP, on the same poll (Prompt 92).
      *
      * THE INSTANT IS COMPUTED HERE AND SENT, not computed on the page, and that

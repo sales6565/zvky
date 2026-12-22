@@ -1337,6 +1337,76 @@ function unavailable(err) {
 const MS_PER_DAY_LOG = 24 * 60 * 60 * 1000;
 const IST_OFFSET_MS_LOG = workingTime.IST_OFFSET_MINUTES * 60 * 1000;
 
+/* WHICH DAYS DID THIS SESSION BELONG TO, AND HOW MUCH OF IT EACH? (Prompt 93)
+ *
+ * ===========================================================================
+ * THE BUG THIS ENDS. Two screens sit next to each other and both answer "what
+ * did I record on this asset on this day": the Timesheet's add-line figure and
+ * My History's per-day list. The Timesheet split a session across the days it
+ * covered; My History grouped by DATE(started_at) and put the WHOLE session on
+ * the day it began. For anybody who worked an evening into the next morning the
+ * two disagreed — and under the wall-clock measure My History credited a Friday
+ * with sixty-four hours for a session that ran to Monday morning, because the
+ * weekend the studio was shut went on the Friday too.
+ *
+ * So the attribution is written once, here, and both readers call it.
+ *
+ * ===========================================================================
+ * THE RULE: a session belongs to the days it COVERED, in the proportions it
+ * covered them, in the studio's own calendar. Not to the day it began.
+ *
+ * The Timesheet has always worked this way and had to: the exact-hours rule
+ * requires a day's lines to add up to the required figure, and a day cannot be
+ * made to add up out of hours worked on a different one. The argument is the
+ * same for every other per-day reader, which is why this is now the only
+ * answer rather than one of two.
+ *
+ * ===========================================================================
+ * BOTH MEASURES, because My History follows the "Time spent is measured as"
+ * switch and the Timesheet never does (see the note above dayTotalFor). The
+ * SPLIT is the same question either way; only what is being split changes:
+ *
+ *   working   the part of the span inside the studio's hours, less leave, the
+ *             evening rule and the daily stop — countedMsByDay() already
+ *             buckets exactly that, per IST day, and is reused rather than
+ *             reimplemented.
+ *   elapsed   the wall clock, cut at IST midnight. Nothing is removed, which is
+ *             what elapsed means; it is simply attributed to the right days.
+ *
+ * Returns a Map of 'YYYY-MM-DD' -> milliseconds. An empty map for a span that
+ * is not a span.
+ */
+function msByDay(startMs, endMs, { measure = null, schedule: hours = null, windows = [] } = {}) {
+  const out = new Map();
+  const a = Number(startMs);
+  const b = Number(endMs);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return out;
+
+  const how = measure || assetSettings.timeMeasure();
+  if (how !== 'elapsed') {
+    const byDay = require('./day-status').countedMsByDay(a, b, {
+      schedule: hours || schedule(), windows,
+    }).byDay;
+    for (const [day, ms] of byDay) if (ms > 0) out.set(day, ms);
+    return out;
+  }
+
+  /* THE WALL CLOCK, CUT AT MIDNIGHT. A day at a time rather than arithmetic on
+     the whole span, so a session that ran for a week lands on seven days
+     instead of on its first — which is the elapsed half of the same fault. */
+  let day = workingTime.istPartsOf(a).day;
+  const lastDay = workingTime.istPartsOf(b - 1).day;
+  /* A runaway open row can span years. The cap is the same one windowsForSpan()
+     uses, and a figure already decided is not worth a four-hundred-step walk. */
+  if (lastDay - day > 400) return out;
+  for (; day <= lastDay; day += 1) {
+    const from = Math.max(a, workingTime.instantAt(day, 0));
+    const to = Math.min(b, workingTime.instantAt(day + 1, 0));
+    if (to > from) out.set(workingTime.istDateOf(day), to - from);
+  }
+  return out;
+}
+
 /* ALWAYS WORKING TIME, AND NEVER THE SWITCH (Prompt 85).
  *
  * This is the one figure in the application that "Time spent is measured as"
@@ -2145,6 +2215,9 @@ module.exports = {
   liveLeaveIndex,
   heldAnyFor,
   summary, totalsFor, roundsFor, pauseOverdue, resumeOverdue, scheduleAutoPause, nextOpening,
+  /* Prompt 93: which days a session belonged to, and how much of it each. The
+     one answer, for the Timesheet and My History alike. */
+  msByDay,
   /* Prompt 90: how much of a round the evening rule credited, which the
      asset panel explains. Exported so a test can ask it directly rather
      than inferring it from a rendered sentence. */

@@ -2610,6 +2610,12 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
    explanation rather than a figure: the hours are above it and this says where
    one of them came from. */
 .hist-presence{margin-top:6px;}
+/* The measure chip beside "Worked on", drawn only when the studio is on the
+   wall clock — see histWorked. Quieter than the heading it sits next to: it
+   qualifies the figures, it is not one of them. */
+.hist-measure{margin-left:7px;font-size:10px;font-weight:500;letter-spacing:.3px;
+  text-transform:none;color:var(--ink-muted);border:1px solid var(--border);
+  border-radius:4px;padding:1px 5px;vertical-align:middle;}
 .hist-pres-out{margin-top:4px;display:flex;flex-direction:column;gap:2px;}
 .hist-pres-row{display:flex;gap:6px;align-items:baseline;font-size:11.5px;}
 /* Departments (Prompt 91). One row per department: the name, how many people
@@ -4291,7 +4297,7 @@ async function refreshPermissions(){
     const { user, timesheetGate, themeVersion, dayState, serverEnabled,
       assetRenameEnabled, historyEnabled, projectTeams, projectHold,
       freelancerStage, onsiteTabEnabled, presence, departmentsRequired,
-      dailyStop } = await api('/auth/me');
+      dailyStop, timeMeasure } = await api('/auth/me');
     state.currentUser = user;
     /* PROJECT HOLD'S SWITCHES ON THE POLL TOO (Prompt 82), which is the whole
        reason they ride this endpoint: a Super Admin turning the feature off
@@ -4317,6 +4323,10 @@ async function refreshPermissions(){
        The instant moves too: the server recomputes it each poll, so a day that
        gains a half-day leave mark gets the earlier stop within the cycle. */
     if(dailyStop !== undefined) state.dailyStop = dailyStop;
+    /* AND WHICH MEASURE THE FIGURES ARE IN (Prompt 93), on the same poll so a
+       Super Admin changing it reaches an open panel inside the refresh cycle
+       rather than at the next sign-in. */
+    if(timeMeasure !== undefined) state.timeMeasure = timeMeasure;
     /* BEING ADDED TO A PROJECT'S TEAM — OR TAKEN OFF IT — ON THIS SAME POLL.
      *
      * THE GAP THIS CLOSES. An owner names somebody Acting Team Lead in the project edit
@@ -7071,7 +7081,7 @@ async function boot(){
          and tests/daily-stop.test.js reloads a real browser to keep it so. */
       const { user, timesheetGate, dayState, serverEnabled,
         assetRenameEnabled, projectHold, freelancerStage,
-        presence, departmentsRequired, dailyStop } = await api('/auth/me');
+        presence, departmentsRequired, dailyStop, timeMeasure } = await api('/auth/me');
       state.currentUser = user;
       state.timesheetGate = timesheetGate || null;
       // Read by bootApp() before it applies the nav gates; see the note there.
@@ -7087,6 +7097,7 @@ async function boot(){
          the first timer pill drawn either carries its "Stops at" note or does
          not, rather than growing one a poll later (Prompt 92). */
       if(dailyStop !== undefined) state.dailyStop = dailyStop;
+      if(timeMeasure !== undefined) state.timeMeasure = timeMeasure;
       /* In hand before the first paint, so the first board drawn either has the
          pencils on it or does not — rather than growing them a moment later. */
       if(assetRenameEnabled !== undefined) state.assetRenameEnabled = Boolean(assetRenameEnabled);
@@ -8858,8 +8869,16 @@ function histWorked(card){
   const rows = card.workedOn || [];
   const others = card.otherEvents || [];
   if(!rows.length && !others.length) return '';
+  /* WHICH MEASURE THESE FIGURES ARE IN (Prompt 93). My History follows the
+     studio's switch; the Time Sheet beside it never does. Under working time
+     — the default — the two now agree to the minute for every day, so there
+     is nothing to say. Under the wall clock a day can read twenty-four hours
+     for a session left running over a weekend, and a reader comparing it with
+     their Time Sheet needs to know why. */
+  const wallClock = state.timeMeasure === 'elapsed'
+    ? `<span class="hist-measure">wall clock</span>` : '';
   return `<div class="hist-worked">
-    <div class="hist-worked-title">Worked on</div>
+    <div class="hist-worked-title">Worked on${wallClock}</div>
     ${rows.map(w => `<div class="hist-asset">
       <div class="hist-asset-top">
         <span class="hist-code">${escapeHTML(w.code || '—')}</span>
@@ -11570,10 +11589,16 @@ function timeSpentCell(f){
   /* A plain title too, not only the panel. It is what a hover gives for free,
      it survives a print and a screenshot, and it is the whole answer for
      somebody who does not want to click anything. */
-  const hover = many
+  /* AND WHAT THE TOTAL IS A TOTAL OF (Prompt 93). "Time Spent" on an asset is
+     every person who has held it and every day they held it; the Timesheet's
+     figure is one person on one day, and the two were being compared. */
+  const scope = `Every person who has held it, every day — your Time Sheet asks about one day`
+    + (state.timeMeasure === 'elapsed'
+      ? '.\nMeasured as the wall clock, so breaks and closed hours are included.' : '.');
+  const hover = (many
     ? f.roundsSpent.map(r=>`Round ${r.round}: ${fmtDuration(r.seconds)}${r.who?` (${r.who})`:''}${r.open?' — still running':''}`)
         .concat(`Total: ${total}`).join('\n')
-    : `Total: ${total}`;
+    : `Total: ${total}`) + `\n${scope}`;
   const button = many
     ? `<button type="button" class="ts-more" data-rounds="${escapeHTML(f.a.id)}"
         title="${escapeHTML(hover)}">${f.roundsSpent.length} rounds</button>`
@@ -14501,6 +14526,48 @@ function stampDetail(startedAt, submittedAt, rounds, held){
   return `<div class="worklog-stamps">Started ${fmtDate(startedAt)}</div>` +
     `<div class="worklog-stamps">${state}</div>` + many;
 }
+/* WHAT THIS FIGURE IS, SAID RATHER THAN ASSUMED (Prompt 93).
+ *
+ * The owner reported one time on an asset and a different one on the Timesheet
+ * for what looked like the same work. Neither was wrong. They answer different
+ * questions, and the panel answered its one silently:
+ *
+ *   the big figure    this holder's time on this asset, EVERY DAY they have had
+ *                     it — the Timesheet's figure is one person on ONE day
+ *   the total         every person who has ever held it
+ *   the measure       the asset follows "Time spent is measured as"; the
+ *                     Timesheet is always working time, because a timesheet is
+ *                     a record of working hours by definition
+ *
+ * The total line used to appear only when it differed from the figure above it,
+ * which meant the one reader who most needed the scope spelled out — somebody
+ * looking at an asset one person has held throughout — was the one reader who
+ * never saw it. It is always there now.
+ */
+function timeScopeNoteHTML(a){
+  const total = Number(a.time_spent_seconds) || 0;
+  if(!total) return '';
+  const ep = currentEpisode(a);
+  const mine = roundSeconds(a);
+  const elapsed = state.timeMeasure === 'elapsed';
+  const parts = [];
+  if(total > mine){
+    parts.push(`${escapeHTML(fmtDuration(total))} on this asset in total, across everyone who has held it`);
+  }
+  parts.push(ep
+    ? 'every day they have held it — your Time Sheet asks about one day at a time'
+    : 'across every day — your Time Sheet asks about one day at a time');
+  /* NAMED ONLY WHEN IT IS THE UNUSUAL ONE. Working time is the studio's
+     default and the thing everybody means by "time spent"; saying so on every
+     asset would be noise. The wall clock is the surprise — it counts lunch,
+     evenings and a shut weekend — so that is the one worth a sentence. */
+  if(elapsed){
+    parts.push('measured as the <strong>wall clock</strong>, so breaks and closed hours are '
+      + 'included; the Time Sheet is always working time');
+  }
+  return `<div class="worklog-note">${parts.join('. ')}.</div>`;
+}
+
 function fmtDate(s){ return s ? new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : ''; }
 
 /* ---------- the game feedback block in the asset panel ----------
@@ -14884,7 +14951,7 @@ async function openDrawer(id){
           <div class="field-lbl" style="margin-top:0;">Time Spent${currentEpisode(a) ? ` · ${escapeHTML(currentEpisode(a).userName)}` : ''}</div>
           <div class="worklog-total">${fmtDuration(roundSeconds(a))}</div>
           ${stampDetail(a.started_at, a.submitted_at, a.work_rounds, held)}
-          ${(a.time_spent_seconds||0) > roundSeconds(a) ? `<div class="worklog-note">${fmtDuration(a.time_spent_seconds)} on this asset in total, across everyone who has held it</div>` : ''}
+          ${timeScopeNoteHTML(a)}
           <div id="d_rounds" class="worklog-note"></div>
         </div>
         ${canStart ? `<button class="btn btn-brand" id="d_startBtn">Accept and Start</button>` : ''}
