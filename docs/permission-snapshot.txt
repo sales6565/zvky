@@ -6,7 +6,7 @@
 # A deliberate change to anybody's visibility is made by regenerating this
 # file, so it lands in the diff where a reviewer will see it.
 #
-# roles: 60   routes: 373
+# roles: 60   routes: 375
 
 ## PAGE ELEMENTS  (UI_GATES, read from public/index.html)
 
@@ -302,6 +302,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = yes
   PUT /api/admin/settings/asset-names = yes
   PUT /api/admin/settings/auth = yes
+  PUT /api/admin/settings/auto-resume = yes
   PUT /api/admin/settings/chat-group-limit = yes
   PUT /api/admin/settings/chat-policy = yes
   PUT /api/admin/settings/daily-stop = yes
@@ -572,6 +573,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -842,6 +844,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -1112,6 +1115,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -1382,6 +1386,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -1652,6 +1657,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -1922,6 +1928,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -2192,6 +2199,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -2462,6 +2470,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -2732,6 +2741,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -3002,6 +3012,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -3272,6 +3283,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -3542,6 +3554,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -3812,6 +3825,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -4082,6 +4096,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -4352,6 +4367,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -4622,6 +4638,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -4892,6 +4909,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -5162,6 +5180,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -5432,6 +5451,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -5702,6 +5722,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -5972,6 +5993,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -6242,6 +6264,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -6512,6 +6535,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -6782,6 +6806,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -7052,6 +7077,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -7322,6 +7348,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -7592,6 +7619,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -7862,6 +7890,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -8132,6 +8161,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -8402,6 +8432,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -8672,6 +8703,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -8942,6 +8974,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -9212,6 +9245,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -9482,6 +9516,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -9752,6 +9787,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -10022,6 +10058,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -10292,6 +10329,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -10562,6 +10600,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -10832,6 +10871,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -11102,6 +11142,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -11372,6 +11413,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -11642,6 +11684,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -11912,6 +11955,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -12182,6 +12226,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -12452,6 +12497,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -12722,6 +12768,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -12992,6 +13039,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -13262,6 +13310,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -13532,6 +13581,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -13802,6 +13852,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -14072,6 +14123,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -14342,6 +14394,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -14612,6 +14665,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -14882,6 +14936,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -15152,6 +15207,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -15422,6 +15478,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -15692,6 +15749,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -15962,6 +16020,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no
@@ -16232,6 +16291,7 @@ write routes:
   PUT /api/admin/reporting-api/settings = no
   PUT /api/admin/settings/asset-names = no
   PUT /api/admin/settings/auth = no
+  PUT /api/admin/settings/auto-resume = no
   PUT /api/admin/settings/chat-group-limit = no
   PUT /api/admin/settings/chat-policy = no
   PUT /api/admin/settings/daily-stop = no

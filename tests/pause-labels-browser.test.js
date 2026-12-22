@@ -161,8 +161,12 @@ test('a paused clock on screen', { skip: SKIP }, async (t) => {
     /* The same open-and-read retry the other Settings suites use: the tab, the
        section and its two fetches all land separately, so the whole thing is
        asked again rather than slept through. */
+    /* A GENEROUS BUDGET, because this runs alongside every other browser suite
+       in a full run: the Settings tab, the section's accordion and its two
+       fetches each land separately, and under load the first version's 18
+       seconds was enough standalone and not enough in the suite. */
     let seen = null;
-    for (let i = 0; i < 30 && !seen; i += 1) {
+    for (let i = 0; i < 90 && !seen; i += 1) {
       await page.evaluate(() => setTab('settings'));
       await page.waitForTimeout(600);
       seen = await page.evaluate(() => {
@@ -178,7 +182,7 @@ test('a paused clock on screen', { skip: SKIP }, async (t) => {
           lastWeek: /The last seven days/.test(el.textContent) };
       });
     }
-    assert.ok(seen, 'the resume switch is drawn');
+    assert.ok(seen, 'the resume switch is drawn (the section never settled)');
     assert.equal(seen.checked, true, 'and is on by default');
     assert.equal(seen.notAHold, true, 'it says plainly that the day end is not a Hold');
     assert.equal(seen.lastWeek, true, 'and shows what the switch has been doing');
