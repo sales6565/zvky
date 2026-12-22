@@ -14437,6 +14437,15 @@ function fmtIST(iso){
   }) + ' IST';
 }
 
+/* ===== MIRROR START: pause-class ===== */
+function pauseClass(reason) {
+  if (reason === 'off_hours') return 'studio';
+  if (reason === 'daily_hours_reached') return 'day_complete';
+  if (reason === 'on_leave') return 'leave';
+  if (reason === 'project_hold') return 'project';
+  return 'person';
+}
+/* ===== MIRROR END: pause-class ===== */
 function pauseWords(held){
   if(!held) return null;
   /* The studio's pause says what will happen next, because something will:
@@ -14479,6 +14488,41 @@ function pauseWords(held){
     why: 'The working day ended, so the clock stopped. Time outside working hours is not recorded.',
     opens: held.opensAt ? `It starts again on its own at ${fmtIST(held.opensAt)}.` : '',
     resumesItself: true,
+  };
+  /* THE THREE PAUSES THAT ARE NOT A HOLD (Prompt 95).
+   *
+   * Each of these used to fall through to the words below, and each of them is
+   * automatic: nobody pressed anything, so "On hold" names the wrong act and
+   * sends the person looking for who did it. The day-complete one was the worst
+   * of the three — it told somebody to press Resume on a clock the daily-stop
+   * rule then refuses them for the rest of the day.
+   *
+   * `pauseClass` is the server's own answer, mirrored above, so the reason that
+   * stopped the clock and the sentence that explains it cannot disagree. */
+  if(held.pauseClass === 'day_complete') return {
+    short: 'Day complete',
+    lower: 'paused \u2014 hours complete',
+    title: 'Paused \u2014 your hours for today are complete',
+    why: 'Your recorded hours for the day were complete, so the clock stopped. '
+      + 'This is not a hold: the task is still yours and still at the same stage.',
+    opens: held.opensAt ? `It starts again on its own at ${fmtIST(held.opensAt)} on the next working day.` : '',
+    resumesItself: true,
+  };
+  if(held.pauseClass === 'leave') return {
+    short: 'On leave',
+    lower: 'paused \u2014 on leave',
+    title: 'Paused \u2014 on leave',
+    why: 'You were marked on leave for this part of the day, so the clock stopped. '
+      + 'This is not a hold: the task is still yours and still at the same stage.',
+    opens: held.opensAt ? `Recording opens again at ${fmtIST(held.opensAt)} on the next working day.` : '',
+  };
+  if(held.pauseClass === 'project') return {
+    short: 'Project on hold',
+    lower: 'paused \u2014 project on hold',
+    title: 'Paused \u2014 the project is on Hold',
+    why: 'The whole project was put on Hold, so the clock stopped. The task itself is '
+      + 'still yours and still at the same stage.',
+    opens: '',
   };
   return {
     short: 'On hold', lower: 'on hold', title: 'On hold',

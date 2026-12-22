@@ -3005,6 +3005,17 @@ router.post('/:id/start', async (req, res) => {
  * Time Spent and the one-active-task rule actually read — has already landed.
  */
 async function recordAssetEvent(req, asset, action, note) {
+  /* A HOLD IN THE HISTORY ALWAYS HAS A NAME ON IT (Prompt 95).
+   *
+   * The companion to close()'s byPerson gate in src/work-log.js: that one stops
+   * an automatic path writing the session reason, this one stops it writing the
+   * history row. Both exist because "the studio put my work on hold" is a thing
+   * a person reports, and an unsigned hold row is how it would look if a sweep
+   * ever grew the ability to write one. Thrown rather than skipped, for the
+   * reason given there. */
+  if (action === 'hold' && !(req.user && req.user.id)) {
+    throw new Error('assets: a hold event must name the person who held it.');
+  }
   try {
     await db.query(
       `INSERT INTO asset_events (id, asset_id, action, from_status, to_status, actor_id, actor_email, note)

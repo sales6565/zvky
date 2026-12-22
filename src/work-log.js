@@ -937,7 +937,22 @@ async function settlePaused(db, assetId, reason) {
  * Stored rather than derived on read, as before, so a later edit to either
  * stamp cannot silently rewrite history and the reports can sum one column.
  */
-async function close(db, assetId, reason, note = null, { at = null } = {}) {
+async function close(db, assetId, reason, note = null, { at = null, byPerson = false } = {}) {
+  /* NOBODY BUT A PERSON PUTS WORK ON HOLD (Prompt 95).
+   *
+   * One assertion, at the one line a hold is written, rather than a rule each
+   * sweep is trusted to remember. Hold is a close with reason 'held' and
+   * nothing else — there is no hold status and no hold transition — so this is
+   * the whole of the gate, and hold() below is the only caller that opens it.
+   *
+   * It is a throw and not a silent downgrade on purpose: an automatic path
+   * reaching for this reason is a bug in that path, and a sweep that quietly
+   * wrote off_hours instead would hide it. The studio reported exactly this
+   * class of problem — work it had not touched reading as held — and a thrown
+   * error is what stops a future sweep from reintroducing it. */
+  if (reason === REASONS.held && !byPerson) {
+    throw new Error('work-log: a hold must come from a person — see close()\'s byPerson gate.');
+  }
   const running = await openSession(db, assetId);
   if (!running) return { ok: true, wasOpen: false, settled: await settlePaused(db, assetId, reason) };
   const why = REASONS[reason] || null;
@@ -1004,7 +1019,8 @@ async function close(db, assetId, reason, note = null, { at = null } = {}) {
  * it, and every reader was already summing rows.
  */
 async function hold(db, assetId, note = null) {
-  return close(db, assetId, 'held', note);
+  // The one caller allowed to write REASONS.held — see the gate in close().
+  return close(db, assetId, 'held', note, { byPerson: true });
 }
 
 /* Is this asset held, and what was said about it?
@@ -1042,6 +1058,55 @@ async function heldAnyFor(db, userId) {
   return { ...describePause(newest), assetId: newest.asset_id };
 }
 
+/* WHICH KIND OF PAUSE THIS IS, from the reason alone.
+ *
+ * MIRRORED ON THE PAGE, character for character, because the page chooses the
+ * sentence and the server chooses the reason, and the two deciding separately
+ * is how this went wrong in the first place. The page used to ask one boolean,
+ * `byStudio`, which was true for off_hours and false for everything else — so
+ * every pause that was not the studio's own clock fell through to the words
+ * "On hold". That was right while the only other reason was somebody pressing
+ * Hold, and became wrong the moment the clock started stopping for a person's
+ * completed hours (Prompt 92) and for leave: both are automatic, neither is a
+ * hold, and both were being announced as one.
+ *
+ * Five kinds, because five things stop a clock and they do not share a
+ * sentence: the studio's own day, the person's hours being done, the person
+ * being on leave, the project being on Hold, and somebody choosing to put the
+ * work down. An unknown or missing reason reads as the last of those, which is
+ * what every row written before the reason column existed was.
+ */
+/* ===== MIRROR START: pause-class ===== */
+function pauseClass(reason) {
+  if (reason === 'off_hours') return 'studio';
+  if (reason === 'daily_hours_reached') return 'day_complete';
+  if (reason === 'on_leave') return 'leave';
+  if (reason === 'project_hold') return 'project';
+  return 'person';
+}
+/* ===== MIRROR END: pause-class ===== */
+
+/* THE START OF A LATER DAY, never a stretch still to come today.
+ *
+ * nextOpening() answers "when does recording happen next", which is the right
+ * question for the studio's own pauses — a break ends later this morning and
+ * the session comes back into it. It is the wrong question for a pause that has
+ * taken the REST OF THE DAY away: asked at a personal end of half past seven it
+ * answers half past seven, because that instant is inside the studio's window,
+ * and the screen then promises a resume "on the next working day" at a time
+ * today. Walking from the day's end rather than from the instant is what makes
+ * the answer the next working morning. */
+function nextWorkingOpening(from = Date.now()) {
+  const window = schedule();
+  const at = Number(from);
+  if (!Number.isFinite(at)) return null;
+  /* One minute past this IST day's last minute, so resumesAt() cannot find a
+     span today however late in it the pause landed. */
+  const midnight = workingTime.instantAt(workingTime.istPartsOf(at).day + 1, 0);
+  const opens = workingTime.resumesAt(midnight, window);
+  return opens === null ? null : new Date(opens).toISOString();
+}
+
 /* A paused row, as a screen needs it.
  *
  * `byStudio` is the whole reason the reason travels: the two pauses need
@@ -1051,10 +1116,16 @@ async function heldAnyFor(db, userId) {
  * column existed reads as a hold, which is what every such row was.
  */
 function describePause(row) {
-  const byStudio = row.ended_reason === REASONS.off_hours;
-  // Only worth saying for the automatic one — somebody who chose to stop knows
-  // perfectly well when they can start again.
-  const opensAt = byStudio ? nextOpening() : null;
+  const kind = pauseClass(row.ended_reason);
+  const byStudio = kind === 'studio';
+  /* Only worth saying for a pause something will undo. Somebody who chose to
+     stop knows perfectly well when they can start again; a project on Hold
+     comes back when the studio says so and not on a clock.
+     THE STUDIO'S PAUSES ask nextOpening(), which may be later this morning.
+     A DAY-TAKING PAUSE asks for a later day, because there is nothing left of
+     this one to come back into — see nextWorkingOpening above. */
+  const opensAt = byStudio ? nextOpening()
+    : (kind === 'day_complete' || kind === 'leave' ? nextWorkingOpening(Date.now()) : null);
   // Is the studio shut for a holiday at this moment? See pausedFor below.
   const closedToday = byStudio ? holidays.at() : null;
   return {
@@ -1063,6 +1134,10 @@ function describePause(row) {
     round: Number(row.round) || null,
     reason: row.ended_reason || REASONS.held,
     byStudio,
+    /* The page branches on this, not on byStudio. Carried alongside it rather
+       than instead of it because byStudio still answers the narrower question
+       the holiday and break sentences ask, and both are read on the page. */
+    pauseClass: kind,
     opensAt,
     /* WHICH scheduled stop this is, because the two need different sentences.
      *
@@ -2215,6 +2290,11 @@ module.exports = {
   liveLeaveIndex,
   heldAnyFor,
   summary, totalsFor, roundsFor, pauseOverdue, resumeOverdue, scheduleAutoPause, nextOpening,
+  /* Prompt 95: which kind of pause a reason is, and when a day-taking pause
+     comes back. pauseClass is mirrored on the page; nextWorkingOpening is the
+     one answer to "the next working morning" that the refusal message, the
+     day-end notice and the paused panel all read. */
+  pauseClass, nextWorkingOpening,
   /* Prompt 93: which days a session belonged to, and how much of it each. The
      one answer, for the Timesheet and My History alike. */
   msByDay,
