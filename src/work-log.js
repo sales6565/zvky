@@ -527,6 +527,10 @@ function nextOpening(from = Date.now()) {
 async function pauseOverdue(db) {
   const now = Date.now();
   const window = schedule();
+  /* Required here rather than at the top of the file, for the reason given
+     above resumeOverdue's requires: src/timer-resume.js reaches role-permissions
+     and the settings mirrors, and a top-level require would risk a cycle. */
+  const timerResume = require('./timer-resume');
   const { rows } = await db.query(
     `SELECT w.id, w.asset_id AS assetId, w.user_id AS userId, w.round,
             ${AGE('w.started_at')} AS age_seconds,
@@ -579,6 +583,13 @@ async function pauseOverdue(db) {
     if (at === undefined) continue;
     const done = await close(db, row.assetId, REASONS.daily_hours_reached, null, { at });
     if (!done.wasOpen) continue;                          // somebody closed it first
+    /* WHAT IS OWED TOMORROW (Prompt 95). The ledger, not a queue — see the note
+       at the top of src/timer-resume.js. A day-complete pause always takes the
+       rest of the day, so there is no break case to exclude here. */
+    await timerResume.queue(db, {
+      userId: row.userId, assetId: row.assetId, sessionId: row.id,
+      reason: REASONS.daily_hours_reached, at, schedule: window,
+    }).catch(() => ({ queued: false }));
     paused.push({
       assetId: row.assetId,
       userId: row.userId,
@@ -613,6 +624,14 @@ async function pauseOverdue(db) {
 
     const done = await close(db, row.assetId, REASONS.off_hours, null, { at });
     if (!done.wasOpen) continue;                          // somebody closed it first
+    /* AND THE SAME FOR A DAY END (Prompt 95). queue() itself decides whether
+       this was a day end or a break: recording picking up again on the same IST
+       day is a break, which the existing same-day resume already handles and
+       which is owed no ledger row. */
+    await timerResume.queue(db, {
+      userId: row.userId, assetId: row.assetId, sessionId: row.id,
+      reason: REASONS.off_hours, at, schedule: window,
+    }).catch(() => ({ queued: false }));
     paused.push({
       assetId: row.assetId,
       userId: row.userId,
@@ -742,6 +761,18 @@ async function resumeOverdue(db) {
   // Same reason as the two above: src/timesheet-gate.js reaches the settings
   // and holiday mirrors, and a top-level require here would be a cycle.
   const timesheetGate = require('./timesheet-gate');
+  const timerResume = require('./timer-resume');
+
+  /* STALE FIRST (Prompt 95). A row whose working day has come and gone is
+     lapsed before anything looks at it, so a sweep that was down for a week
+     cannot hand somebody back a timer they stopped expecting on Tuesday. The
+     brief asks for exactly one working day of patience; see the note on
+     eligible_date in src/timer-resume.js. */
+  const stale = await timerResume.lapseStale(db, now).catch(() => []);
+  for (const row of stale) {
+    console.log(`[resume sweep] a resume owed to ${row.userId} on ${row.assetId} `
+      + 'lapsed: its working day passed.');
+  }
 
   /* Recording is happening, so there is a stretch to resume into. Asked twice
      on purpose: isRecording above is the cheap early-out that skips the query
@@ -761,28 +792,107 @@ async function resumeOverdue(db) {
        FROM work_sessions w
        JOIN assets a ON a.id = w.asset_id
        LEFT JOIN users u ON u.id = w.user_id
-      WHERE w.ended_reason = '${REASONS.off_hours}' AND ${HELD_ROW}`
+      /* BOTH DAY-END REASONS (Prompt 95). off_hours is the studio's own day and
+         the breaks inside it, and has always been resumed here. daily_hours_reached
+         is the person's own day (Prompt 92): until now it was left down for ever,
+         which is what made the screen tell somebody to press a Resume the rule
+         then refused them. The two pauses resume by the same route because they
+         are the same event from two directions — the day ended, and the round is
+         still theirs. The guards below are what decide whether it comes back, and
+         they are asked identically for both. */
+      WHERE w.ended_reason IN ('${REASONS.off_hours}', '${REASONS.daily_hours_reached}')
+        AND ${HELD_ROW}`
   ).catch((err) => {
     if (!unavailable(err)) throw err;
     return { rows: [] };
   });
 
   const resumed = [];
+  const lapsed = [];
+  /* EVERY GUARD BELOW SETTLES THE LEDGER (Prompt 95), rather than only skipping.
+   *
+   * A `continue` on its own is what this sweep did before, and it is why "my
+   * timer did not come back" was unanswerable: the row stayed pending, the sweep
+   * re-asked the same refused question every minute, and the person was told
+   * nothing. lapse() records the reason once, stops the row being re-examined,
+   * and gives the notice and scripts/time-audit.js something to print.
+   *
+   * It is deliberately the SAME list of guards as before. Not one of them has
+   * moved or softened: a round still comes back only to its own assignee, in a
+   * workable stage, in a live project, with yesterday's timesheet filled and
+   * nothing else of theirs running. */
+  const lapse = async (row, why) => {
+    await timerResume.settle(db, row.id, 'lapsed', why).catch(() => {});
+    lapsed.push({ assetId: row.assetId, userId: row.userId, code: row.code,
+      name: row.name, why });
+  };
+
   for (const row of rows) {
+    /* STILL OWED? (Prompt 95) Asked FIRST, and only of a pause that crossed a
+       day. A break has no ledger row and never needed one — the same-day resume
+       predates all of this and is untouched. A cross-day pause whose row has
+       lapsed, has been settled, or was never written (the switch was off when it
+       happened) is not resumed, which is what makes the ledger's answer and the
+       sweep's answer the same answer. */
+    const pausedAtMs = instantFromAge(row.paused_age, now);
+    /* "Did this pause cross a day" is asked of the PAUSE AND TODAY, not of the
+       schedule. queue() asks the schedule, and rightly: at the moment of the
+       pause, "recording picks up again later today" is exactly what makes it a
+       break. Asked here, the same question answers about the pause's OWN day —
+       a session put down last Tuesday morning has a Tuesday afternoon to resume
+       into — and every stale row would slip through the veto as a break. */
+    const crossedADay = workingTime.istPartsOf(pausedAtMs).day
+      !== workingTime.istPartsOf(now).day;
+    if (crossedADay && !(await timerResume.isOwed(db, row.id).catch(() => true))) continue;
+
     // Submitted, moved to a status nobody works in, reassigned, or unassigned.
-    if (!worksIn(row.status)) continue;
-    if (!row.assignee_id || row.assignee_id !== row.userId) continue;
+    if (!worksIn(row.status)) { await lapse(row, timerResume.LAPSE.stage_changed); continue; }
+    if (!row.assignee_id || row.assignee_id !== row.userId) {
+      await lapse(row, timerResume.LAPSE.reassigned); continue;
+    }
+
+    /* THE SWITCH AND THE KEY, ASKED AGAIN HERE (Prompt 95). queue() asked them
+       when the pause was written, and a studio that turns the resume off
+       overnight — or takes the key off a role — has changed its mind about this
+       morning, not only about future evenings. Asked of the person rather than
+       once for the sweep, because the key is per role. */
+    const may = await timerResume.mayResume(db, row.userId).catch(() => ({ ok: false,
+      reason: timerResume.LAPSE.no_permission }));
+    if (!may.ok) { await lapse(row, may.reason); continue; }
 
     const { rows: project } = await db.query(
       'SELECT id, `name`, is_active, closed_at FROM projects WHERE id = $1', [row.project_id]
     );
-    if (lifecycle.projectRefusal(project[0])) continue;
+    if (lifecycle.projectRefusal(project[0])) {
+      await lapse(row, timerResume.LAPSE.on_hold); continue;
+    }
 
     /* The one-active-task rule, asked the way POST /resume asks it: anything
        open ANYWHERE, this asset excepted. A person who started something else
        this morning keeps it, and last night's timer stays down for them to
        pick up by hand when they are ready. */
-    if (await openForUser(db, row.userId, row.assetId)) continue;
+    if (await openForUser(db, row.userId, row.assetId)) {
+      /* Something of theirs is already running. If it is THIS round — they
+         pressed Start before the sweep reached them — the ledger is settled as
+         started_by_hand; anything else is a round they chose this morning and
+         this one lapses as busy. openForUser excepts this asset, so reaching
+         here means the open round is a different one. */
+      await lapse(row, timerResume.LAPSE.busy_elsewhere); continue;
+    }
+
+    /* NOT INTO A DAY THEY ARE NOT WORKING (Prompt 95). Leave and vacation
+       marked for the whole of today mean there is no day to resume into, and
+       the brief is explicit that this lapses rather than waiting: a timer owed
+       from Friday does not sit pending through a week off and start itself on
+       the person's return. A HALF day is not a lapse — the remaining half is a
+       working stretch, and the schedule's own windows already exclude the part
+       they are away for. */
+    const away = await require('./day-status')
+      .userDayStatus(db, row.userId, workingTime.istDateOf(workingTime.istPartsOf(now).day))
+      .catch(() => null);
+    if (away && away.kind === 'leave' && away.portion === 'full') {
+      await lapse(row, timerResume.LAPSE.not_working_day); continue;
+    }
 
     /* AND NOT INTO A BLOCKED STATE. If the studio asks for yesterday's
      * timesheet and this person has not filled it, the session STAYS PAUSED.
@@ -801,6 +911,7 @@ async function resumeOverdue(db) {
     if (owed.blocked) {
       console.log(`[resume sweep] ${row.code || row.assetId} stays paused: `
         + `${row.userId} has not filled ${owed.date}.`);
+      await lapse(row, timerResume.LAPSE.timesheet_owed);
       continue;
     }
 
@@ -831,7 +942,27 @@ async function resumeOverdue(db) {
      * them is a break — and the stamp is what somebody reads. */
     const pausedAt = instantFromAge(row.paused_age, now);
     const resumeAt = workingTime.resumesAt(pausedAt, window);
-    const at = Math.min(now, resumeAt === null ? now : resumeAt);
+    let at = Math.min(now, resumeAt === null ? now : resumeAt);
+    /* AND NEVER BEFORE TODAY'S OWN STRETCH, when the pause crossed a day
+       (Prompt 95).
+     *
+     * The back-dating above is right and stays: anchoring where the pause left
+     * off is what makes the recorded figure independent of whether the sweep was
+     * running, because close() intersects the span with the window and that
+     * skips every break and every evening inside it.
+     *
+     * It leans on the window being SHUT overnight, which it is for every
+     * schedule a studio can save. A hand-edited one that is open across a night
+     * would have the intersection credit that night to a round nobody worked,
+     * and "the resume backfilled the hours it missed" is the one failure here
+     * that would be invisible in a total. One clamp closes it: a round that
+     * crossed a day starts no earlier than the stretch we are in now. Same-day
+     * resumes — the lunch case — are untouched, which is why the clamp is
+     * conditional rather than unconditional. */
+    if (crossedADay) {
+      const startsNow = workingTime.startsAt(now, window);
+      if (startsNow !== null) at = Math.min(now, Math.max(at, startsNow));
+    }
 
     const episode = await assignments.current(db, row.assetId).catch(() => null);
     const started = await start(db, row.assetId, row.userId, episode && episode.id, { at });
@@ -845,12 +976,14 @@ async function resumeOverdue(db) {
     if (!started.ok && started.dayComplete) {
       console.log(`[resume sweep] ${row.code || row.assetId} stays paused: `
         + `${row.userId} completed their hours at ${started.completedAt}.`);
+      await lapse(row, timerResume.LAPSE.day_complete);
       continue;
     }
     /* Somebody started it themselves in the moment between the read and this —
        their session is the real one and this changed nothing. */
-    if (!started.ok) continue;
+    if (!started.ok) { await lapse(row, timerResume.LAPSE.started_by_hand); continue; }
 
+    await timerResume.settle(db, row.id, 'done', null, started.sessionId || null).catch(() => {});
     resumed.push({
       assetId: row.assetId,
       userId: row.userId,
@@ -860,6 +993,9 @@ async function resumeOverdue(db) {
       at: new Date(at).toISOString(),
     });
   }
+  /* The lapses ride along so scheduleAutoPause can tell each person once. The
+     shape is deliberately the same as `resumed` so tell() takes either. */
+  resumed.lapsed = lapsed;
   return resumed;
 }
 
@@ -2271,6 +2407,18 @@ function scheduleAutoPause(db, log = console.log) {
        millisecond before putting it down again. */
     const resumed = await resumeOverdue(db);
     await tell(resumed, notifications.KINDS.work_resumed);
+    /* AND THE ONES THAT DID NOT COME BACK (Prompt 95). Told for the reason the
+       resume is told: a clock that is NOT running when its owner expects it to
+       be is time nobody is recording, and the only lapse they can do anything
+       about — yesterday's timesheet — is invisible otherwise.
+       `resumed.lapsed` rather than a second return value, so this stays one
+       sweep with one result; see the note at the end of resumeOverdue. */
+    const lapsedRows = Array.isArray(resumed.lapsed) ? resumed.lapsed : [];
+    await tell(lapsedRows, notifications.KINDS.work_resume_lapsed);
+    if (lapsedRows.length) {
+      log(`[hours] ${lapsedRows.length} timer(s) were owed a resume and did not get one: `
+        + `${[...new Set(lapsedRows.map((r) => r.why))].join(', ')}.`);
+    }
     if (resumed.length) {
       log(`[hours] resumed ${resumed.length} timer(s) at the start of the working day.`);
     }

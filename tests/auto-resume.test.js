@@ -91,21 +91,32 @@ test('the studio is shut between the cutoff and the opening, so nothing accrues'
     wt.workingSecondsBetween(ist('2026-09-18T19:00:00'), ist('2026-09-21T09:30:00'), STUDIO), 0);
 });
 
-test('only the studio\'s own pause is eligible, never a person\'s hold', () => {
-  /* Read off the source, because it is one word and the wrong one would make
+test('only a day-end pause is eligible, never a person\'s hold', () => {
+  /* Read off the source, because it is two words and the wrong one would make
      the sweep undo a decision somebody made. Every other predicate in
-     src/work-log.js asks PAUSE_REASONS — held and off_hours together — and is
-     right to; this one must not. */
+     src/work-log.js asks PAUSE_REASONS — held, project_hold and on_leave among
+     them — and is right to; this one must not.
+
+     TWO REASONS SINCE PROMPT 95, not one: off_hours is the studio's own day and
+     daily_hours_reached is the person's, and both are day ends with the round
+     still theirs. The three that must NEVER appear here are unchanged: a hold
+     somebody pressed, a project the studio paused, and a day somebody is on
+     leave for — none of which the sweep may undo on their behalf. */
   const src = require('fs').readFileSync(
     require('path').join(__dirname, '..', 'src', 'work-log.js'), 'utf8');
   const start = src.indexOf('async function resumeOverdue(db) {');
   assert.ok(start > 0, 'the resume sweep is a function of its own');
   const body = src.slice(start, src.indexOf('\n}\n', start));
 
-  assert.match(body, /ended_reason = '\$\{REASONS\.off_hours\}'|ended_reason = '\${REASONS\.off_hours}'/,
-    'it asks for the studio\'s pause by name');
+  const where = body.slice(body.indexOf('WHERE w.ended_reason'));
+  const clause = where.slice(0, where.indexOf('\n', where.indexOf('AND ')));
+  assert.match(clause, /REASONS\.off_hours/, 'the studio\'s own day, by name');
+  assert.match(clause, /REASONS\.daily_hours_reached/, 'and the person\'s own, by name');
+  for (const never of ['REASONS.held', 'REASONS.project_hold', 'REASONS.on_leave']) {
+    assert.ok(!clause.includes(never), `${never} is never resumed on somebody's behalf`);
+  }
   assert.ok(!body.includes('PAUSED_SQL'),
-    'and not for the list that also holds a deliberate hold');
+    'and not the list that also holds a deliberate hold');
   // The four overnight changes, each asked here rather than assumed.
   assert.match(body, /worksIn\(row\.status\)/, 'submitted or moved');
   assert.match(body, /row\.assignee_id !== row\.userId/, 'reassigned or unassigned');

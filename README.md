@@ -2420,6 +2420,43 @@ applies if it is armed, and a holiday is still a holiday.
 **What off means:** nothing clips, nothing closes early, and starting a timer is
 refused for exactly the reasons it was refused before.
 
+## The next working day's resume
+
+A timer stopped by the end of the day — the studio's own day, or the person's
+hours being complete — **starts again by itself when the studio next opens**, on
+the same asset and the same round. Nothing is credited for the night: the new
+round begins at the real resume moment and never earlier, and the counted figure
+is the same whether or not the sweep was running.
+
+**The asset is not put on Hold by any of this.** There is no hold status and no
+hold transition in this application: a hold is a session closed with reason
+`held` plus a row in the history naming who did it, and two assertions keep it
+that way — `close()` refuses that reason without `byPerson`, and a hold event must
+carry an actor. A day-end pause leaves the stage exactly where it was.
+
+**What stops a resume**, each recorded once in `pending_timer_resumes` with its
+reason rather than retried silently: the stage changed (submitted, delivered,
+moved), somebody else holds it now, the project is closed or on Hold, the person
+is on leave or vacation for the whole day, yesterday's timesheet is owed, another
+round of theirs is already running, their hours were already complete, the switch
+was turned off or the key taken away, the account was deactivated, the work is
+outsourced, or the row's working day came and went (`stale` — the resume waits
+exactly one working day, never a week). Each lapse sends the person one in-app
+notice. No email, ever.
+
+**Setting:** *Resume timers automatically on the next working day*, Super Admin,
+audit-logged, **default on**. Off stops new resumes and lapses what is pending; it
+never stops somebody pressing Resume themselves, and it never touches what is
+already paused. There is deliberately no time setting — the resume happens at the
+schedule's own start, because a second clock would be a second answer to "when
+does the studio open".
+
+**`timer.auto_resume`** ("Timers Resume Automatically Next Working Day", granted
+to every role by default, grantable through role groups) is what a person needs
+for the sweep to start their round for them. Every role holds it because every
+role can already start a timer by hand; a studio that takes it from a role leaves
+those people pressing Resume themselves, which is what they do today.
+
 ### The diagnostic
 
 `node scripts/time-audit.js <user> <date>` prints the stop beside the evening

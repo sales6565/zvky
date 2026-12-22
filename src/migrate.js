@@ -2046,6 +2046,82 @@ async function ensureProjectHold(db, log) {
 }
 
 
+
+/* THE NEXT-WORKING-DAY RESUME (Prompt 95): its switch, and its ledger.
+ *
+ * ===========================================================================
+ * WHY A LEDGER AND NOT A QUEUE.
+ *
+ * The resume itself is driven by the PAUSED SESSION ROW, as it has been since
+ * the lunch resume was built: src/work-log.js's resumeOverdue() reads the open
+ * sessions that were put down with a day-end reason and starts them again
+ * through the same start() a person's button calls. Building a second queue to
+ * drive the same resume would be a second answer to "should this come back",
+ * and the two would disagree the first time a session was closed by something
+ * that forgot to dequeue it.
+ *
+ * So this table does not DRIVE anything. It RECORDS: one row per day-end pause,
+ * saying what was queued and what became of it — resumed, or lapsed and why.
+ * That is what makes a timer that did not come back answerable on screen and in
+ * scripts/time-audit.js rather than only in a server log, and it is what the
+ * one-working-day staleness rule is read from.
+ *
+ * eligible_date is the IST date the resume is FOR. A row still pending after
+ * that date has missed its day and lapses, which is the whole of the staleness
+ * rule: the brief asks for exactly one working day of patience, and a date is a
+ * clearer way to say that than an age in hours.
+ */
+async function ensureAutoResume(db, log = console.log) {
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS auto_resume_settings (
+    id         TINYINT(1)  NOT NULL PRIMARY KEY,
+    enabled    TINYINT(1)  NOT NULL DEFAULT 1,
+    updated_by CHAR(36)    NULL,
+    updated_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+                           ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
+  await db.query('ALTER TABLE auto_resume_settings ADD CONSTRAINT fk_ars_user '
+    + 'FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL')
+    .catch(() => {});
+
+  const fresh = await db.query('SELECT 1 FROM pending_timer_resumes LIMIT 1')
+    .then(() => false).catch(() => true);
+
+  await db.query(await applyTableOptions(db, `CREATE TABLE IF NOT EXISTS pending_timer_resumes (
+    id                CHAR(36)     NOT NULL PRIMARY KEY,
+    user_id           CHAR(36)     NOT NULL,
+    asset_id          CHAR(36)     NOT NULL,
+    source_session_id CHAR(36)     NULL,
+    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- The IST date the resume is for: the person's next working day.
+    eligible_date     DATE         NOT NULL,
+    -- pending | done | lapsed
+    state             VARCHAR(16)  NOT NULL DEFAULT 'pending',
+    -- Why it lapsed, or which reason closed the session it came from.
+    reason            VARCHAR(64)  NULL,
+    resolved_at       DATETIME     NULL,
+    resumed_session_id CHAR(36)    NULL,
+    -- ONE PENDING ROW PER SESSION, enforced rather than checked: the sweep runs
+    -- every minute and a second row for the same pause would resume it twice.
+    UNIQUE KEY uq_ptr_source (source_session_id),
+    KEY idx_ptr_due (state, eligible_date),
+    KEY idx_ptr_user (user_id, eligible_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`));
+  await db.query('ALTER TABLE pending_timer_resumes ADD CONSTRAINT fk_ptr_user '
+    + 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE')
+    .catch(() => {});
+  await db.query('ALTER TABLE pending_timer_resumes ADD CONSTRAINT fk_ptr_asset '
+    + 'FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE')
+    .catch(() => {});
+
+  /* NOTHING IS BACKFILLED. A session paused before this deployment has no
+     ledger row and so no resume is owed for it: inventing rows for last week's
+     pauses would hand people timers they stopped expecting days ago. The ledger
+     starts empty and fills from the next day-end pause onwards. */
+  if (fresh) log('Schema: added auto_resume_settings and pending_timer_resumes. '
+    + 'The ledger starts empty — no past pause is owed a resume.');
+}
+
+
 /* The manual timesheet.
  *
  * Three tables that arrive together — a week has no meaning without its lines,
@@ -7375,6 +7451,8 @@ const STEPS = [
   ['on site ranges', ensureOnsiteRanges],
   ['on site mirror', (db) => require('./onsite-settings').load(db)],
   ['project hold mirror', (db) => require('./project-hold-settings').load(db)],
+  ['auto resume', ensureAutoResume],
+  ['auto resume mirror', (db) => require('./auto-resume-settings').load(db)],
   ['asset brief and checklist', ensureAssetPanelColumns],
   ['work sessions table', ensureWorkSessions],
   // Deliberately after, and deliberately separate: this is the repair that

@@ -79,7 +79,12 @@ test('a pause is never settled by another pause', () => {
   };
   const settledBy = async (reason) => {
     const db = stub();
-    const out = await workLog.close(db, 'asset-1', reason);
+    /* A hold goes through hold(), which is the one door the application uses
+       and the one caller close()'s byPerson gate opens (Prompt 95). Asking
+       close() directly for it would be asking a question no caller can ask. */
+    const out = reason === 'held'
+      ? await workLog.hold(db, 'asset-1')
+      : await workLog.close(db, 'asset-1', reason);
     assert.strictEqual(out.wasOpen, false, 'the stub has nothing open');
     return db.asked.some((q) => /^UPDATE work_sessions SET ended_reason/.test(q));
   };

@@ -1,0 +1,359 @@
+/* THE NEXT-WORKING-DAY RESUME AND ITS LEDGER (Prompt 95 item 2).
+ *
+ * What these hold: a day-end pause is owed a resume and says so; a BREAK is not;
+ * the resume comes back through the same start() a person's button calls, with
+ * every guard it has always asked; each refusal is recorded with its reason
+ * rather than retried silently for ever; and a row whose working day has passed
+ * lapses rather than handing somebody back a timer from last week.
+ */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const h = require('./helpers');
+
+const P = 'Resume-95-Test!';
+
+/* A live module set, pointed at a test database, with the real db shim the
+   sweeps take. Built here rather than in each test: four of them need it. */
+async function studio(suffix, extraEnv = {}) {
+  const cfg = h.config(suffix);
+  await h.resetSchema(cfg);
+  const server = await h.startServer(cfg, {
+    BOOTSTRAP_TOKEN: 't95', DEFAULT_USER_PASSWORD: P,
+    WORK_HOURS_SWEEP_MINUTES: '0', ...extraEnv,
+  });
+  await h.api(server.base, '/auth/bootstrap', { method: 'POST', body: {
+    token: 't95', name: 'Owner', email: `owner@${suffix}.test`, password: P } });
+  const root = (await h.api(server.base, '/auth/login', { method: 'POST', body: {
+    email: `owner@${suffix}.test`, password: P } })).body.token;
+  const me = (await h.api(server.base, '/auth/me', { token: root })).body.user;
+
+  const mysql = require('mysql2/promise');
+  const conn = await mysql.createConnection({ host: cfg.host, port: cfg.port,
+    user: cfg.user, password: cfg.password, database: cfg.database });
+  const db = { query: async (text, params = []) => {
+    const values = [];
+    const translated = String(text).replace(/\$(\d+)/g, (_, n) => {
+      values.push(params[Number(n) - 1]); return '?';
+    });
+    const [rows] = await conn.query(translated, values.length ? values : params);
+    return { rows: Array.isArray(rows) ? rows : [], result: rows };
+  } };
+  for (const m of ['recording-hours', 'work-schedule', 'asset-settings', 'timesheet-settings',
+    'presence-settings', 'daily-stop-settings', 'auto-resume-settings']) {
+    await require(`../src/${m}`).load(db);
+  }
+  return { cfg, server, root, me, conn, db,
+    reload: async () => { for (const m of ['recording-hours', 'work-schedule',
+      'auto-resume-settings', 'daily-stop-settings']) await require(`../src/${m}`).load(db); } };
+}
+
+async function artist(s, name, email) {
+  const r = await h.api(s.server.base, '/users', { token: s.root, method: 'POST', body: {
+    name, email, password: P, role: 'game_artist' } });
+  return r.body.user.id;
+}
+
+async function project(s, id = 'p95') {
+  const client = (await h.sql(s.cfg, 'SELECT id FROM clients LIMIT 1'))[0];
+  await h.sql(s.cfg, 'INSERT INTO projects (id, `name`, client_id, owner_id) VALUES (?,?,?,?)',
+    [id, 'Quantum Fortune', client.id, s.me.id]);
+  return id;
+}
+
+async function asset(s, projectId, name, assigneeId) {
+  const r = await h.api(s.server.base, `/assets/project/${projectId}`, { token: s.root,
+    method: 'POST', body: { name, type: 'prop', assigneeId } });
+  const a = r.body.asset || r.body.assets[0];
+  await h.sql(s.cfg, 'UPDATE assets SET status = ? WHERE id = ?', ['in_progress', a.id]);
+  return a.id;
+}
+
+const ledger = (s, userId) => h.sql(s.cfg,
+  'SELECT asset_id, state, reason, eligible_date FROM pending_timer_resumes WHERE user_id = ?',
+  [userId]);
+
+test('a pause at the end of the day is owed a resume, and says so', async (t) => {
+  const s = await studio('tr_queue');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_queue.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-001 Queue', ana);
+
+  // The studio shut an hour ago, so a session still open is overdue.
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, 60), type: 'recording', label: 'Today' }]);
+  await s.reload();
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?,?,?,1,?)',
+    ['ws-q1', a, ana, new Date(Date.now() - 3 * 3600000)]);
+
+  const workLog = require('../src/work-log');
+  const paused = await workLog.pauseOverdue(s.db);
+  assert.strictEqual(paused.length, 1, 'the sweep put it down');
+
+  const [row] = await ledger(s, ana);
+  assert.ok(row, 'a ledger row was written');
+  assert.strictEqual(row.state, 'pending');
+  assert.strictEqual(row.asset_id, a);
+  assert.strictEqual(row.reason, 'off_hours', 'it records which pause owed it');
+
+  /* AND THE ASSET IS NOT ON HOLD — the whole of item 1, asserted here too
+     because this is the path the studio reported. */
+  const [asset1] = await h.sql(s.cfg, 'SELECT status FROM assets WHERE id = ?', [a]);
+  assert.strictEqual(asset1.status, 'in_progress');
+  const holds = await h.sql(s.cfg,
+    "SELECT 1 AS n FROM asset_events WHERE asset_id = ? AND action = 'hold'", [a]);
+  assert.strictEqual(holds.length, 0, 'and no hold was written to the history');
+});
+
+test('a break is not owed anything — the same-day resume already has it', async (t) => {
+  const s = await studio('tr_break');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_break.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-002 Break', ana);
+
+  /* Two windows today with a gap around now: the studio is mid-break, so the
+     sweep puts the session down and recording picks up again TODAY. */
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root, [
+    { ...h.windowAgo(min, 240, 30), type: 'recording', label: 'Morning' },
+    { ...h.windowAgo(min, -30, -240), type: 'recording', label: 'Afternoon' },
+  ]);
+  await s.reload();
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?,?,?,1,?)',
+    ['ws-b1', a, ana, new Date(Date.now() - 3 * 3600000)]);
+
+  const workLog = require('../src/work-log');
+  await workLog.pauseOverdue(s.db);
+  assert.deepStrictEqual(await ledger(s, ana), [],
+    'a break writes no ledger row — nothing about the day was taken away');
+});
+
+test('the resume starts the same round again and settles the row', async (t) => {
+  const s = await studio('tr_resume');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_resume.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-003 Resume', ana);
+
+  // Shut, so the pause lands and a row is owed.
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, 60), type: 'recording', label: 'Earlier' }]);
+  await s.reload();
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?,?,?,1,?)',
+    ['ws-r1', a, ana, new Date(Date.now() - 3 * 3600000)]);
+  const workLog = require('../src/work-log');
+  await workLog.pauseOverdue(s.db);
+  assert.strictEqual((await ledger(s, ana))[0].state, 'pending');
+
+  // Now the studio is open again, which is the next morning as far as the
+  // sweep is concerned: recording is happening and the round is still theirs.
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -240), type: 'recording', label: 'Open now' }]);
+  await s.reload();
+  const resumed = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(resumed.length, 1, 'the round came back');
+  assert.strictEqual(resumed[0].assetId, a);
+
+  const [row] = await ledger(s, ana);
+  assert.strictEqual(row.state, 'done', 'and the ledger says so');
+
+  const open = await h.sql(s.cfg,
+    'SELECT id FROM work_sessions WHERE asset_id = ? AND ended_at IS NULL', [a]);
+  assert.strictEqual(open.length, 1, 'exactly one session is running');
+
+  // A second sweep in the same minute must not start a second one.
+  const again = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(again.length, 0, 'a second sweep resumes nothing');
+  const openAgain = await h.sql(s.cfg,
+    'SELECT id FROM work_sessions WHERE asset_id = ? AND ended_at IS NULL', [a]);
+  assert.strictEqual(openAgain.length, 1, 'and still exactly one is running');
+});
+
+test('a row whose working day has passed lapses instead of resuming', async (t) => {
+  const s = await studio('tr_stale');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_stale.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-004 Stale', ana);
+
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -240), type: 'recording', label: 'Open now' }]);
+  await s.reload();
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, ended_reason) '
+    + "VALUES (?,?,?,1,?,?,'off_hours')",
+    ['ws-s1', a, ana, new Date(Date.now() - 8 * 86400000), new Date(Date.now() - 8 * 86400000 + 3600000)]);
+  // Owed for a day eight days ago — a sweep that was down all week.
+  await h.sql(s.cfg,
+    'INSERT INTO pending_timer_resumes (id, user_id, asset_id, source_session_id, eligible_date, state) '
+    + "VALUES (?,?,?,?,?, 'pending')",
+    ['ptr-s1', ana, a, 'ws-s1', new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)]);
+
+  const workLog = require('../src/work-log');
+  const resumed = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(resumed.length, 0, 'last week\u2019s timer does not come back');
+  const [row] = await ledger(s, ana);
+  assert.strictEqual(row.state, 'lapsed');
+  assert.strictEqual(row.reason, 'stale');
+  const open = await h.sql(s.cfg,
+    'SELECT id FROM work_sessions WHERE asset_id = ? AND ended_at IS NULL', [a]);
+  assert.strictEqual(open.length, 0, 'and nothing is running');
+});
+
+test('the switch off owes nothing and resumes nothing', async (t) => {
+  const s = await studio('tr_off');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_off.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-005 Off', ana);
+
+  await h.sql(s.cfg,
+    'INSERT INTO auto_resume_settings (id, enabled) VALUES (1, 0) '
+    + 'ON DUPLICATE KEY UPDATE enabled = 0');
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, 60), type: 'recording', label: 'Earlier' }]);
+  await s.reload();
+  assert.strictEqual(require('../src/auto-resume-settings').enabled(), false);
+
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?,?,?,1,?)',
+    ['ws-o1', a, ana, new Date(Date.now() - 3 * 3600000)]);
+  const workLog = require('../src/work-log');
+  await workLog.pauseOverdue(s.db);
+  assert.deepStrictEqual(await ledger(s, ana), [], 'nothing is owed while the switch is off');
+
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -240), type: 'recording', label: 'Open now' }]);
+  await s.reload();
+  const resumed = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(resumed.length, 0, 'and nothing comes back');
+  const open = await h.sql(s.cfg,
+    'SELECT id FROM work_sessions WHERE asset_id = ? AND ended_at IS NULL', [a]);
+  assert.strictEqual(open.length, 0);
+});
+
+test('a timer paused yesterday comes back this morning', async (t) => {
+  const s = await studio('tr_cross');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_cross.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-006 Overnight', ana);
+
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -240), type: 'recording', label: 'Open now' }]);
+  await s.reload();
+
+  /* Yesterday evening: a round worked and put down by the day end, owed a
+     resume for today. This is the shape the sweep leaves behind overnight. */
+  const yesterday = Date.now() - 86400000;
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, ended_reason) '
+    + "VALUES (?,?,?,1,?,?,'off_hours')",
+    ['ws-c1', a, ana, new Date(yesterday - 3600000), new Date(yesterday)]);
+  const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  await h.sql(s.cfg,
+    'INSERT INTO pending_timer_resumes (id, user_id, asset_id, source_session_id, eligible_date, state, reason) '
+    + "VALUES (?,?,?,?,?, 'pending', 'off_hours')", ['ptr-c1', ana, a, 'ws-c1', today]);
+
+  const workLog = require('../src/work-log');
+  const resumed = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(resumed.length, 1, 'it came back across the night');
+  assert.strictEqual(resumed[0].assetId, a);
+  const [row] = await ledger(s, ana);
+  assert.strictEqual(row.state, 'done');
+
+  /* AND NOTHING WAS CREDITED FOR THE NIGHT. The new session starts this
+     morning, not at last night's pause: close() intersects with the window, so
+     the overnight gap is not in anybody's Time Spent. */
+  const open = await h.sql(s.cfg,
+    'SELECT UNIX_TIMESTAMP(started_at) AS t FROM work_sessions '
+    + 'WHERE asset_id = ? AND ended_at IS NULL', [a]);
+  assert.strictEqual(open.length, 1);
+  assert.ok(Number(open[0].t) * 1000 > yesterday + 3600000,
+    'the new round starts today, not at last night\u2019s pause');
+});
+
+test('a day-complete stop comes back the next working day too', async (t) => {
+  const s = await studio('tr_daycomplete');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_daycomplete.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-007 Hours done', ana);
+
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -240), type: 'recording', label: 'Open now' }]);
+  await s.reload();
+
+  /* Yesterday, stopped because their hours were complete. Before Prompt 95 this
+     reason was left down for ever — the sweep read off_hours and only off_hours. */
+  const yesterday = Date.now() - 86400000;
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, ended_reason) '
+    + "VALUES (?,?,?,1,?,?,'daily_hours_reached')",
+    ['ws-d1', a, ana, new Date(yesterday - 3600000), new Date(yesterday)]);
+  const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  await h.sql(s.cfg,
+    'INSERT INTO pending_timer_resumes (id, user_id, asset_id, source_session_id, eligible_date, state, reason) '
+    + "VALUES (?,?,?,?,?, 'pending', 'daily_hours_reached')",
+    ['ptr-d1', ana, a, 'ws-d1', today]);
+
+  const workLog = require('../src/work-log');
+  const resumed = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(resumed.length, 1, 'the day-complete round came back');
+  assert.strictEqual((await ledger(s, ana))[0].state, 'done');
+});
+
+test('without timer.auto_resume the round stays down, and says why', async (t) => {
+  const s = await studio('tr_nokey');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_nokey.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-008 No key', ana);
+
+  // Take the key off the artist role, leaving everything else it holds.
+  const current = (await h.api(s.server.base, '/permissions/roles', { token: s.root }))
+    .body.roles.find((r) => r.key === 'game_artist');
+  const kept = (current.permissions || []).filter((k) => k !== 'timer.auto_resume');
+  const put = await h.api(s.server.base, '/permissions/roles/game_artist', {
+    token: s.root, method: 'PUT', body: { permissions: kept } });
+  assert.strictEqual(put.status, 200, 'the role was saved without the key');
+
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -240), type: 'recording', label: 'Open now' }]);
+  await s.reload();
+  const yesterday = Date.now() - 86400000;
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at, ended_at, ended_reason) '
+    + "VALUES (?,?,?,1,?,?,'off_hours')",
+    ['ws-k1', a, ana, new Date(yesterday - 3600000), new Date(yesterday)]);
+  const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  await h.sql(s.cfg,
+    'INSERT INTO pending_timer_resumes (id, user_id, asset_id, source_session_id, eligible_date, state) '
+    + "VALUES (?,?,?,?,?, 'pending')", ['ptr-k1', ana, a, 'ws-k1', today]);
+
+  const workLog = require('../src/work-log');
+  const resumed = await workLog.resumeOverdue(s.db);
+  assert.strictEqual(resumed.length, 0, 'nothing came back');
+  const [row] = await ledger(s, ana);
+  assert.strictEqual(row.state, 'lapsed');
+  assert.strictEqual(row.reason, 'no_permission', 'and the ledger says which key');
+
+  // And the person is told once, rather than only the server log.
+  const notes = await h.sql(s.cfg,
+    'SELECT kind FROM notifications WHERE recipient_id = ? AND kind = ?',
+    [ana, 'work_resume_lapsed']);
+  assert.strictEqual(notes.length, 0, 'the sweep itself raises nothing — scheduleAutoPause does');
+  assert.deepStrictEqual(resumed.lapsed.map((r) => r.why), ['no_permission'],
+    'the lapse rides back for scheduleAutoPause to tell them about');
+});

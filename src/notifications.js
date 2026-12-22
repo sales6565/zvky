@@ -157,6 +157,18 @@ const KINDS = {
      them is what makes that a decision the studio took rather than something
      that happened to them. */
   work_resumed: 'work_resumed',
+  /* AND THE ONE THAT SAYS IT DID NOT COME BACK (Prompt 95).
+   *
+   * The counterpart to work_resumed, and the reason the resume ledger exists at
+   * all. A round that was owed a resume and did not get one used to leave a
+   * line in a server log: the person found an hour missing, or found their
+   * clock still down at eleven, and had nothing to read. Each lapse says which
+   * asset and why, once, on the morning it happened.
+   *
+   * ONE KIND FOR EVERY REASON rather than one per reason, because the reason is
+   * a clause in the sentence and not a different event. The one that matters
+   * most is the timesheet gate, which is the only lapse the person can undo. */
+  work_resume_lapsed: 'work_resume_lapsed',
   /* SOMETHING IS WRONG WITH THE STUDIO'S EMAIL, told to the Super Admins.
    *
      THE ONE NOTIFICATION KIND THAT EXISTS BECAUSE AN EMAIL COULD NOT BE SENT,
@@ -383,9 +395,19 @@ function describe(row) {
       + 'when the studio next opens.';
   }
   if (row.kind === KINDS.work_paused_day_complete) {
+    /* THE SECOND SENTENCE CHANGED IN PROMPT 95. It used to end "timers can be
+       started again on the next working day", which was true and incomplete:
+       the round now comes back by itself when the studio next opens, and a
+       person told to start it again would start a second one. The first half is
+       unchanged — nothing starts again TODAY, which is still the thing that
+       must not be misread. */
     return `Your timer on ${code}${name} was stopped: today's hours are complete. `
-      + 'Nothing starts again today — timers can be started again on the next '
-      + 'working day.';
+      + 'Nothing starts again today — it starts again on its own when the studio '
+      + 'next opens.';
+  }
+  if (row.kind === KINDS.work_resume_lapsed) {
+    return `Your timer on ${code}${name} did not start again this morning. `
+      + 'Press Start when you pick it up — nothing of yesterday\'s time was lost.';
   }
   if (row.kind === KINDS.work_resumed) {
     return `${code}${name} started counting again at the start of the working day. `

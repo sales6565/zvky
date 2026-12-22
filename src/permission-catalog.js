@@ -2101,6 +2101,30 @@ const GROUPS = [
           + 'else about the day is unchanged: recording still ends when the studio closes, and '
           + 'the evening rule still applies if it is on.',
       },
+      {
+        key: 'timer.auto_resume',
+        label: 'Timers Resume Automatically Next Working Day',
+        /* EVERY ROLE, because every role can already start a timer.
+         *
+         * The brief asks for "every role that can start timers today plus Super
+         * Admin", and the honest reading of that is everybody: starting a timer
+         * is not gated by a key at all — a person starts work on an asset
+         * assigned to them, and the only question the route asks is whether it
+         * is theirs. So a key that excluded anybody would be taking away a
+         * convenience from somebody who can already do the thing by hand.
+         *
+         * It exists as a key rather than being unconditional so that a studio
+         * CAN take it away — from a role whose people share a machine, say, or
+         * one whose evenings the studio would rather not have counted without a
+         * deliberate click. Removing it does not stop that person pressing
+         * Resume themselves; it only stops the sweep doing it for them.
+         *
+         * NOT danger: it grants nothing a person cannot already do. */
+        impliedBy: () => true,
+        describe: 'A timer stopped at the end of the day starts again by itself when the '
+          + 'studio next opens, on the same asset and the same round. Without this key the '
+          + 'round stays paused until the person presses Resume.',
+      },
     ],
   },
   {
