@@ -534,3 +534,47 @@ test('an owed timesheet stops the resume, and the ledger says which', async (t) 
     'SELECT id FROM work_sessions WHERE asset_id = ? AND ended_at IS NULL', [a]);
   assert.strictEqual(open.length, 0, 'and it was not resumed-then-refused');
 });
+
+test('outsourced work is never owed a resume', async (t) => {
+  /* FREELANCER ASSETS NEVER HAVE A TIMER (Prompt 86), so a ledger row for one
+     would be a promise the start function is bound to refuse — and a lapse the
+     next morning about work nobody in the studio was recording.
+     Asked at queue() rather than only at resume, so the row is never written in
+     the first place and the morning's lapse notice stays about real work. */
+  const s = await studio('tr_freelance');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_freelance.test');
+  const p = await project(s);
+  const inHouse = await asset(s, p, 'COL-013 In house', ana);
+  const out = await asset(s, p, 'COL-014 Outsourced', ana);
+
+  await h.sql(s.cfg, 'INSERT INTO freelancers (id, `name`, email) VALUES (?,?,?)',
+    ['fl-1', 'Outside Studio', 'hello@outside.test']);
+  await h.sql(s.cfg,
+    'INSERT INTO outsource_assignments (id, freelancer_id, project_id, asset_id, status) '
+    + "VALUES (?,?,?,?, 'assigned')", ['oa-1', 'fl-1', p, out]);
+
+  // The studio shut an hour ago, with a round open on each.
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, 60), type: 'recording', label: 'Earlier' }]);
+  await s.reload();
+  for (const [id, a] of [['ws-f1', inHouse], ['ws-f2', out]]) {
+    await h.sql(s.cfg,
+      'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?,?,?,1,?)',
+      [id, a, ana, new Date(Date.now() - 3 * 3600000)]);
+  }
+
+  await require('../src/work-log').pauseOverdue(s.db);
+  const rows = await ledger(s, ana);
+  assert.deepStrictEqual(rows.map((r) => r.asset_id), [inHouse],
+    'only the studio\u2019s own round is owed a resume');
+
+  /* And the module says so directly, so the reason is pinned and not merely the
+     absence of a row. */
+  const timerResume = require('../src/timer-resume');
+  const verdict = await timerResume.queue(s.db, { userId: ana, assetId: out,
+    sessionId: 'ws-f2', reason: 'off_hours', at: Date.now() - 3600000,
+    schedule: require('../src/work-schedule').trackingWindow() });
+  assert.deepStrictEqual(verdict, { queued: false, why: 'freelancer' });
+});
