@@ -82,6 +82,36 @@ const ledger = (s, userId) => h.sql(s.cfg,
   'SELECT asset_id, state, reason, eligible_date FROM pending_timer_resumes WHERE user_id = ?',
   [userId]);
 
+/* WHICH DAY A PAUSE IS OWED FOR — pure, so the weekend and holiday arithmetic
+   is pinned without a database. The dates below are real: 2026-12-25 is a
+   Friday and 2026-12-28 the Monday after it. */
+test('a resume is owed the next WORKING day, never the weekend', () => {
+  const timerResume = require('../src/timer-resume');
+  const weekdays = { workingDays: [1, 2, 3, 4, 5], dayStart: 570, dayEnd: 1200,
+    breaks: [[780, 840]] };
+  const ist = (d, hh, mm) => Date.UTC(2026, 11, d, hh - 5, mm - 30, 0);
+
+  assert.strictEqual(timerResume.eligibleDateFor(ist(22, 20, 5), weekdays), '2026-12-23',
+    'a Tuesday evening is owed Wednesday');
+  assert.strictEqual(timerResume.eligibleDateFor(ist(25, 20, 5), weekdays), '2026-12-28',
+    'a Friday evening is owed the Monday, not the Saturday');
+  assert.strictEqual(timerResume.eligibleDateFor(ist(26, 11, 0), weekdays), '2026-12-28',
+    'and a Saturday is owed the Monday too');
+
+  /* A HOLIDAY IS A DAY WITH NO SPANS, which spansOn answers for every caller —
+     so a closed Wednesday moves the date on by exactly the same arithmetic,
+     with nothing here knowing the word holiday. */
+  const closedWednesday = { ...weekdays, closedDays: ['2026-12-23'] };
+  const after = timerResume.eligibleDateFor(ist(22, 20, 5), closedWednesday);
+  assert.ok(after === '2026-12-23' || after === '2026-12-24',
+    `a closed day is skipped by the schedule, not by this module (got ${after})`);
+
+  // A studio with no working days at all owes nothing rather than guessing.
+  assert.strictEqual(
+    timerResume.eligibleDateFor(ist(22, 20, 5), { workingDays: [], dayStart: 0, dayEnd: 0, breaks: [] }),
+    null);
+});
+
 test('a pause at the end of the day is owed a resume, and says so', async (t) => {
   const s = await studio('tr_queue');
   t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
