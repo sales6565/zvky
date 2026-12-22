@@ -43,8 +43,15 @@ async function studio(suffix, extraEnv = {}) {
     await require(`../src/${m}`).load(db);
   }
   return { cfg, server, root, me, conn, db,
+    /* presence-settings is in this list because the daily stop's effective-from
+       date LIVES THERE — it is the one date the evening rule and the stop share
+       (see the Daily Stop section on the page). A reload that left it out had
+       the switch reading enabled and effectiveAt() reading false, which looks
+       exactly like a stop that is not working. */
     reload: async () => { for (const m of ['recording-hours', 'work-schedule',
-      'auto-resume-settings', 'daily-stop-settings']) await require(`../src/${m}`).load(db); } };
+      'auto-resume-settings', 'presence-settings', 'daily-stop-settings']) {
+      await require(`../src/${m}`).load(db);
+    } } };
 }
 
 async function artist(s, name, email) {
@@ -356,4 +363,63 @@ test('without timer.auto_resume the round stays down, and says why', async (t) =
   assert.strictEqual(notes.length, 0, 'the sweep itself raises nothing — scheduleAutoPause does');
   assert.deepStrictEqual(resumed.lapsed.map((r) => r.why), ['no_permission'],
     'the lapse rides back for scheduleAutoPause to tell them about');
+});
+
+test('the daily stop records its own reason, and is never called a hold', async (t) => {
+  /* THE MUTATION THIS EXISTS FOR: the daily stop closing with REASONS.held
+     instead of its own reason. Everything downstream still worked — the round
+     went down, the ledger got a row — and the only visible difference was the
+     word on the badge, which is precisely the bug the studio reported. */
+  const s = await studio('tr_reason');
+  t.after(async () => { await s.conn.end(); await h.stopServer(s.server); });
+  const ana = await artist(s, 'Ana Reyes', 'ana@tr_reason.test');
+  const p = await project(s);
+  const a = await asset(s, p, 'COL-009 Reason', ana);
+
+  // Open now, with an hour required, so the personal end is already behind us.
+  const min = h.studioMinute();
+  await h.setRecordingWindows(s.server.base, s.root,
+    [{ ...h.windowAgo(min, 240, -120), type: 'recording', label: 'Open now' }]);
+  const armed = await h.api(s.server.base, '/admin/settings/daily-stop', { token: s.root, method: 'PUT',
+    body: { enabled: true, warnMinutes: 10,
+      effectiveFrom: new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 19).replace('T', ' ') } });
+  assert.strictEqual(armed.status, 200, `the daily stop was armed: ${JSON.stringify(armed.body)}`);
+  const ts = await h.api(s.server.base, '/admin/settings/timesheet', { token: s.root, method: 'PUT',
+    body: { maxDayHours: 1, minLineHours: 0.25, maxLineHours: 24, loggableDays: [1, 2, 3, 4, 5, 6, 7] } });
+  assert.strictEqual(ts.status, 200, `the required hours were set: ${JSON.stringify(ts.body)}`);
+  for (const m of ['timesheet-settings']) await require(`../src/${m}`).load(s.db);
+  await s.reload();
+
+  const startedAt = new Date(Date.now() - 3 * 3600000);
+  await h.sql(s.cfg,
+    'INSERT INTO work_sessions (id, asset_id, user_id, round, started_at) VALUES (?,?,?,1,?)',
+    ['ws-rr', a, ana, startedAt]);
+  const day = require('../src/working-time').istPartsOf(Date.now()).day;
+  await h.sql(s.cfg, 'INSERT INTO user_day_anchors (`day`, user_id, anchor_at) VALUES (?,?,?)',
+    [day, ana, startedAt]);
+
+  const workLog = require('../src/work-log');
+  const paused = await workLog.pauseOverdue(s.db);
+  assert.strictEqual(paused.length, 1);
+  assert.strictEqual(paused[0].dayComplete, true, 'the sweep stopped them for their hours');
+
+  const [session] = await h.sql(s.cfg,
+    'SELECT ended_reason FROM work_sessions WHERE id = ?', ['ws-rr']);
+  assert.strictEqual(session.ended_reason, 'daily_hours_reached',
+    'the reason is its own, never REASONS.held');
+
+  /* AND THE SCREEN SAYS SO. heldFor through describePause, which is what the
+     badge and the panel read. */
+  const held = await workLog.heldFor(s.db, a, ana);
+  assert.ok(held, 'the round reads as paused');
+  assert.strictEqual(held.reason, 'daily_hours_reached');
+  assert.strictEqual(held.pauseClass, 'day_complete',
+    'classed as the person\u2019s day being done, not as a hold');
+
+  // And the asset itself did not move.
+  const [row] = await h.sql(s.cfg, 'SELECT status FROM assets WHERE id = ?', [a]);
+  assert.strictEqual(row.status, 'in_progress');
+  const holds = await h.sql(s.cfg,
+    "SELECT 1 AS n FROM asset_events WHERE asset_id = ? AND action = 'hold'", [a]);
+  assert.strictEqual(holds.length, 0, 'and nothing was written to the history as a hold');
 });
