@@ -25,7 +25,6 @@ const db = require('../db');
 const { authenticate, requirePermission, can } = require('../middleware/auth');
 const onsite = require('../onsite-ranges');
 const onsiteSettings = require('../onsite-settings');
-const followUp = require('../follow-up');
 const subjects = require('../onsite-subjects');
 const permissions = require('../permissions');
 const dayStatus = require('../day-status');
@@ -46,13 +45,17 @@ router.use(authenticate);
 /* WHO THIS VIEWER MAY SEE, through follow-up's own inScope — the shared
    function, not a second definition. null means no narrowing. */
 async function scopeFor(req) {
-  const projects = await permissions.visibleProjects(req.user).catch(() => []);
-  const def = require('../roles').roleDef(req.user.role);
-  const studioWide = Boolean(def && def.projectScope === 'all');
-  return followUp.inScope(db, {
-    projectIds: projects.map((p) => p.id),
-    studioWide,
-  });
+  /* THE SAME REACH THE FORM USES, minus the active filter (Prompt 96).
+   *
+   * This asked followUp.inScope — "who is a project member or holds an asset in
+   * a project you can see" — while the Employee dropdown asked for the studio
+   * roster. That was the reported bug, and fixing only the two of them left a
+   * third disagreement behind it: a lead could CREATE an entry and then not SEE
+   * it in the list, which a test caught at once.
+   *
+   * Reading is deliberately the wider of the two: a trip somebody took before
+   * they left the studio still belongs in the Ended view. See readableSetFor. */
+  return subjects.readableSetFor(req.user);
 }
 
 const mayManage = (req) => can(req, MANAGE);

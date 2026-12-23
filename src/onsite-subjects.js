@@ -164,7 +164,7 @@ function studioWideKey(user) {
  * that wants to say which. ids is always a plain array of active user ids.
  */
 async function onsiteSubjectsFor(user) {
-  if (!user || !user.id) return { ids: [], inactive: [], scope: 'reach' };
+  if (!user || !user.id) return { ids: [], all: [], inactive: [], scope: 'reach' };
 
   /* The deactivated accounts, carried alongside rather than simply left out, so
      a refusal can say "that account is deactivated" instead of the catch-all —
@@ -176,7 +176,8 @@ async function onsiteSubjectsFor(user) {
   const inactive = off.map((r) => r.id).filter(Boolean);
 
   if (studioWide(user) || studioWideKey(user)) {
-    return { ids: await activeEveryone(), inactive, scope: 'all' };
+    const everyone = await activeEveryone();
+    return { ids: everyone, all: everyone, inactive, scope: 'all' };
   }
 
   const reach = new Set();
@@ -206,10 +207,40 @@ async function onsiteSubjectsFor(user) {
     }
   }
 
-  /* Active only, at every scope. Done as a filter against the inactive list
-     rather than a second query, so "who is deactivated" is read once. */
+  /* Active only for `ids`, at every scope. Done as a filter against the
+     inactive list rather than a second query, so "who is deactivated" is read
+     once — and `all` keeps the UNFILTERED reach beside it, because reading an
+     entry is not the same question as arranging one. See readableSetFor. */
   const dead = new Set(inactive);
-  return { ids: [...reach].filter((id) => id && !dead.has(id)), inactive, scope: 'reach' };
+  return {
+    ids: [...reach].filter((id) => id && !dead.has(id)),
+    all: [...reach].filter(Boolean),
+    inactive,
+    scope: 'reach',
+  };
+}
+
+/* WHOSE ENTRIES THIS PERSON MAY READ — the list's question, not the form's.
+ *
+ * Nearly the same answer, and the difference is deliberate: arranging a trip is
+ * about who somebody is responsible for NOW, so it is active accounts only;
+ * reading the tab's Ended and Deleted views is about what happened, and an
+ * entry must not disappear from the history because the person has since left
+ * the studio. So this is the reach WITHOUT the active filter.
+ *
+ * Null for a studio-wide actor, which is what the list's filter takes to mean
+ * "no narrowing" — the same shape followUp.inScope returned, so the route's
+ * `scope && !scope.has(...)` reads unchanged.
+ *
+ * This replaced a scopeFor() that asked followUp.inScope. Keeping the two
+ * separate would have left the tab able to CREATE an entry it could not then
+ * SEE, which a test caught within the hour: the lead arranged Tamoghna's trip
+ * successfully and the list came back without it.
+ */
+async function readableSetFor(user) {
+  const reach = await onsiteSubjectsFor(user);
+  if (reach.scope === 'all') return null;
+  return new Set(reach.all || reach.ids);
 }
 
 /* The one-question form the routes use. Returns the reason so the caller can
@@ -222,5 +253,6 @@ async function mayArrangeFor(user, userId) {
 
 module.exports = {
   WHY, SENTENCE, onsiteSubjectsFor, onsiteSubjectReason, mayArrangeFor, studioWide,
+  readableSetFor,
   studioWideKey,
 };

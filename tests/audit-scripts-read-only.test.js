@@ -25,7 +25,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCRIPTS = ['scripts/time-agree.js', 'scripts/audit-access.js'];
+const SCRIPTS = ['scripts/time-agree.js', 'scripts/audit-access.js',
+  /* Prompt 96. It answers "why was this person refused" by printing each
+     rule's own verdict, so it reads permissions, projects and the reporting
+     columns — and must never write while doing it. */
+  'scripts/onsite-can-add.js'];
 
 /* THE SHAPES, NOT THE BARE VERBS — and the first version of this file used the
    bare verbs and was wrong for an instructive reason.
