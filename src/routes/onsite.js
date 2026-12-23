@@ -236,9 +236,16 @@ router.get('/subjects', requirePermission('onsite.view'), async (req, res) => {
     return res.json({ users: [], scope: reach.scope, empty: subjects.SENTENCE[subjects.WHY.no_projects] });
   }
   const holes = reach.ids.map((_, n) => `$${n + 1}`).join(',');
+  /* NO `AND is_active = 1` HERE, deliberately (Prompt 96).
+   *
+   * It used to be, and it was a second copy of a rule onsiteSubjectsFor already
+   * applies to `ids`. Two copies of one rule is how a mutation that deleted the
+   * real one survived the whole suite: the picker stayed correct because this
+   * query quietly did the filtering instead, so nothing could observe the
+   * deletion. The rule lives in one place now and this reads the answer. */
   const { rows } = await db.query(
     `SELECT id, \`name\`, email, \`role\` FROM users
-      WHERE id IN (${holes}) AND is_active = 1 ORDER BY \`name\``,
+      WHERE id IN (${holes}) ORDER BY \`name\``,
     reach.ids
   ).catch(() => ({ rows: [] }));
   const roleLabelOf = (key) => {

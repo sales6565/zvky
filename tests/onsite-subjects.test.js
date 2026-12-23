@@ -321,50 +321,38 @@ test('the page copy of the reason function equals the server copy', () => {
   assert.ok(!/\/users\?status=active/.test(body), 'and never for the studio roster');
 });
 
-test('onsiteSubjectsFor never returns a deactivated account, at any scope', async (t) => {
-  /* THE INVARIANT, asked of the function rather than through a route.
+test('the active rule lives in one place, so deleting it is observable', () => {
+  /* WHAT THIS REPLACED, and why it is a source read rather than a call.
    *
-   * Two guards keep an inactive person out of the picker — this filter, and the
-   * `AND is_active = 1` in the /subjects query — and the reason function checks
-   * the inactive list before the ids list, so dropping any one of the three
-   * changes nothing observable through the HTTP surface. That is good
-   * engineering and a bad test: a mutation that removed the filter survived the
-   * whole suite. This holds the filter directly, so the belt and the braces are
-   * each held by something. */
-  const s = await studio('subj_inactive');
-  const onsiteSubjects = require('../src/onsite-subjects');
-  /* THE POOL HAS TO BE CLOSED, and this is the only test here that opens one.
+   * The first version of this test called onsiteSubjectsFor in the test process
+   * and asserted the deactivated account was absent. It asserted nothing: the
+   * fixture's server runs against zvkytest_<suffix> while src/db in this
+   * process is pointed at the base zvkytest, so the call queried a different
+   * database and came back with an irrelevant answer. It also left a connection
+   * pool open, which hung the suite after every test had printed ok.
    *
-   * Calling onsiteSubjectsFor in THIS process pulls in src/db, which opens a
-   * connection pool on first use. node --test waits for the loop to drain, so a
-   * pool left open does not fail the suite — it hangs it, after every test has
-   * already printed ok. That cost two mutation runs before it was spotted, and
-   * the giveaway was a 240-second timeout on a suite whose tests had all
-   * passed. Closed here rather than in the shared studio() helper because no
-   * other test in this file touches the pool. */
-  t.after(async () => { await s.stop(); await require('../src/db').end().catch(() => {}); });
+   * The invariant itself is now held where it is observable — the picker in
+   * "the reach really contains the people it is supposed to" asserts the
+   * deactivated account is not offered, and that only works because the route
+   * no longer repeats the filter in its own SQL. This guards that: a second
+   * copy of the rule would make the first one deletable without anything
+   * noticing, which is exactly what happened. */
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const route = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'routes', 'onsite.js'), 'utf8');
+  const handler = route.slice(route.indexOf("router.get('/subjects'"));
+  /* COMMENTS STRIPPED FIRST, because the note explaining the absence of this
+     very clause contains the clause. A scan that reads prose as code fails on
+     the documentation of its own rule, which is a silly way to be wrong. */
+  const body = handler.slice(0, handler.indexOf('\n});'))
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+  assert.ok(!/is_active\s*=\s*1/.test(body),
+    'the subjects route must not re-apply the active rule — onsiteSubjectsFor owns it');
 
-  const users = await h.api(s.server.base, '/users?status=all&limit=500', { token: s.root });
-  const byId = new Map((users.body.users || []).map((u) => [u.id, u]));
-
-  for (const email of [`owner@subj_inactive.test`, `manager@subj_inactive.test`,
-    `lead@subj_inactive.test`]) {
-    const [actor] = await h.sql(s.cfg,
-      'SELECT id, `role`, email FROM users WHERE email = ?', [email]);
-    const reach = await onsiteSubjects.onsiteSubjectsFor(actor);
-    for (const id of reach.ids) {
-      const u = byId.get(id);
-      assert.ok(!u || Number(u.isActive ?? u.is_active ?? 1),
-        `${email} (scope ${reach.scope}) was offered the deactivated ${id}`);
-    }
-    assert.ok(!reach.ids.includes(s.id.gone),
-      `${email} (scope ${reach.scope}) must not reach a deactivated account`);
-    /* AND THE READ SET IS THE WIDER ONE ON PURPOSE: the Ended view must still
-       show a trip somebody took before they left. */
-    const readable = await onsiteSubjects.readableSetFor(actor);
-    if (readable) {
-      assert.ok(reach.all.length >= reach.ids.length,
-        'the read reach is never narrower than the arrange reach');
-    }
-  }
+  const module_ = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'onsite-subjects.js'), 'utf8');
+  assert.match(module_, /ids: \[\.\.\.reach\]\.filter\(\(id\) => id && !dead\.has\(id\)\)/,
+    'and onsiteSubjectsFor still applies it');
 });
