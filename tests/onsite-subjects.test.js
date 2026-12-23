@@ -282,8 +282,17 @@ test('onsiteSubjectsFor never returns a deactivated account, at any scope', asyn
    * whole suite. This holds the filter directly, so the belt and the braces are
    * each held by something. */
   const s = await studio('subj_inactive');
-  t.after(() => s.stop());
   const onsiteSubjects = require('../src/onsite-subjects');
+  /* THE POOL HAS TO BE CLOSED, and this is the only test here that opens one.
+   *
+   * Calling onsiteSubjectsFor in THIS process pulls in src/db, which opens a
+   * connection pool on first use. node --test waits for the loop to drain, so a
+   * pool left open does not fail the suite — it hangs it, after every test has
+   * already printed ok. That cost two mutation runs before it was spotted, and
+   * the giveaway was a 240-second timeout on a suite whose tests had all
+   * passed. Closed here rather than in the shared studio() helper because no
+   * other test in this file touches the pool. */
+  t.after(async () => { await s.stop(); await require('../src/db').end().catch(() => {}); });
 
   const users = await h.api(s.server.base, '/users?status=all&limit=500', { token: s.root });
   const byId = new Map((users.body.users || []).map((u) => [u.id, u]));
