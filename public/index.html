@@ -27690,16 +27690,50 @@ function osEmpOpenForm(entry, d){
   document.getElementById('osEmpWrap').classList.add('show');
 }
 
-/* THE EMPLOYEE PICKER. The same roster the rest of the application asks for,
-   scoped by the server to the people this viewer may see — so a lead is offered
-   their own team and a Super Admin the studio, without this screen deciding
-   either. */
+/* WHY A PARTICULAR PERSON IS NOT IN THE PICKER (Prompt 96).
+ *
+ * Copied verbatim from src/onsite-subjects.js — a test compares the two
+ * character for character — so the form's explanation and the server's refusal
+ * are one decision rather than two that drifted. That drift is the whole bug
+ * this prompt is about: the page asked one question and the server another. */
+/* ===== MIRROR START: onsite-subject-reason ===== */
+function onsiteSubjectReason(subjects, userId) {
+  if (!userId) return 'unknown';
+  if (!subjects) return 'ok';                       // null = no narrowing at all
+  if (subjects.inactive && subjects.inactive.includes(userId)) return 'inactive';
+  if (subjects.ids && subjects.ids.includes(userId)) return 'ok';
+  if (subjects.ids && !subjects.ids.length) return 'no_projects';
+  return 'out_of_reach';
+}
+/* ===== MIRROR END: onsite-subject-reason ===== */
+
+/* THE EMPLOYEE PICKER (Prompt 96).
+ *
+ * THIS USED TO ASK FOR THE ROSTER — `/users?status=active` — and that was the
+ * bug: the roster carries no visibility narrowing at all, so the form offered
+ * the whole studio and the Add route then refused most of it with "That is not
+ * somebody you can see." The note here claimed the server scoped that list. It
+ * did not.
+ *
+ * /onsite/subjects answers the question the Add, Edit and Delete routes ask,
+ * through the one shared function in src/onsite-subjects.js — so this list and
+ * the server's accepted set are the same set by construction, and the form can
+ * no longer offer somebody who will be turned away. */
 async function osEmpFillPeople(){
   const sel = document.getElementById('os_f_user');
   if(!sel) return;
   try{
-    const got = await api('/users?status=active&limit=500');
-    const rows = (got.users || got || []);
+    const got = await api('/onsite/subjects');
+    const rows = (got.users || []);
+    if(!rows.length){
+      /* AN EMPTY LIST NEEDS A SENTENCE, not an empty list: somebody told there
+         is nobody to choose assumes the screen is broken. The server's own
+         wording, so the form and the refusal agree. */
+      sel.innerHTML = `<option value="">${escapeHTML(got.empty || 'Nobody to choose from')}</option>`;
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
     sel.innerHTML = '<option value="">Choose somebody…</option>'
       + rows.map(u=>`<option value="${escapeHTML(u.id)}">${escapeHTML(u.name)}${
         u.roleLabel ? ` — ${escapeHTML(u.roleLabel)}` : ''}</option>`).join('');

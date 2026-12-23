@@ -26,6 +26,7 @@ const { authenticate, requirePermission, can } = require('../middleware/auth');
 const onsite = require('../onsite-ranges');
 const onsiteSettings = require('../onsite-settings');
 const followUp = require('../follow-up');
+const subjects = require('../onsite-subjects');
 const permissions = require('../permissions');
 const dayStatus = require('../day-status');
 const timesheetGate = require('../timesheet-gate');
@@ -190,6 +191,64 @@ function shape(r, today, clients) {
   };
 }
 
+/* WHOSE ON SITE THIS PERSON MAY ARRANGE — the one answer (Prompt 96).
+ *
+ * scopeFor() above still scopes the LIST, which is a different question: which
+ * entries may I read. This is "may I act on this person", and it is the one the
+ * Employee dropdown asks too — see src/onsite-subjects.js for why they used to
+ * disagree and what the rule now is. Both sides call this, so they cannot.
+ *
+ * The refusal carries the reason's own sentence rather than one catch-all, and
+ * still discloses nothing: whether that id is a person at all is not something
+ * these answers reveal. */
+async function mayActOn(req, userId) {
+  const verdict = await subjects.mayArrangeFor(req.user, userId);
+  /* THE STATUS EACH REASON ALWAYS HAD. A deactivated account was a 422 with a
+     field, because it is a thing wrong with the form's own answer; being out of
+     reach was a 403, because it is a thing wrong with the asker. Replacing the
+     sentence must not quietly move either, so the status is chosen here from
+     the reason rather than fixed at the call sites. */
+  const status = verdict.why === subjects.WHY.inactive ? 422 : 403;
+  return { ...verdict, status };
+}
+
+/* GET /api/onsite/subjects — WHO THE EMPLOYEE DROPDOWN MAY OFFER (Prompt 96).
+ *
+ * The dropdown used to fill itself from `GET /users?status=active`, the studio
+ * roster, which carries no visibility narrowing — so it offered people the Add
+ * route then refused. This endpoint answers the SAME question the Add, Edit and
+ * Delete routes ask, through the same function, so the form cannot offer
+ * somebody the server will turn away.
+ *
+ * Behind onsite.view like the rest of the tab, and it needs no roster key of
+ * its own: it returns only people the viewer may already act on, which is
+ * narrower than the roster the tab's own list already shows them.
+ *
+ * `scope` and `empty` are for the form's own wording: a lead with nobody to
+ * offer needs telling why the list is empty, not an empty list.
+ */
+router.get('/subjects', requirePermission('onsite.view'), async (req, res) => {
+  const reach = await subjects.onsiteSubjectsFor(req.user);
+  if (!reach.ids.length) {
+    return res.json({ users: [], scope: reach.scope, empty: subjects.SENTENCE[subjects.WHY.no_projects] });
+  }
+  const holes = reach.ids.map((_, n) => `$${n + 1}`).join(',');
+  const { rows } = await db.query(
+    `SELECT id, \`name\`, email, \`role\` FROM users
+      WHERE id IN (${holes}) AND is_active = 1 ORDER BY \`name\``,
+    reach.ids
+  ).catch(() => ({ rows: [] }));
+  const roleLabelOf = (key) => {
+    const def = require('../roles').roleDef(key);
+    return (def && def.label) || key || null;
+  };
+  res.json({
+    users: rows.map((u) => ({ id: u.id, name: u.name, email: u.email,
+      role: u.role, roleLabel: roleLabelOf(u.role) })),
+    scope: reach.scope,
+  });
+});
+
 /* GET /api/onsite/:id/days — the row expansion.
  *
  * What each covered day DID, which is the question an admin opening a row is
@@ -200,10 +259,8 @@ function shape(r, today, clients) {
 router.get('/:id/days', requirePermission('onsite.view'), async (req, res) => {
   const entry = await onsite.byId(db, req.params.id);
   if (!entry) return res.status(404).json({ error: 'That entry is not there any more.' });
-  const scope = await scopeFor(req);
-  if (scope && !scope.has(entry.userId)) {
-    return res.status(403).json({ error: 'That is not somebody you can see.' });
-  }
+  const allowed = await mayActOn(req, entry.userId);
+  if (!allowed.ok) return res.status(allowed.status).json({ error: allowed.message, code: allowed.why });
 
   const today = timesheetGate.istDate();
   const days = onsite.workingDaysBetween(onsite.iso(entry.fromDate), onsite.iso(entry.untilDate));
@@ -286,9 +343,9 @@ router.post('/', requirePermission('onsite.view'), async (req, res) => {
   const userId = String(b.userId || '');
   if (!userId) return res.status(422).json({ error: 'Which employee?', field: 'userId' });
 
-  const scope = await scopeFor(req);
-  if (scope && !scope.has(userId)) {
-    return res.status(403).json({ error: 'That is not somebody you can see.' });
+  const allowed = await mayActOn(req, userId);
+  if (!allowed.ok) {
+    return res.status(allowed.status).json({ error: allowed.message, code: allowed.why, field: 'userId' });
   }
   /* ACTIVE EMPLOYEES ONLY, which the brief asks for and which is also the only
      sensible reading: a deactivated account cannot be at a client's site. */
@@ -350,10 +407,8 @@ router.patch('/:id', requirePermission('onsite.view'), async (req, res) => {
   }
   const entry = await onsite.byId(db, req.params.id);
   if (!entry) return res.status(404).json({ error: 'That entry is not there any more.' });
-  const scope = await scopeFor(req);
-  if (scope && !scope.has(entry.userId)) {
-    return res.status(403).json({ error: 'That is not somebody you can see.' });
-  }
+  const allowed = await mayActOn(req, entry.userId);
+  if (!allowed.ok) return res.status(allowed.status).json({ error: allowed.message, code: allowed.why });
 
   const b = req.body || {};
   const sub = typeof b.onsightSub === 'string' && b.onsightSub.trim()
@@ -408,10 +463,8 @@ router.delete('/:id', requirePermission('onsite.view'), async (req, res) => {
   }
   const entry = await onsite.byId(db, req.params.id);
   if (!entry) return res.status(404).json({ error: 'That entry is not there any more.' });
-  const scope = await scopeFor(req);
-  if (scope && !scope.has(entry.userId)) {
-    return res.status(403).json({ error: 'That is not somebody you can see.' });
-  }
+  const allowed = await mayActOn(req, entry.userId);
+  if (!allowed.ok) return res.status(allowed.status).json({ error: allowed.message, code: allowed.why });
 
   const wantsWhole = String(req.query.includePast || '') === '1'
     || Boolean((req.body || {}).includePast);
