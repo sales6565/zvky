@@ -57,9 +57,18 @@ test('a cursor is opaque, signed, and bound to its dataset and filters', () => {
   /* TAMPERED: refused. Every byte of the payload is covered by the signature. */
   const [payload, mac] = made.split('.');
   const edited = Buffer.from(JSON.stringify({ d: 'assets', q: 'x', k: 'zzz' })).toString('base64url');
+  /* THE TAMPERED MAC MUST ACTUALLY DIFFER, which `${mac.slice(0, -1)}X` did not
+     guarantee: when the signature's last base64url character was already an X,
+     the "tampered" cursor was the real one and decode correctly accepted it.
+     One run in sixty-four, and it cost a frozen full-suite run to find — the
+     suite passed standalone and failed in place, which reads like an
+     interaction and was arithmetic. The signing key varies per run (it derives
+     from JWT_SECRET), so which runs hit it is luck. */
+  const flipped = `${mac.slice(0, -1)}${mac.endsWith('X') ? 'Y' : 'X'}`;
+  assert.notStrictEqual(flipped, mac, 'the tampered signature really is different');
   for (const bad of [
     `${edited}.${mac}`,
-    `${payload}.${mac.slice(0, -1)}X`,
+    `${payload}.${flipped}`,
     payload,
     `${payload}.`,
     '', 'nonsense', `${payload}.${mac}extra`,
