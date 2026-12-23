@@ -48,7 +48,7 @@ async function studio(suffix) {
     gone: await mk('Gone Already', `gone@${suffix}.test`, 'game_artist'),
     owner: me.id,
   };
-  await h.sql(cfg, 'UPDATE users SET is_active = 0 WHERE id = ?', [id.gone]);
+
 
   /* THE GRANT the owner's studio made: the manage key to roles through role
      groups, which Prompt 84 allows, plus the key that opens the tab. */
@@ -76,10 +76,22 @@ async function studio(suffix) {
   const made = await h.api(server.base, '/assets/project/p-s96', { token: root, method: 'POST',
     body: { name: 'PRP-001 Theirs', type: 'prop', assigneeId: id.priya } });
   assert.ok(made.status < 400, JSON.stringify(made.body));
+  /* THE DEACTIVATED ACCOUNT HOLDS AN ASSET THERE TOO, and that is what makes it
+     a test rather than a coincidence: the reporting-line query filters on
+     is_active itself, so somebody who is only reachable that way is never in
+     the reach to begin with and the active filter is never exercised. Holding
+     an asset puts them in through the project branch, where nothing else
+     removes them. */
+  const theirs = await h.api(server.base, '/assets/project/p-s96', { token: root, method: 'POST',
+    body: { name: 'PRP-002 Left behind', type: 'prop', assigneeId: id.gone } });
+  assert.ok(theirs.status < 400, JSON.stringify(theirs.body));
   /* TAMOGHNA'S STATE, which is the reported case: he reports to the lead and to
      the manager, and is in no project and holds no asset. */
   await h.sql(cfg, 'UPDATE users SET team_lead_id = ?, reports_to_id = ? WHERE id = ?',
     [id.lead, id.manager, id.tamoghna]);
+
+  // Deactivated last, so the asset assignment above is a real one.
+  await h.sql(cfg, 'UPDATE users SET is_active = 0 WHERE id = ?', [id.gone]);
 
   const sub = 'on_site_scientific_games_on_site';
   return { cfg, server, root, me, id, login, sub,
@@ -130,6 +142,44 @@ test('the dropdown and the server accept the same people, for every actor', asyn
     }
   }
   assert.strictEqual(rows.length, 21, 'every pair was asked');
+});
+
+test('the reach really contains the people it is supposed to', async (t) => {
+  /* THE EQUALITY TEST ABOVE CANNOT CATCH THIS, and that is why this exists: the
+     picker and the routes read ONE function, so a change that narrows the rule
+     narrows both sides together and they go on agreeing — about the wrong
+     answer. A mutation that stopped consulting projects altogether survived the
+     equality test for exactly that reason. This names who must be in. */
+  const s = await studio('subj_members');
+  t.after(() => s.stop());
+
+  const reachOf = async (email) => {
+    const token = await s.login(email);
+    const got = await h.api(s.server.base, '/onsite/subjects', { token });
+    assert.strictEqual(got.status, 200, JSON.stringify(got.body));
+    return new Set((got.body.users || []).map((u) => u.id));
+  };
+
+  const lead = await reachOf('lead@subj_members.test');
+  assert.ok(lead.has(s.id.tamoghna), 'a lead reaches somebody who reports to them');
+  assert.ok(lead.has(s.id.priya), 'and somebody holding an asset on their project');
+  assert.ok(lead.has(s.id.lead), 'and themselves');
+  assert.ok(lead.has(s.id.manager), 'and the project\u2019s other lead');
+  assert.ok(!lead.has(s.id.stranger), 'but not somebody outside both');
+  assert.ok(!lead.has(s.id.gone), 'and never a deactivated account');
+
+  const manager = await reachOf('manager@subj_members.test');
+  assert.ok(manager.has(s.id.tamoghna), 'a manager reaches their report');
+  assert.ok(manager.has(s.id.priya), 'and the asset holder on their project');
+  assert.ok(!manager.has(s.id.stranger));
+
+  const root = new Set(((await h.api(s.server.base, '/onsite/subjects',
+    { token: s.root })).body.users || []).map((u) => u.id));
+  for (const [who, uid] of [['Tamoghna', s.id.tamoghna], ['Priya', s.id.priya],
+    ['the lead', s.id.lead], ['the manager', s.id.manager], ['a stranger', s.id.stranger]]) {
+    assert.ok(root.has(uid), `a Super Admin reaches ${who}`);
+  }
+  assert.ok(!root.has(s.id.gone), 'but not a deactivated account, even studio-wide');
 });
 
 test('the owner\'s case: a lead can now arrange Tamoghna\'s trip', async (t) => {
