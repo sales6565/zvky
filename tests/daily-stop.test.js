@@ -316,10 +316,38 @@ test('a person\'s day ending', { skip: SKIP }, async (t) => {
 
   await t.test('a start before the studio opened anchors at the opening', async () => {
     await clearAnchors();
-    const spans = workingTime.spansOn(today(), workSchedule.trackingWindow());
-    const opensAt = workingTime.instantAt(today(), spans[0][0]);
-    const got = await dailyStop.noteStart(db, artistId, opensAt - 45 * 60000);
-    assert.strictEqual(got, opensAt, 'their day begins when recording does');
+    /* THIS ONE CASE NEEDS A WINDOW THAT DOES NOT WRAP, and the fixture's does
+     * whenever the suite runs within three hours of midnight.
+     *
+     * "Open from three hours ago to three hours ahead" is stored as a day with
+     * a non-recording GAP in the middle once it crosses midnight, so spansOn
+     * returns [[0, 60], [1140, 1440]] and the first span begins at midnight.
+     * "Forty-five minutes before the opening" was then a quarter past eleven
+     * the previous night — which is inside that night's own span, so it is real
+     * recording time and noteStart is right not to move it. The assertion was
+     * testing a premise that was false at those hours.
+     *
+     * Found by a frozen run at 21:58 IST. It passes at every other hour, which
+     * is how a fixture like this hides. A fixed mid-day window makes the
+     * premise true by construction; the other subtests keep the shared one. */
+    const opensMinute = 10 * 60;              // 10:00 IST
+    await setRecordingWindows(server.base, root, [
+      { startTime: '10:00', endTime: '18:00', spansMidnight: false,
+        type: 'recording', label: 'A plain day' },
+    ]);
+    await recordingHours.load(db);
+    try {
+      const opensAt = workingTime.instantAt(today(), opensMinute);
+      assert.ok(!workingTime.isRecording(opensAt - 45 * 60000, workSchedule.trackingWindow()),
+        'the premise: a quarter past nine really is outside recording');
+      const got = await dailyStop.noteStart(db, artistId, opensAt - 45 * 60000);
+      assert.strictEqual(got, opensAt, 'their day begins when recording does');
+    } finally {
+      await setRecordingWindows(server.base, root, [
+        { ...windowAgo(studioMinute(), 180, -180), type: 'recording', label: 'Open now' },
+      ]);
+      await recordingHours.load(db);
+    }
   });
 
   await t.test('where no row exists, the earliest session answers', async () => {
