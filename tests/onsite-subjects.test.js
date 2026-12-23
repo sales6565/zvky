@@ -270,3 +270,42 @@ test('the page copy of the reason function equals the server copy', () => {
   assert.match(body, /api\('\/onsite\/subjects'\)/, 'it asks for the subjects list');
   assert.ok(!/\/users\?status=active/.test(body), 'and never for the studio roster');
 });
+
+test('onsiteSubjectsFor never returns a deactivated account, at any scope', async (t) => {
+  /* THE INVARIANT, asked of the function rather than through a route.
+   *
+   * Two guards keep an inactive person out of the picker — this filter, and the
+   * `AND is_active = 1` in the /subjects query — and the reason function checks
+   * the inactive list before the ids list, so dropping any one of the three
+   * changes nothing observable through the HTTP surface. That is good
+   * engineering and a bad test: a mutation that removed the filter survived the
+   * whole suite. This holds the filter directly, so the belt and the braces are
+   * each held by something. */
+  const s = await studio('subj_inactive');
+  t.after(() => s.stop());
+  const onsiteSubjects = require('../src/onsite-subjects');
+
+  const users = await h.api(s.server.base, '/users?status=all&limit=500', { token: s.root });
+  const byId = new Map((users.body.users || []).map((u) => [u.id, u]));
+
+  for (const email of [`owner@subj_inactive.test`, `manager@subj_inactive.test`,
+    `lead@subj_inactive.test`]) {
+    const [actor] = await h.sql(s.cfg,
+      'SELECT id, `role`, email FROM users WHERE email = ?', [email]);
+    const reach = await onsiteSubjects.onsiteSubjectsFor(actor);
+    for (const id of reach.ids) {
+      const u = byId.get(id);
+      assert.ok(!u || Number(u.isActive ?? u.is_active ?? 1),
+        `${email} (scope ${reach.scope}) was offered the deactivated ${id}`);
+    }
+    assert.ok(!reach.ids.includes(s.id.gone),
+      `${email} (scope ${reach.scope}) must not reach a deactivated account`);
+    /* AND THE READ SET IS THE WIDER ONE ON PURPOSE: the Ended view must still
+       show a trip somebody took before they left. */
+    const readable = await onsiteSubjects.readableSetFor(actor);
+    if (readable) {
+      assert.ok(reach.all.length >= reach.ids.length,
+        'the read reach is never narrower than the arrange reach');
+    }
+  }
+});
