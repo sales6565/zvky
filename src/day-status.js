@@ -748,7 +748,18 @@ async function mark(db, { userId, date, kind, portion = null, note = null, setBy
          (id, user_id, \`date\`, kind, \`portion\`, window_start_time, window_end_time,
           note, set_by, source, client_id, request_id, onsight_sub)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-      [id, userId, date, kind, kind === KINDS.leave ? portion : null,
+      /* THE PORTION IS KEPT FOR ON SITE TOO (Prompt 100).
+         
+         It used to be leave-only, and for a good reason: a portion names a
+         LEAVE WINDOW, and no other kind has one. But the timesheet fill read
+         the absence as "not a full day" and filed every On Site day as four
+         hours labelled "(second half)". The column now carries what the On
+         Site range says -- 'full' unless somebody chose a half -- and the
+         window below is still computed for leave alone, so nothing about leave
+         changes. Idle keeps NULL: it is a single day with no halves. */
+      [id, userId, date, kind,
+        kind === KINDS.leave ? portion
+          : (kind === KINDS.onsight ? require('./onsite-day').onsiteDayPart(portion) : null),
         win ? win.start : null, win ? win.end : null,
         note ? String(note).slice(0, 500) : null, setBy || null, source,
         kind === KINDS.onsight ? (clientId || null) : null,

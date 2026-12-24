@@ -392,6 +392,11 @@ router.post('/', requirePermission('onsite.view'), async (req, res) => {
 
   const out = await onsite.addEntry(db, {
     userId, onsightSub: sub, clientId: b.clientId || null,
+    /* WHICH PART OF THE DAY (Prompt 100). Omitted means the whole day, which
+       is what an On Site day is unless somebody says otherwise; an unknown
+       value means the same rather than an error, because the one thing that
+       must never happen again is a day being shortened by an absence. */
+    dayPart: b.dayPart,
     from, until: String(b.until || from), note: b.note || null, actorId: req.user.id,
   });
   if (!out.ok) return res.status(out.status).json(out);
@@ -436,6 +441,9 @@ router.patch('/:id', requirePermission('onsite.view'), async (req, res) => {
     from: b.from,
     until: b.until,
     note: b.note,
+    /* OMITTED MEANS KEEP (Prompt 100): an edit that changes only the until
+       date must not turn a chosen half into a full day. */
+    dayPart: b.dayPart,
     actorId: req.user.id,
     expectedVersion: b.version || null,
     mayEditPast: mayEditPast(req),

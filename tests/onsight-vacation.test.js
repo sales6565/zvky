@@ -545,7 +545,14 @@ test('Onsight and Vacation mode, end to end', { skip: cfg ? false : SKIP_REASON 
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].kind, 'onsight');
     assert.strictEqual(rows[0].client_id, id.client);
-    assert.strictEqual(rows[0].portion, null, 'onsight has no portion');
+    /* A FULL DAY, SAID OUT LOUD (Prompt 100). This read `portion === null`,
+       and that null was the bug: the timesheet fill asked `portion === 'full'`
+       of a column day-status wrote only for leave, read the absence as "not a
+       full day", and filed every On Site day as four hours labelled "(second
+       half)" while the exact-hours rule went on asking for eight. The row now
+       carries what the range says, and an admin press that chose nothing says
+       'full'. */
+    assert.strictEqual(rows[0].portion, 'full', 'onsight is a whole day unless somebody says otherwise');
     assert.strictEqual(rows[0].window_start_time, null, 'and no window — that is what makes its hours count');
   });
 

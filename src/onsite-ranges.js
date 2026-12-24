@@ -37,6 +37,7 @@ const vacationTimesheet = require('./vacation-timesheet');
 const timesheetGate = require('./timesheet-gate');
 const leaveSettings = require('./leave-settings');
 const holidays = require('./holidays');
+const onsiteDay = require('./onsite-day');
 
 const isDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const iso = (d) => {
@@ -126,6 +127,7 @@ async function conflictsFor(db, { userId, days, ignoreRangeId = null }) {
 const HEADER_SQL = `
   SELECT r.id, r.range_id AS rangeId, r.user_id AS userId, r.onsight_sub AS onsightSub,
          r.client_id AS clientId, r.from_date AS fromDate, r.until_date AS untilDate,
+         r.day_part AS dayPart,
          r.note, r.created_by AS createdBy, r.created_at AS createdAt,
          r.updated_by AS updatedBy, r.updated_at AS updatedAt,
          r.deleted_at AS deletedAt, r.deleted_by AS deletedBy, r.version,
@@ -152,11 +154,17 @@ async function byId(db, id) {
 /* The day rows for a range, written through dayStatus.mark() — the same
    function the Admin Dashboard press uses, so a row written here is
    indistinguishable from one written there. */
-async function markDays(conn, { userId, days, onsightSub, clientId, note, setBy, rangeId }) {
+async function markDays(conn, { userId, days, onsightSub, clientId, note, setBy, rangeId,
+  dayPart = null }) {
   for (const date of days) {
     await dayStatus.mark(conn, {
       userId,
       date,
+      /* WHICH PART OF THE DAY (Prompt 100). It used to be left out, and the
+         fill read its absence as a half -- see the note at the head of
+         src/onsite-day.js. The day rows carry it now, so the minute-tick sweep
+         reads the same answer the immediate fill does. */
+      portion: onsiteDay.onsiteDayPart(dayPart),
       kind: dayStatus.KINDS.onsight,
       note: note || null,
       setBy: setBy || null,
@@ -178,7 +186,11 @@ async function clearDays(conn, { userId, days, clearedBy, reason }) {
    for the days that are today or in the past. */
 async function addEntry(db, {
   userId, onsightSub, clientId = null, from, until, note = null, actorId,
+  dayPart = null,
 }, { now = Date.now() } = {}) {
+  /* A FULL DAY UNLESS SOMEBODY CHOSE A HALF, normalised once at the door so
+     neither the row nor the day rows nor the fill can hold a third opinion. */
+  const part = onsiteDay.onsiteDayPart(dayPart);
   const today = timesheetGate.istDate(now);
   if (!isDate(from) || !isDate(until)) {
     return { ok: false, status: 422, error: 'Give a From date and an Until date.' };
@@ -213,12 +225,13 @@ async function addEntry(db, {
     await conn.query(
       `INSERT INTO onsite_ranges
          (id, range_id, user_id, onsight_sub, client_id, from_date, until_date,
-          note, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+          day_part, note, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
       [id, rangeId, userId, onsightSub || null, clientId || null, from, until,
-        note || null, actorId || null]
+        part, note || null, actorId || null]
     );
-    await markDays(conn, { userId, days, onsightSub, clientId, note, setBy: actorId, rangeId });
+    await markDays(conn, { userId, days, onsightSub, clientId, note, setBy: actorId, rangeId,
+      dayPart: part });
     await conn.query('COMMIT');
   } catch (err) {
     await conn.query('ROLLBACK').catch(() => {});
@@ -234,12 +247,12 @@ async function addEntry(db, {
     userId,
     rangeId,
     source: vacationTimesheet.SOURCES.onsight,
-    days: days.map((date) => ({ date })),
+    days: days.map((date) => ({ date, portion: part })),
     onsightSub: onsightSub || null,
     note: note || null,
   }, { now }).catch(() => ({ created: [], skipped: [] }));
 
-  return { ok: true, id, rangeId, days, today, filled };
+  return { ok: true, id, rangeId, days, today, filled, dayPart: part };
 }
 
 /* EDIT. The diff, and the three things it can change.
@@ -248,7 +261,7 @@ async function addEntry(db, {
  * whose version no longer matches is refused with 409 and the current row, so
  * the page can say who changed it rather than silently overwriting them. */
 async function editEntry(db, {
-  id, onsightSub, clientId = null, from, until, note = null, actorId,
+  id, onsightSub, clientId = null, from, until, note = null, actorId, dayPart = undefined,
   expectedVersion = null, mayEditPast = false, alsoCorrectPast = false,
 }, { now = Date.now() } = {}) {
   const today = timesheetGate.istDate(now);
@@ -337,16 +350,25 @@ async function editEntry(db, {
   const clientChanged = (onsightSub || null) !== (row.onsightSub || null)
     || (clientId || null) !== (row.clientId || null);
 
+  /* THE DAY PART (Prompt 100). Omitted means KEEP: an edit that changes only
+     the until date must not quietly turn a chosen half into a full day. The
+     row's own value is normalised through the same function, so a row written
+     before the column existed reads as the full day it always was. */
+  const part = dayPart === undefined
+    ? onsiteDay.onsiteDayPart(row.dayPart)
+    : onsiteDay.onsiteDayPart(dayPart);
+  const partChanged = part !== onsiteDay.onsiteDayPart(row.dayPart);
+
   const conn = await db.connect();
   try {
     await conn.query('BEGIN');
     await conn.query(
       `UPDATE onsite_ranges
           SET onsight_sub = $2, client_id = $3, from_date = $4, until_date = $5,
-              note = $6, updated_by = $7, version = version + 1
+              note = $6, day_part = $8, updated_by = $7, version = version + 1
         WHERE id = $1`,
       [id, onsightSub || null, clientId || null, newFrom, newUntil,
-        note === undefined ? row.note : (note || null), actorId || null]
+        note === undefined ? row.note : (note || null), actorId || null, part]
     );
     if (removed.length) {
       await clearDays(conn, { userId: row.userId, days: removed,
@@ -354,14 +376,14 @@ async function editEntry(db, {
     }
     if (added.length) {
       await markDays(conn, { userId: row.userId, days: added, onsightSub, clientId,
-        note, setBy: actorId, rangeId: row.rangeId });
+        note, setBy: actorId, rangeId: row.rangeId, dayPart: part });
     }
     /* THE KEPT DAYS, when the client or the note moved: the day rows carry
        both, and a row still naming the old client would make the chip and the
        timesheet line disagree with the entry they came from. */
-    if (kept.length && (clientChanged || (note || null) !== (row.note || null))) {
+    if (kept.length && (clientChanged || partChanged || (note || null) !== (row.note || null))) {
       await markDays(conn, { userId: row.userId, days: kept, onsightSub, clientId,
-        note, setBy: actorId, rangeId: row.rangeId });
+        note, setBy: actorId, rangeId: row.rangeId, dayPart: part });
     }
     await conn.query('COMMIT');
   } catch (err) {
@@ -391,7 +413,12 @@ async function editEntry(db, {
      default; past days only with the key AND the explicit option, and never a
      day holding a user-entered line — which clearRange and materialise already
      refuse between them, so this does not re-decide it. */
-  if (clientChanged) {
+  /* OR A CHANGED DAY PART (Prompt 100), down the same path and under the same
+     rules: a full day that was recorded as a half is corrected for today and
+     the days to come, and a past day only with the key AND the explicit
+     option. A submitted day is never rewritten -- clearRange and materialise
+     refuse it between them, which is why this does not re-decide it. */
+  if (clientChanged || partChanged) {
     const correctFrom = (mayEditPast && alsoCorrectPast) ? newFrom : today;
     const toRewrite = kept.filter((d) => d >= correctFrom);
     if (toRewrite.length) {
@@ -410,13 +437,13 @@ async function editEntry(db, {
     userId: row.userId,
     rangeId: row.rangeId,
     source: vacationTimesheet.SOURCES.onsight,
-    days: newDays.map((date) => ({ date })),
+    days: newDays.map((date) => ({ date, portion: part })),
     onsightSub: onsightSub || null,
     note: note || null,
   }, { now }).catch(() => ({ created: [], skipped: [] }));
 
   return { ok: true, id, rangeId: row.rangeId, before: row, today,
-    added, removed, kept, clientChanged, cleared, filled };
+    added, removed, kept, clientChanged, partChanged, dayPart: part, cleared, filled };
 }
 
 /* DELETE. Soft, always — and in two strengths.

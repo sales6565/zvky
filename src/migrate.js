@@ -1925,6 +1925,28 @@ async function ensureOnsiteRanges(db, log) {
     + 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE')
     .catch(() => {});
 
+  /* WHICH PART OF THE DAY (Prompt 100), added rather than assumed.
+   *
+   * There was no such column, and the fill read a missing one as a HALF: every
+   * On Site day was filed as four hours labelled "(second half)" while the
+   * exact-hours rule went on asking for eight. The default here is 'full'
+   * because that is what every existing row IS -- nobody could have chosen a
+   * half, there was nothing to choose it with -- so the backfill is the
+   * default and no row needs rewriting. */
+  const { rows: part } = await db.query(
+    `SELECT 1 AS present FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'onsite_ranges'
+        AND COLUMN_NAME = 'day_part'`
+  ).catch(() => ({ rows: [{ present: 1 }] }));
+  if (!part.length) {
+    await db.query(
+      "ALTER TABLE onsite_ranges ADD COLUMN day_part VARCHAR(16) NOT NULL "
+      + "DEFAULT 'full' AFTER until_date"
+    );
+    log('Schema: added onsite_ranges.day_part, so an On Site day fills the whole day '
+      + 'unless somebody chose a half.');
+  }
+
   /* ALREADY BACKFILLED? The table being non-empty is not the test — a studio
      could have made an entry through the new tab before this step ran on a
      replica. The test is whether any LIVE on-site day row has no header. */

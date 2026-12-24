@@ -386,8 +386,19 @@ const shapeDay = (day, entries, workDate, mark = null, rule = null, window = nul
        that says "Submitted" with no explanation is a day somebody will wonder
        about. The words live in src/vacation-timesheet.js. */
     autoSubmitted: Boolean(day && Number(day.auto_submitted)),
+    /* AND WHICH system submitted it. This was the vacation's words for every
+       auto-submitted day, whatever filed it, because a vacation was once the
+       only thing that could. A leave day read "Auto (Vacation)" and nobody
+       noticed; an On Site day could not read anything at all, because until
+       Prompt 100 a half-filled On Site day never reached the requirement and
+       so was never submitted. Now that it does, the label is taken from the
+       day's own system lines. */
     submittedByLabel: day && Number(day.auto_submitted)
-      ? require('../vacation-timesheet').SUBMITTED_BY : null,
+      ? (() => {
+        const vt = require('../vacation-timesheet');
+        const mine = entries.find((e) => e.systemSource);
+        return vt.ruleFor(vt.sourceOf(mine || null)).submittedBy;
+      })() : null,
     decidedAt: day ? day.decided_at : null,
     decidedBy: day ? day.decider_email : null,
     rejectionReason: day ? day.rejection_reason : null,

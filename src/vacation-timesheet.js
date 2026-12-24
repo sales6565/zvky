@@ -85,6 +85,8 @@ const vacation = require('./vacation');
 const timesheetGate = require('./timesheet-gate');
 const leaveSettings = require('./leave-settings');
 const timesheetSettings = require('./timesheet-settings');
+const hoursRule = require('./timesheet-hours-rule');
+const onsiteDay = require('./onsite-day');
 
 /* WHICH SOURCE COVERED A DAY. Stored on the line in
    timesheet_entries.system_source, so a reader can tell a system Leave line
@@ -378,7 +380,23 @@ async function materialise(db, { userId, rangeId, source, days = [],
       skipped.push({ date: day.date, why: 'the day already has lines on it' });
       continue;
     }
-    const whole = isFullDay(day.portion);
+    /* A MISSING PORTION IS A FULL DAY (Prompt 100), stated here rather than
+       left to isFullDay()'s `=== 'full'`.
+       
+       THE BUG. day-status's mark() writes `portion` for LEAVE and NULL for
+       every other kind, deliberately -- a portion is a leave window. So an On
+       Site day's portion was always NULL, `undefined !== 'full'` was false,
+       and every On Site day was filed as HALF the hours and labelled "(second
+       half)" while the exact-hours rule went on asking for the whole day. The
+       screen read "4h of 8h logged, 4h to go" for a day spent at a client.
+       
+       sweepMarks() below never had the bug -- it coalesces
+       `row.portion || PORTIONS.full` -- so this module's two fill paths
+       disagreed, and the immediate one won because the sweep skips a day that
+       already has a line. This is the two of them agreeing. Leave is
+       unaffected: every leave caller supplies a portion. */
+    const part = day.portion || dayStatus.PORTIONS.full;
+    const whole = isFullDay(part);
     if (!whole && rule.halfDays === 'skip') {
       skipped.push({ date: day.date, why: 'a half day — the other half is theirs to file' });
       continue;
@@ -392,16 +410,31 @@ async function materialise(db, { userId, rangeId, source, days = [],
       continue;
     }
 
-    const hours = whole ? full : halfOf(full);
-    /* THE WORDS ON THE LINE. The admin's own note for an On Site mark, because
-       "at Acme for the integration" is worth keeping; the rule's note for
-       leave, so every leave line reads the same whoever filed it; and the half
-       named in it when it is a half, which is the only way somebody reading the
-       line alone can tell four hours of leave from a short full day. */
-    const half = day.portion === dayStatus.PORTIONS.first_half ? 'first half' : 'second half';
-    const lineNote = whole
-      ? ((source === SOURCES.onsight && note) ? String(note).slice(0, 500) : rule.note)
-      : `${rule.note} (${half})`;
+    /* THE HOURS AND THE WORDS, from onsiteHoursFor() for an On Site day so the
+       page, the fill and the repair cannot come to three different answers.
+       
+       THE DAY'S OWN REQUIREMENT is what it fills, asked of the exact-hours
+       rule rather than taken as a constant, so the fill and the rule it has to
+       satisfy cannot drift. Today only a half-day LEAVE mark varies it, and a
+       day holds one mark, so an On Site day asks for the whole of it -- but
+       the fill no longer has an opinion of its own about that. */
+    const required = source === SOURCES.onsight
+      ? hoursRule.requiredCentiFor({ requiredHours: full, mark: { kind: dayStatus.KINDS.onsight },
+        timesheetRequired: true }) / 100
+      : full;
+    const figure = onsiteDay.onsiteHoursFor(part, required, { base: rule.note });
+    const hours = source === SOURCES.onsight ? figure.hours : (whole ? full : halfOf(full));
+    /* THE WORDS ON THE LINE. The admin's own note for a full On Site day,
+       because "at Acme for the integration" is worth keeping; the rule's note
+       for leave, so every leave line reads the same whoever filed it; and the
+       half named in it when it is a half, which is the only way somebody
+       reading the line alone can tell four hours at a client from a short full
+       day. A FULL DAY NAMES NO HALF -- that label on a day nobody shortened is
+       what the owner saw. */
+    const half = part === dayStatus.PORTIONS.first_half ? 'first half' : 'second half';
+    const lineNote = source === SOURCES.onsight
+      ? (whole && note ? String(note).slice(0, 500) : figure.label)
+      : (whole ? rule.note : `${rule.note} (${half})`);
 
     try {
       await db.query(
