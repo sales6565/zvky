@@ -241,18 +241,43 @@ test('"Change to full day" refiles the days that can still move', async (t) => {
     'the person is told why their day reads four hours, not quietly left wondering');
 });
 
-test('the repair needs the manage permission', async (t) => {
+test('the repair needs the manage key, not merely the view key', async (t) => {
   const s = await studio('os100_perm');
   t.after(() => s.stop());
   const made = await s.add({ dayPart: 'first_half' });
-
-  /* An artist holds no On Site key at all. */
   const row = (await s.api('/onsite?show=all', { token: s.root })).body.entries.find(
     (e) => e.id === made.body.id);
-  const tried = await s.api(`/onsite/${made.body.id}`, { token: s.tamTok, method: 'PATCH',
+
+  /* A READER, NOT A MARKER, and that distinction is the whole of this case.
+     
+     The first shape of this test used an artist, who holds no On Site key at
+     all -- so they were refused by requirePermission('onsite.view') before
+     mayManage was ever consulted, and deleting the manage gate entirely left
+     the test green. A coordinator who may READ the studio's attendance and not
+     change it is the person the gate exists for, and the one the catalogue's
+     own note describes. */
+  const reader = await s.api('/users', { token: s.root, method: 'POST', body: {
+    name: 'Robin Reader', email: 'reader@os100_perm.test', password: P, role: 'coordinator' } });
+  assert.ok(reader.status < 400, JSON.stringify(reader.body));
+  const theirs = (await s.api('/auth/login', { method: 'POST', body: {
+    email: 'reader@os100_perm.test', password: P } })).body.token;
+
+  const held = (await s.api('/permissions/roles/coordinator', { token: s.root })).body;
+  const keys = (held.permissions || []).filter((k) => k !== 'followup.mark_onsight');
+  const granted = await s.api('/permissions/roles/coordinator', { token: s.root, method: 'PUT',
+    body: { permissions: [...new Set([...keys, 'onsite.view'])] } });
+  assert.ok(granted.status < 400, JSON.stringify(granted.body));
+
+  /* They can read the tab... */
+  const list = await s.api('/onsite?show=all', { token: theirs });
+  assert.strictEqual(list.status, 200, 'the reader may open the tab');
+  assert.strictEqual(list.body.mayManage, false, 'and is told they may not change anything');
+
+  /* ...and cannot refile anybody's hours. */
+  const tried = await s.api(`/onsite/${made.body.id}`, { token: theirs, method: 'PATCH',
     body: { dayPart: 'full', version: row.version } });
-  assert.ok(tried.status === 403 || tried.status === 404,
-    `a person without the key cannot refile their own hours, got ${tried.status}`);
+  assert.strictEqual(tried.status, 403,
+    `reading is not marking, got ${tried.status}: ${JSON.stringify(tried.body)}`);
   assert.deepStrictEqual(hoursOf(await s.lines()), [4, 4, 4], 'and nothing moved');
 });
 
