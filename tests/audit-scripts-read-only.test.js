@@ -29,7 +29,11 @@ const SCRIPTS = ['scripts/time-agree.js', 'scripts/audit-access.js',
   /* Prompt 96. It answers "why was this person refused" by printing each
      rule's own verdict, so it reads permissions, projects and the reporting
      columns — and must never write while doing it. */
-  'scripts/onsite-can-add.js'];
+  'scripts/onsite-can-add.js',
+  /* Prompt 97. It re-derives the Timesheet's day figure from the raw session
+     rows to check it against dayTotalFor, so it reads sessions, the schedule
+     and the leave windows — and must never write while doing it. */
+  'scripts/timesheet-day-check.js'];
 
 /* THE SHAPES, NOT THE BARE VERBS — and the first version of this file used the
    bare verbs and was wrong for an instructive reason.
