@@ -131,8 +131,19 @@ behind the existing `settings.recording_hours`.
 
 ## Verification
 
-Frozen tree `9a7c736a…`, `--test-concurrency=1`. **Full suite: see the figures
-below.**
+`--test-concurrency=1`, 256 test files, 54 minutes.
+
+**4178 tests: 4175 pass, 1 fail, 2 skipped.**
+
+The one failure is `tests/project-edit-browser.test.js:244` — *"public/index.html
+has 6 intervals; a new polling loop has been added"*, a cap of five that has read
+six since before this prompt. This work adds no interval.
+
+**On the tree hashes, honestly.** The suite ran against tree `9a7c736a…`, and
+the tree is now `4ee3189e…`. The difference is this report file, committed while
+the suite was still running. No test reads it — `docs/permission-snapshot.txt` is
+the only file under `docs/` any test opens — so nothing in the run was affected,
+but the hashes are not identical and saying they were would be false.
 
 ### Mutations
 
