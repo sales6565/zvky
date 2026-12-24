@@ -26,6 +26,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SCRIPTS = ['scripts/time-agree.js', 'scripts/audit-access.js',
+  /* Prompt 100. It reports which On Site ranges are stored as half days and
+     which lines the old fill left behind; it has no --apply at all, because
+     changing somebody's filed hours is an act with a name on it and belongs
+     behind a permission, not in a script. */
+  'scripts/onsite-halfday-check.js',
   /* Prompt 96. It answers "why was this person refused" by printing each
      rule's own verdict, so it reads permissions, projects and the reporting
      columns — and must never write while doing it. */

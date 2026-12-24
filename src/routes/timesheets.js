@@ -403,6 +403,24 @@ const shapeDay = (day, entries, workDate, mark = null, rule = null, window = nul
     decidedBy: day ? day.decider_email : null,
     rejectionReason: day ? day.rejection_reason : null,
     locked: sheets.isLocked(day ? day.status : 'draft'),
+    /* AN ON SITE DAY THAT WAS FILED AS A HALF (Prompt 100).
+     *
+     * Before this prompt the fill read a missing portion as a half and filed
+     * four hours labelled "(second half)" for a day spent at a client. Those
+     * lines are NOT rewritten: a day somebody submitted is a record, and a
+     * correction to one belongs on the normal TL Action / edit-past route with
+     * somebody's name on it. So the day says what happened to it instead, and
+     * the flag is taken from the LINE rather than the mark -- a day filled
+     * before the column existed has a mark that reads 'full' and a line that
+     * does not. */
+    onsiteHalfRecorded: (() => {
+      const vt = require('../vacation-timesheet');
+      const mine = entries.filter((e) => vt.sourceOf(e) === vt.SOURCES.onsight && e.systemSource);
+      if (!mine.length) return false;
+      const filed = mine.reduce((n, e) => n + Number(e.hours || 0), 0);
+      const owed = Number(require('../timesheet-settings').current().maxDayHours) || 8;
+      return filed > 0 && filed < owed;
+    })(),
     entries: entries.map(shapeEntry),
     hours: total.hours,
     overLong: total.overLong,

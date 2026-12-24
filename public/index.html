@@ -2343,6 +2343,8 @@ table td.pick-col input[type=checkbox], table th.pick-col input[type=checkbox]{
 .ts-asset{font-family:'IBM Plex Mono';font-size:10.5px;color:var(--ink-muted);margin-top:2px;}
 .ts-cat{color:var(--review);font-weight:600;}
 .ts-notes{font-size:11px;color:var(--ink-muted);margin-top:3px;}
+/* A day-level remark, under the hours bar: why this day reads the way it does. */
+.ts-note{font-size:12px;color:var(--ink-muted);margin:6px 0 2px;line-height:1.45;}
 .ts-hours{font-family:'IBM Plex Mono';text-align:right;white-space:nowrap;padding-left:8px !important;}
 .ts-act{width:18px;text-align:right;}
 .ts-del{background:none;border:none;color:var(--ink-faint);cursor:pointer;font-size:14px;line-height:1;padding:0 2px;}
@@ -9453,6 +9455,13 @@ async function renderTimesheet(){
                  Drawn above the lines so somebody filling a day in reads the
                  figure before the list rather than under it. */''}
           ${tsRuleLine(day.hoursRule ? { ...day.hoursRule, day, date: day.date } : null)}
+          ${/* A DAY THAT WAS FILED AS A HALF (Prompt 100). Said rather than
+                 silently corrected: an On Site day used to be filed with half
+                 the required hours, and a day already submitted is a record
+                 nobody rewrites behind somebody's back. */''}
+          ${day.onsiteHalfRecorded ? `<div class="ts-note">On Site day was recorded as a half
+            day.${day.locked ? ' This day is already submitted, so it is left as it was recorded —'
+    + ' ask your Team Lead if it needs changing.' : ''}</div>` : ''}
           ${day.entries.length ? `<table class="ts-lines"><tbody>${day.entries.map(e=>`
             <tr>
               <td class="ts-what">
@@ -27554,7 +27563,8 @@ async function renderOnsite(){
           <tr data-entry="${escapeHTML(e.id)}">
             <td><strong>${escapeHTML(e.userName)}</strong>
               ${e.userRole ? `<div class="muted" style="font-size:11.5px">${escapeHTML(e.userRoleLabel || e.userRole)}</div>` : ''}</td>
-            <td>On Site</td>
+            <td>On Site${onsiteIsHalf(e.dayPart)
+    ? ` <span class="chip" title="This range fills half of each day. A full On Site day fills the whole of it.">Half day</span>` : ''}</td>
             <td>${escapeHTML(e.clientLabel)}</td>
             <td>${escapeHTML(day(e.fromDate))}</td>
             <td>${escapeHTML(day(e.untilDate))}</td>
@@ -27566,6 +27576,8 @@ async function renderOnsite(){
             <td style="white-space:nowrap">
               <button class="btn-sm" data-osdays="${escapeHTML(e.id)}">${osEmpState.open.has(e.id)?'Hide days':'Days'}</button>
               ${d.mayManage && e.status !== 'deleted' ? `
+                ${onsiteIsHalf(e.dayPart)
+    ? `<button class="btn-sm" data-osfull="${escapeHTML(e.id)}">Change to full day</button>` : ''}
                 <button class="btn-sm" data-osedit="${escapeHTML(e.id)}">Edit</button>
                 <button class="btn-sm danger" data-osdel="${escapeHTML(e.id)}">Delete</button>` : ''}
             </td>
@@ -27656,6 +27668,66 @@ function wireOnsite(el, d){
   el.querySelectorAll('[data-osdel]').forEach(b=>{
     b.onclick = ()=> osEmpDelete((d.entries||[]).find(e=>e.id===b.dataset.osdel), d);
   });
+  el.querySelectorAll('[data-osfull]').forEach(b=>{
+    b.onclick = ()=> osEmpMakeFull((d.entries||[]).find(e=>e.id===b.dataset.osfull), d);
+  });
+}
+
+/* CHANGE A HALF-DAY RANGE TO A FULL DAY (Prompt 100).
+ *
+ * ===========================================================================
+ * ONE CLICK, AND A SENTENCE SAYING WHAT IT WILL AND WILL NOT TOUCH. It goes
+ * through the ordinary edit — the same route, the same permission, the same
+ * audit entry — rather than a second write path, so there is one place that
+ * decides what changing a range does to the lines it filed.
+ *
+ * WHAT IT DOES NOT DO: rewrite a day somebody submitted. The server refuses
+ * that between clearRange and materialise, and the row says so here rather
+ * than letting somebody press it and wonder why last Tuesday did not move. */
+async function osEmpMakeFull(entry, d){
+  if(!entry) return;
+  const hasPast = entry.fromDate < d.today;
+  document.getElementById('osEmpTitle').textContent =
+    `Change ${entry.userName}'s On Site range to a full day`;
+  document.getElementById('osEmpGo').textContent = 'Change to full day';
+  document.getElementById('osEmpErr').textContent = '';
+  document.getElementById('osEmpBody').innerHTML = `
+    <div class="modal-note"><strong>${escapeHTML(entry.clientLabel)}</strong>,
+      ${escapeHTML(entry.fromDate)} to ${escapeHTML(entry.untilDate)}
+      &middot; now ${escapeHTML(onsiteDayLabel(entry.dayPart).toLowerCase())}.</div>
+    <ul style="font-size:13px;line-height:1.6;margin:10px 0 0;padding-left:18px">
+      <li>Each day from today onwards is refiled for the whole of the day, so the timesheet
+        reads the full required hours instead of half of them.</li>
+      <li>A day that has already been submitted or decided is <strong>not</strong> rewritten.</li>
+      <li>A line ${escapeHTML(entry.userName)} filled in themselves is never touched.</li>
+    </ul>
+    ${hasPast && d.mayEditPast ? `
+      <label class="pf-toggle" style="margin-top:12px">
+        <input type="checkbox" id="os_full_past">
+        <span>
+          <span class="pf-toggle-lead">Also correct the days that have already passed</span>
+          <span class="pf-toggle-note">Only the days still in draft can move; a submitted day
+            stays as it was recorded whatever is ticked here.</span>
+        </span>
+      </label>` : ''}`;
+
+  document.getElementById('osEmpGo').onclick = async ()=>{
+    const err = document.getElementById('osEmpErr');
+    err.textContent = '';
+    const past = document.getElementById('os_full_past');
+    try{
+      await api(`/onsite/${entry.id}`, { method:'PATCH', body: {
+        dayPart: 'full',
+        version: entry.version,
+        alsoCorrectPast: Boolean(past && past.checked),
+      } });
+      document.getElementById('osEmpWrap').classList.remove('show');
+      osEmpState.data = null;
+      osEmpState.err = '';
+      renderOnsite();
+    }catch(e){ err.textContent = e.message; }
+  };
+  document.getElementById('osEmpWrap').classList.add('show');
 }
 
 /* THE ADD / EDIT FORM — THE SAME SHAPE AS THE ADMIN DASHBOARD'S (Prompt 84
@@ -27730,6 +27802,22 @@ function osEmpOpenForm(entry, d){
       <span>Until <em class="field-opt">inclusive</em></span>
       <input type="date" id="os_f_until" value="${escapeHTML(editing ? entry.untilDate : today)}">
     </label>
+    ${/* WHICH PART OF THE DAY (Prompt 100), and FULL DAY IS THE DEFAULT.
+          There was no such choice, and the timesheet fill read its absence as
+          a half: every On Site day was filed as four hours labelled "(second
+          half)" while the day went on asking for eight. The choice is here so
+          a half is something somebody picks, never something inferred. */''}
+    <label class="field">
+      <span>Day</span>
+      <select id="os_f_part">
+        <option value="full"${!editing || onsiteDayPart(entry.dayPart) === 'full' ? ' selected' : ''}>Full day</option>
+        <option value="first_half"${editing && onsiteDayPart(entry.dayPart) === 'first_half' ? ' selected' : ''}>First half</option>
+        <option value="second_half"${editing && onsiteDayPart(entry.dayPart) === 'second_half' ? ' selected' : ''}>Second half</option>
+      </select>
+    </label>
+    <p class="modal-note">Use a half day only when the person works on site for half the day; the
+      other half is filled from their normal work.</p>
+
     <label class="field">
       <span>Note <em class="field-opt">optional &mdash; it goes on the timesheet line</em></span>
       <input type="text" id="os_f_note" maxlength="500"
@@ -27750,6 +27838,60 @@ function osEmpOpenForm(entry, d){
   document.getElementById('osEmpGo').onclick = ()=> osEmpSubmit(entry, d);
   document.getElementById('osEmpWrap').classList.add('show');
 }
+
+/* HOW MANY HOURS AN ON SITE DAY FILLS, AND WHAT THE LINE SAYS (Prompt 100).
+ *
+ * Copied verbatim from src/onsite-day.js — a test compares the two character
+ * for character — so the form, the fill and the repair cannot come to three
+ * different answers about what a day without an explicit half is worth. It is
+ * worth one whole day, and the absence of a choice is not a choice. */
+/* ===== MIRROR START: onsite-day ===== */
+const ONSITE_DAY_PARTS = { full: 'full', first_half: 'first_half', second_half: 'second_half' };
+
+/* THE WHOLE OF THE DEFAULT. Null, undefined, '', an unknown string, a value
+   from a row written before the column existed: all of them are a full day.
+   Only the two halves are halves, and only because somebody picked one. */
+function onsiteDayPart(value) {
+  const v = String(value == null ? '' : value);
+  return (v === ONSITE_DAY_PARTS.first_half || v === ONSITE_DAY_PARTS.second_half)
+    ? v : ONSITE_DAY_PARTS.full;
+}
+
+function onsiteIsHalf(value) {
+  return onsiteDayPart(value) !== ONSITE_DAY_PARTS.full;
+}
+
+/* THE LABEL. A full day is "On Site" and says nothing more — naming a half
+   that nobody chose is what the screenshot showed. A half names which one, so
+   a person reading the line alone can tell four hours at a client from a short
+   full day. */
+function onsiteDayLabel(value, base = 'On Site') {
+  const part = onsiteDayPart(value);
+  if (part === ONSITE_DAY_PARTS.first_half) return `${base} (first half)`;
+  if (part === ONSITE_DAY_PARTS.second_half) return `${base} (second half)`;
+  return base;
+}
+
+/* THE HOURS, AND THE ONE ANSWER EVERY CONSUMER TAKES.
+ *
+ * `requiredHours` is the day's OWN requirement, not a constant: the caller
+ * hands in what the exact-hours rule asked of that date, so a day that asks
+ * for less (a half-day leave mark, or any future per-day value) fills less and
+ * the fill cannot drift from the rule it has to satisfy.
+ *
+ * Returns the hours, the label and the part, so no caller works out two of the
+ * three for itself. */
+function onsiteHoursFor(dayPart, requiredHours, { base = 'On Site' } = {}) {
+  const required = Number(requiredHours);
+  const full = Number.isFinite(required) && required > 0 ? required : 0;
+  const part = onsiteDayPart(dayPart);
+  const half = part !== ONSITE_DAY_PARTS.full;
+  /* The same halving the hours rule does, and for the same reason: the nearest
+     whole centihour is reachable by a line, a bare division may not be. */
+  const hours = half ? Math.round((full / 2) * 100) / 100 : full;
+  return { hours, half, part, label: onsiteDayLabel(part, base) };
+}
+/* ===== MIRROR END: onsite-day ===== */
 
 /* WHY A PARTICULAR PERSON IS NOT IN THE PICKER (Prompt 96).
  *
@@ -27827,6 +27969,11 @@ async function osEmpSubmit(entry, d){
   const payload = {
     onsightSub: sub || null,
     from, until,
+    /* NORMALISED HERE TOO, through the page's copy of the server's own
+       function: a value the select cannot produce is a full day, not an
+       error, because the one thing that must never happen again is a day
+       being shortened by something nobody chose. */
+    dayPart: onsiteDayPart(val('os_f_part')),
     note: val('os_f_note').trim() || null,
   };
 

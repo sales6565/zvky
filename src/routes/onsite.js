@@ -28,6 +28,13 @@ const onsiteSettings = require('../onsite-settings');
 const subjects = require('../onsite-subjects');
 const permissions = require('../permissions');
 const dayStatus = require('../day-status');
+const onsiteDay = require('../onsite-day');
+
+/* THE DAY PART IN WORDS, for the audit entry and the notice (Prompt 100). The
+   log is read by people, and 'second_half' is not a sentence. */
+const dayPartWords = (part) => ({
+  full: 'a full day', first_half: 'the first half', second_half: 'the second half',
+}[onsiteDay.onsiteDayPart(part)]);
 const timesheetGate = require('../timesheet-gate');
 const notifications = require('../notifications');
 const sheets = require('../timesheets');
@@ -457,6 +464,10 @@ router.patch('/:id', requirePermission('onsite.view'), async (req, res) => {
     summary: `${entry.userName}'s On Site entry changed: ${out.added.length} day`
       + `${out.added.length === 1 ? '' : 's'} added, ${out.removed.length} removed`
       + `${out.clientChanged ? ', client changed' : ''}`
+      /* THE DAY PART NAMED IN WORDS (Prompt 100), because "changed to a full
+         day" is the sentence somebody reading the log needs; the before and
+         after are in `changes` below. */
+      + `${out.partChanged ? `, day changed to ${dayPartWords(out.dayPart)}` : ''}`
       + ` — ${out.filled.created.length} line${out.filled.created.length === 1 ? '' : 's'} filled, `
       + `${out.filled.skipped.length} skipped`,
     changes: {
@@ -467,6 +478,10 @@ router.patch('/:id', requirePermission('onsite.view'), async (req, res) => {
           + `${out.added.concat(out.kept).sort().slice(-1)[0] || ''}${sub ? ` ${sub}` : ''}`,
       },
       skipped: { from: null, to: out.filled.skipped.map((s) => `${s.date}: ${s.why}`).join('; ') || null },
+      ...(out.partChanged ? { dayPart: {
+        from: dayPartWords(onsiteDay.onsiteDayPart(entry.dayPart)),
+        to: dayPartWords(out.dayPart),
+      } } : {}),
     },
   });
   await tell(entry.userId, req.user.id,
