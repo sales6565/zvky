@@ -562,7 +562,21 @@ async function clearRange(db, { rangeId, userId, from = null, to = null,
     ({ rows } = await db.query(
       `SELECT id, entry_date AS entryDate FROM timesheet_entries
         WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3
-          ${upper ? 'AND entry_date <= $4' : ''}`,
+          ${upper ? 'AND entry_date <= $4' : ''}
+      /* AND NOT A DAY SOMEBODY ELSE CLOSED (Prompt 100). The reopen below has
+         always been scoped to auto_submitted = 1 -- a submission the system
+         made is ours to undo, one a person made is not -- but the DELETE above
+         it was not, so a correction reaching into the past could take the
+         lines off a day an approver had already decided and leave it empty:
+         materialise() then refuses to refile it, correctly, because it is not
+         a draft. The same rule governs both halves now. A day with no row at
+         all is a draft that was never submitted, which is why the LEFT JOIN's
+         NULL counts as ours. */
+      AND NOT EXISTS (
+        SELECT 1 FROM timesheet_days d
+         WHERE d.user_id = timesheet_entries.user_id AND d.work_date = timesheet_entries.entry_date
+           AND d.status <> 'draft' AND COALESCE(d.auto_submitted, 0) <> 1
+      )`,
       upper ? [rangeId, userId, edge, upper] : [rangeId, userId, edge]
     ));
   } catch (err) {
@@ -575,7 +589,21 @@ async function clearRange(db, { rangeId, userId, from = null, to = null,
   await db.query(
     `DELETE FROM timesheet_entries
       WHERE leave_request_id = $1 AND user_id = $2 AND entry_date >= $3
-        ${upper ? 'AND entry_date <= $4' : ''}`,
+        ${upper ? 'AND entry_date <= $4' : ''}
+      /* AND NOT A DAY SOMEBODY ELSE CLOSED (Prompt 100). The reopen below has
+         always been scoped to auto_submitted = 1 -- a submission the system
+         made is ours to undo, one a person made is not -- but the DELETE above
+         it was not, so a correction reaching into the past could take the
+         lines off a day an approver had already decided and leave it empty:
+         materialise() then refuses to refile it, correctly, because it is not
+         a draft. The same rule governs both halves now. A day with no row at
+         all is a draft that was never submitted, which is why the LEFT JOIN's
+         NULL counts as ours. */
+      AND NOT EXISTS (
+        SELECT 1 FROM timesheet_days d
+         WHERE d.user_id = timesheet_entries.user_id AND d.work_date = timesheet_entries.entry_date
+           AND d.status <> 'draft' AND COALESCE(d.auto_submitted, 0) <> 1
+      )`,
     upper ? [rangeId, userId, edge, upper] : [rangeId, userId, edge]
   );
 

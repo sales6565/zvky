@@ -186,6 +186,11 @@ function shape(r, today, clients) {
     studioClientName: r.clientName || null,
     fromDate: onsite.iso(r.fromDate),
     untilDate: onsite.iso(r.untilDate),
+    /* WHICH PART OF THE DAY (Prompt 100), normalised rather than passed
+       through: a row written before the column existed carries nothing, and
+       nothing is a full day. The page's badge and its "Change to full day"
+       action both read this. */
+    dayPart: onsiteDay.onsiteDayPart(r.dayPart),
     workingDays: days.length,
     status: onsite.statusOf({ ...r, from_date: r.fromDate, until_date: r.untilDate,
       deleted_at: r.deletedAt }, today),
