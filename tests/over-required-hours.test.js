@@ -385,3 +385,159 @@ test('the page copy of the reason equals the server copy', () => {
   }
   assert.strictEqual(dailyStop.overRequiredMessage(null), '');
 });
+
+/* ===========================================================================
+ * EVERY SURFACE, ONE FIGURE — and none of them above the requirement.
+ *
+ * The brief asks that the hint, My History, the asset panel, Profit & Loss and
+ * the reporting API agree and never exceed the required hours while the rule
+ * applies. They are not all the same SCOPE: the hint and My History are one
+ * person's day, the panel and the list are the whole asset, the P&L is the
+ * project. This fixture has one person on one asset in one project on one day,
+ * so every scope collapses onto the same number and a disagreement is a
+ * disagreement about the MEASURE, which is the thing worth catching.
+ * ======================================================================== */
+test('every surface agrees on the day, and none exceeds the requirement', async (t) => {
+  const s = await studio('over_agree');
+  t.after(() => s.stop());
+  const asset = await s.asset('CHR-400 All day');
+  await s.session('ag-1', asset, s.ana, at(s.DAY, 9, 30), at(s.DAY, 20, 0), 'off_hours');
+  await s.arm();
+
+  const root = (p, opts = {}) => h.api(s.server.base, p, { ...opts, token: s.root });
+
+  /* A reporting-API client, so the API is read the way a report reads it. */
+  await root('/admin/reporting-api/settings', { method: 'PUT', body: { enabled: true } });
+  const made = await root('/admin/reporting-api/clients', { method: 'POST', body: {
+    name: 'Agreement check', scopes: ['time_recorded'], password: P } });
+  assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+
+  /* THE CACHED FIGURE, WRITTEN THE WAY close() WRITES IT.
+   *
+   * work_sessions.seconds is a cache of countedSeconds() over the session's
+   * span, and the four surfaces that sum closed work — the Assets List, the
+   * panel, the P&L and the reporting API — sum that column rather than
+   * recomputing. A fixture that inserts rows by hand and leaves it NULL makes
+   * all four read zero, which is a fact about the fixture and not about the
+   * product: the first shape of this case failed with 8h on the hint and 0h
+   * everywhere else and looked for a moment like a missing clip. So the cache
+   * is filled here through the same two shared functions close() calls. */
+  const ds = require('../src/day-status');
+  const ws = require('../src/work-schedule');
+  {
+    const from = at(s.DAY, 9, 30).getTime();
+    const to = at(s.DAY, 20, 0).getTime();
+    const windows = await ds.windowsForSpan(s.db, s.ana, from, to);
+    const cached = ds.countedSeconds(from, to, { schedule: ws.trackingWindow(), windows });
+    await h.sql(s.cfg, 'UPDATE work_sessions SET seconds = ? WHERE id = ?', [cached, 'ag-1']);
+    assert.ok(cached > 0, 'the fixture cached something');
+  }
+
+  const hint = await h.api(s.server.base, `/timesheets/suggest?assetId=${asset}&date=${s.DAY}`,
+    { token: s.anaTok });
+  assert.strictEqual(hint.status, 200, JSON.stringify(hint.body));
+
+  /* MY HISTORY DRAWS NO DAY BEFORE THE PERSON EXISTED, deliberately (src/
+     history.js: "days before they existed are never drawn"). Every fixture here
+     makes its people today and works a day in the past, so the honest fix is to
+     backdate the account, not to widen the range: an earlier shape of this case
+     read `days: []` and looked for a moment like a missing figure. */
+  await h.sql(s.cfg, 'UPDATE users SET created_at = ? WHERE id = ?',
+    [new Date(Date.now() - 30 * 86400000), s.ana]);
+
+  const hist = await root(`/history?userId=${s.ana}&from=${s.DAY}&to=${s.DAY}`);
+  assert.strictEqual(hist.status, 200, JSON.stringify(hist.body));
+  const historySeconds = (hist.body.days || [])
+    .flatMap((d) => d.workedOn || [])
+    .filter((w) => w.assetId === asset)
+    .reduce((n, w) => n + (Number(w.seconds) || 0), 0);
+
+  const board = await root('/assets/project/p-o98');
+  const row = (board.body.assets || []).find((x) => x.id === asset);
+  assert.ok(row, 'the asset is on the board');
+
+  /* THE P&L COUNTS DELIVERED WORK ONLY (src/pnl-hours.js: "Work sessions on
+     assets that have reached DELIVERED"), so an in-progress asset reads zero
+     there and that is correct, not a missing clip. The asset is delivered here,
+     after the three live surfaces have been read, so the P&L has something to
+     report — and a rate is set so the hours are priced rather than unpriced. */
+  await root('/pnl/role-rates/game_artist', { method: 'PUT', body: { ratePerHour: 1000 } });
+  await h.sql(s.cfg, 'UPDATE assets SET status = ? WHERE id = ?', ['delivered', asset]);
+  const pnl = await root('/pnl/projects/p-o98');
+  assert.strictEqual(pnl.status, 200, JSON.stringify(pnl.body));
+
+  const pulled = await h.api(s.server.base, '/v1/time_recorded',
+    { headers: { Authorization: `Bearer ${made.body.token}` } });
+  assert.strictEqual(pulled.status, 200, JSON.stringify(pulled.body));
+  const apiSeconds = (pulled.body.data || [])
+    .filter((r) => r.asset_id === asset && r.date === s.DAY)
+    .reduce((n, r) => n + (Number(r.seconds) || 0), 0);
+
+  const required = 8;
+  const surfaces = {
+    'the Timesheet hint': Number(hint.body.onThisDay),
+    'the day across all assets': Number(hint.body.dayAllAssets),
+    'My History': historySeconds / 3600,
+    'the Assets List and panel': Number(row.time_spent_seconds) / 3600,
+    'the P&L': Number(pnl.body.hours.recordedHours),
+    'the reporting API': apiSeconds / 3600,
+  };
+
+  if (Object.values(surfaces).some((v) => Math.abs(v - required) >= 0.02)) {
+    console.error('HISTORY', JSON.stringify((hist.body.days || []).slice(0, 3)));
+    console.error('PNL', JSON.stringify(pnl.body.hours));
+  }
+  for (const [name, value] of Object.entries(surfaces)) {
+    assert.ok(Math.abs(value - required) < 0.02,
+      `${name} says ${value}h; with the rule in force the day is ${required}h. `
+      + `All of them: ${JSON.stringify(surfaces)}`);
+    assert.ok(value <= required + 0.02,
+      `${name} is above the requirement at ${value}h`);
+  }
+
+  /* And nothing on screen claims an explanation it does not need. */
+  assert.strictEqual(hint.body.overReason, null);
+  assert.strictEqual(hint.body.overMessage, '');
+});
+
+/* ===========================================================================
+ * THE COVERAGE SUMMARY READS THE DATE, NOT THE SWITCH.
+ *
+ * The owner's question is "is this rule even on for that day", and the summary
+ * in Settings is the answer. A summary that said "in force" whenever the switch
+ * was ticked would be exactly as misleading as no summary, so the date is what
+ * it must read: a future date is switched on and NOT in force.
+ * ======================================================================== */
+test('the Settings summary says in force only when the date has passed', async (t) => {
+  const s = await studio('over_cover');
+  t.after(() => s.stop());
+  const root = (p, opts = {}) => h.api(s.server.base, p, { ...opts, token: s.root });
+  const read = async () => (await root('/admin/settings/daily-stop')).body;
+
+  const off = await read();
+  assert.strictEqual(off.effective, false, 'it ships off, so it covers no day');
+  assert.ok(off.coverage, 'and the summary is served even while it is off');
+  assert.ok(off.coverage.applies >= 1, JSON.stringify(off.coverage));
+  const exemptLabels = (off.coverage.exempt || []).map((e) => e.label).join(', ');
+  assert.match(exemptLabels, /Super Admin/i,
+    `a Super Admin holds every key and is always exempt — got ${exemptLabels}`);
+
+  /* Switched on, dated tomorrow: on, and covering nothing. */
+  const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 19).replace('T', ' ');
+  const armedLater = await root('/admin/settings/daily-stop', { method: 'PUT', body: {
+    enabled: true, warnMinutes: 10, effectiveFrom: future } });
+  assert.strictEqual(armedLater.status, 200, JSON.stringify(armedLater.body));
+  const later = await read();
+  assert.strictEqual(later.settings.enabled, true, 'the switch is on');
+  assert.strictEqual(later.effective, false,
+    'and the date has not arrived, so it is not in force — a summary that read the '
+    + 'switch alone would say the opposite');
+
+  /* Dated last week: in force. */
+  const past = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 19).replace('T', ' ');
+  await root('/admin/settings/daily-stop', { method: 'PUT', body: {
+    enabled: true, warnMinutes: 10, effectiveFrom: past } });
+  const now = await read();
+  assert.strictEqual(now.effective, true);
+  assert.ok(now.coverage.applies >= 1);
+});
