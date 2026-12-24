@@ -223,6 +223,19 @@ test('a minute covered twice is counted once', async (t) => {
   assert.strictEqual(hours(whole.ms), 9, 'the union is the day\'s real content');
   assert.strictEqual(whole.overlapped, true, 'and it says the rows overlapped');
   assert.strictEqual(whole.assets, 2);
+
+  /* AND THE SAME THING THROUGH THE ROUTE, which is the only place the owner
+     can see it. Checking dayUnionFor() alone proved the arithmetic and not the
+     screen: a mutation that made the handler add the per-asset figures up
+     instead of asking for the union passed the three assertions above without
+     a mark against it. */
+  const seen = await h.api(s.server.base, `/timesheets/suggest?assetId=${one}&date=${s.DAY}`,
+    { token: s.anaTok });
+  assert.strictEqual(seen.status, 200, JSON.stringify(seen.body));
+  assert.strictEqual(Number(seen.body.dayAllAssets), 9,
+    `the form says the day was ${seen.body.dayAllAssets}h; the union is 9h and `
+    + `the sum of the two assets is ${naive}h`);
+  assert.strictEqual(Number(seen.body.dayAssets), 2);
 });
 
 test('concurrent timers are refused, so the overlap cannot arise through a route', async (t) => {
