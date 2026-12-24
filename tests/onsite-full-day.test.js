@@ -268,6 +268,13 @@ test('the repair needs the manage key, not merely the view key', async (t) => {
     body: { permissions: [...new Set([...keys, 'onsite.view'])] } });
   assert.ok(granted.status < 400, JSON.stringify(granted.body));
 
+  /* AND TAM REPORTS TO THEM, so visibility is not what refuses the edit.
+     Without this the coordinator is stopped by mayActOn -- also a 403 -- and
+     the case cannot tell the two refusals apart: a mutation that deleted the
+     manage gate outright still passed, because the next gate caught it. */
+  await h.sql(s.cfg, 'UPDATE users SET reports_to_id = ? WHERE id = ?',
+    [reader.body.user.id, s.tam]);
+
   /* They can read the tab... */
   const list = await s.api('/onsite?show=all', { token: theirs });
   assert.strictEqual(list.status, 200, 'the reader may open the tab');
@@ -278,6 +285,8 @@ test('the repair needs the manage key, not merely the view key', async (t) => {
     body: { dayPart: 'full', version: row.version } });
   assert.strictEqual(tried.status, 403,
     `reading is not marking, got ${tried.status}: ${JSON.stringify(tried.body)}`);
+  assert.match(String(tried.body.error), /Mark On Site/,
+    `and it is the MARKING key that refused, not the reach: ${JSON.stringify(tried.body)}`);
   assert.deepStrictEqual(hoursOf(await s.lines()), [4, 4, 4], 'and nothing moved');
 });
 
