@@ -131,7 +131,31 @@ system made is ours to undo, one a person made is not.
 
 ## Verification
 
-`--test-concurrency=1`. **16 server cases and 4 in Chrome**, all passing.
+`--test-concurrency=1`, 258 test files, 46 minutes, on frozen tree
+`23a2aa3d…` (hash taken before and after; the tree was clean throughout).
+
+**4195 tests: 4192 pass, 1 fail, 2 skipped.**
+
+The one failure is `tests/project-edit-browser.test.js:244` — *"public/index.html
+has 6 intervals; a new polling loop has been added"*, a cap of five that has read
+six since before this prompt. This work adds no interval.
+
+Prompt 100's own cases: **16 on the server, 4 in Chrome**, all passing.
+
+### Two assertions that were about the old shape, not the rule
+
+The first run of the full suite failed three further cases, and each was a test
+reading something that had legitimately changed:
+
+- The hours-rule suite reads the fill expression **off the source** to prove a
+  half day is filled at half the hours. The expression changed; the scan reads
+  it as it now stands and additionally asserts the On Site branch asks the
+  shared function.
+- A vacation case compared `resumeOverdue()`'s return to a bare `[]`. That array
+  carries `lapsed` hung off it (Prompt 95) **except** on the early return it
+  takes outside the working window, which hands back a plain `[]` — so the
+  assertion passed or failed **by the time of day the suite ran**: green
+  overnight, red in studio hours. It now asserts what it means.
 
 ### Mutations
 
