@@ -1713,6 +1713,98 @@ async function dayTotalFor(db, { assetId, userId, day, now = Date.now() }) {
   return { ms, seconds: ms / 1000, sessions, crossing, openCapped, outside, open, future: false };
 }
 
+/* THIS PERSON'S WHOLE DAY, ACROSS EVERY ASSET, COUNTED ONCE (Prompt 98).
+ *
+ * ===========================================================================
+ * WHY NOT JUST ADD THE PER-ASSET FIGURES UP.
+ *
+ * Because a minute covered by two of their sessions would then be counted
+ * twice, and the sum could exceed the day even where the daily stop clipped
+ * every part of it. That is not hypothetical arithmetic: the diagnostic
+ * scripts/over-hours-days.js summed per-asset figures for a person with one
+ * planted overlapping row and reported eleven hours and forty-four minutes for
+ * a day whose real content was nine.
+ *
+ * No ROUTE can produce such an overlap today — POST /:id/start and
+ * POST /:id/resume both refuse a second timer with a 409 through
+ * openForUser() — so this is a guard rather than a repair. It is worth having
+ * as a guard because the figure it feeds is the one a person checks their day
+ * against, and "two tabs produced an impossible number" is exactly the kind of
+ * thing that gets reported and cannot then be explained.
+ *
+ * ===========================================================================
+ * THE UNION FIRST, THE COUNTING SECOND, and that order is the whole of it. The
+ * raw intervals are merged, and only then intersected with the schedule and the
+ * windows — so a moment belongs to the day once however many rows cover it, and
+ * the stop and leave are subtracted from a span that is already honest.
+ *
+ * ONE SHARED SOURCE OF WINDOWS. It asks windowsForSpan() exactly as
+ * dayTotalFor() does, so the daily stop, the evening rule and leave reach this
+ * figure by the same route and no consumer clips on its own.
+ */
+async function dayUnionFor(db, { userId, day, now = Date.now() }) {
+  const nothing = { ms: 0, seconds: 0, sessions: 0, assets: 0, overlapped: false, open: false };
+  if (!userId || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return { ...nothing };
+  const dayStart = Date.parse(`${day}T00:00:00Z`) - IST_OFFSET_MS_LOG;
+  if (!Number.isFinite(dayStart)) return { ...nothing };
+  const dayEnd = dayStart + MS_PER_DAY_LOG;
+  if (dayStart > now) return { ...nothing };
+
+  const { rows } = await db.query(
+    `SELECT ${AGE('started_at')} AS start_age,
+            ${AGE('ended_at')} AS end_age,
+            ended_at IS NULL AS still_open,
+            asset_id AS assetId
+       FROM work_sessions
+      WHERE user_id = $1`,
+    [userId]
+  ).catch((err) => { if (!unavailable(err)) throw err; return { rows: [] }; });
+
+  const spans = [];
+  const assets = new Set();
+  let open = false;
+  for (const row of rows) {
+    const isOpen = Number(row.still_open) === 1 || row.end_age === null;
+    const startMs = instantFromAge(row.start_age, now);
+    const endMs = isOpen ? Math.min(now, dayEnd) : instantFromAge(row.end_age, now);
+    /* Clipped to the day before merging, so a session that ran for a week does
+       not drag the union across it. */
+    const from = Math.max(startMs, dayStart);
+    const to = Math.min(endMs, dayEnd);
+    if (to <= from) continue;
+    if (isOpen) open = true;
+    assets.add(row.assetId);
+    spans.push({ from, to });
+  }
+  if (!spans.length) return { ...nothing };
+
+  spans.sort((a, b) => a.from - b.from);
+  const merged = [];
+  let overlapped = false;
+  for (const span of spans) {
+    const last = merged[merged.length - 1];
+    if (last && span.from < last.to) {
+      overlapped = true;
+      last.to = Math.max(last.to, span.to);
+    } else if (last && span.from === last.to) {
+      // Touching, not overlapping: joined without being reported as a double.
+      last.to = Math.max(last.to, span.to);
+    } else {
+      merged.push({ ...span });
+    }
+  }
+
+  const windows = await require('./day-status')
+    .windowsForSpan(db, userId, dayStart, dayEnd).catch(() => []);
+  let ms = 0;
+  for (const span of merged) {
+    ms += require('./day-status')
+      .countedMsByDay(span.from, span.to, { schedule: schedule(), windows }).byDay
+      .get(day) || 0;
+  }
+  return { ms, seconds: ms / 1000, sessions: spans.length, assets: assets.size, overlapped, open };
+}
+
 /* WHICH ASSETS THIS PERSON RECORDED TIME ON, ON ONE DAY (Prompt 81).
  *
  * ===========================================================================
@@ -2451,6 +2543,9 @@ module.exports = {
      than inferring it from a rendered sentence. */
   eveningByRound,
   openSession, openForUser, currentRound, available, cutover, dayTotalFor, recordedFor,
+  /* Prompt 98: the person's whole day across every asset, a minute counted
+     once. The Timesheet shows it beside the per-asset figure. */
+  dayUnionFor,
   /* Prompt 81: which assets a person's clock touched on one day. The Time
      Sheet's asset list is built from it, so it is deliberately defined beside
      dayTotalFor() and confirmed by it. */

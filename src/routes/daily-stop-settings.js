@@ -92,6 +92,35 @@ function preview() {
   };
 }
 
+/* HOW MANY PEOPLE THE DAILY STOP COVERS, AND WHO IS EXEMPT (Prompt 98).
+ *
+ * Counted from the designations rather than per person: the exemption is
+ * timer.beyond_daily_hours, which is granted to a role, so the answer is the
+ * active headcount of the roles that do NOT hold it. A Super Admin holds every
+ * key in the catalogue and is therefore always exempt — worth naming, because
+ * the owner testing the rule on their own account is the likeliest first
+ * reading of "it does not work".
+ */
+async function coverage() {
+  const roles = require('../roles');
+  const rolePermissions = require('../role-permissions');
+  const { rows } = await db.query(
+    'SELECT `role`, COUNT(*) AS n FROM users WHERE is_active = 1 GROUP BY `role`'
+  ).catch(() => ({ rows: [] }));
+  let applies = 0;
+  const exempt = [];
+  for (const row of rows) {
+    const keys = await rolePermissions.effectiveFor(db, row.role, null).catch(() => new Set());
+    const def = roles.roleDef(row.role) || {};
+    if (keys.has('timer.beyond_daily_hours')) {
+      exempt.push({ role: row.role, label: def.label || row.role, people: Number(row.n) || 0 });
+    } else {
+      applies += Number(row.n) || 0;
+    }
+  }
+  return { applies, exempt };
+}
+
 async function payload() {
   if (!settings.isLoaded()) await settings.load(db).catch(() => {});
   if (!presenceSettings.isLoaded()) await presenceSettings.load(db).catch(() => {});
@@ -102,6 +131,14 @@ async function payload() {
     effectiveFrom: presenceSettings.current().effectiveFrom,
     effective: settings.effectiveAt(),
     preview: preview(),
+    /* WHO THE RULE ACTUALLY COVERS (Prompt 98).
+     *
+     * The owner could see the switch and the date but not the consequence, and
+     * the consequence is the question: a day above the required hours is almost
+     * always a day the rule did not cover. So the section says how many active
+     * people it applies to and which designations are exempt, which together
+     * answer "would this have been clipped" without anybody reading a log. */
+    coverage: await coverage(),
   };
 }
 

@@ -318,8 +318,51 @@ function clockOf(iso) {
 }
 /* ===== MIRROR END: daily-stop-message ===== */
 
+/* ---------------------------------------------------------------------------
+ * WHY A DAY IS WORTH MORE THAN THE STUDIO ASKED FOR (Prompt 98)
+ *
+ * MIRRORED ON THE PAGE, character for character, because the Timesheet prints
+ * this and the diagnostic classifies by it, and two answers to "why is this
+ * nine hours" is how a studio stops believing either.
+ *
+ * The owner reported a Timesheet figure above the required eight hours. It was
+ * not a miscount: the studio's recordable day — half past nine to eight, less
+ * the breaks — is NINE hours against a requirement of eight, and the daily stop
+ * that would cut it back ships OFF. So the honest reply names the
+ * configuration, rather than a number apologising for itself.
+ *
+ * `unexplained` is the one that means a bug, and it is deliberately given its
+ * own wording: the rule applied, the person is not exempt, and the day is still
+ * over. Nothing should ever print it.
+ */
+/* ===== MIRROR START: over-required-reason ===== */
+function overRequiredReason({ overBy = 0, inForce = false, exempt = false } = {}) {
+  if (!(Number(overBy) > 0)) return null;
+  if (!inForce) return 'not_in_force';
+  if (exempt) return 'exempt';
+  return 'unexplained';
+}
+
+function overRequiredMessage(reason, { requiredLabel = '8h' } = {}) {
+  if (reason === 'not_in_force') {
+    return `Above the required ${requiredLabel}: the daily stop was not active on this day.`;
+  }
+  if (reason === 'exempt') {
+    return `Above the required ${requiredLabel}: your role is exempt from the daily stop.`;
+  }
+  if (reason === 'unexplained') {
+    return `Above the required ${requiredLabel}, and the daily stop was active — `
+      + 'please report this day.';
+  }
+  return '';
+}
+/* ===== MIRROR END: over-required-reason ===== */
+
 module.exports = {
   completedMessage, clockOf,
+  /* Prompt 98: why a day exceeded its requirement, in one word and one
+     sentence. Mirrored on the page. */
+  overRequiredReason, overRequiredMessage,
   noteStart, anchorFor, endFor, requiredMsFor, stoppedWindows, stoppedIndex, markRequires,
   isExempt,
 };

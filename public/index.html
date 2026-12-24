@@ -10597,6 +10597,34 @@ document.getElementById('tl_flag').addEventListener('change', e=>{
  * for so this is checked against the reply itself rather than against a
  * variable that might have been reassigned twice.
  */
+/* WHY A DAY IS WORTH MORE THAN THE STUDIO ASKED FOR (Prompt 98).
+ *
+ * Copied verbatim from src/daily-stop.js — a test compares the two character
+ * for character — so the sentence the form prints and the one the diagnostic
+ * classifies by are one decision. */
+/* ===== MIRROR START: over-required-reason ===== */
+function overRequiredReason({ overBy = 0, inForce = false, exempt = false } = {}) {
+  if (!(Number(overBy) > 0)) return null;
+  if (!inForce) return 'not_in_force';
+  if (exempt) return 'exempt';
+  return 'unexplained';
+}
+
+function overRequiredMessage(reason, { requiredLabel = '8h' } = {}) {
+  if (reason === 'not_in_force') {
+    return `Above the required ${requiredLabel}: the daily stop was not active on this day.`;
+  }
+  if (reason === 'exempt') {
+    return `Above the required ${requiredLabel}: your role is exempt from the daily stop.`;
+  }
+  if (reason === 'unexplained') {
+    return `Above the required ${requiredLabel}, and the daily stop was active — `
+      + 'please report this day.';
+  }
+  return '';
+}
+/* ===== MIRROR END: over-required-reason ===== */
+
 let tlSuggestTicket = 0;
 async function tlSuggest(){
   const note = document.getElementById('tl_suggest');
@@ -10653,6 +10681,14 @@ async function tlSuggest(){
     if(s.openCapped){
       bits.push('a session is still open on a day that has ended, counted to the end of that day');
     }
+    /* THE DAY BESIDE THE ASSET (Prompt 98). The per-asset figure cannot answer
+       "why is my day over eight hours", because the question is about the day.
+       Shown whenever the server sends a requirement, so the person can see both
+       numbers at once; it never touches the locked field or the typed hours. */
+    if(s.requiredHours > 0 && s.dayAllAssets !== undefined){
+      bits.push(`recorded today, all assets: ${s.dayAllAssetsLabel} of ${s.requiredLabel}`
+        + `${s.dayAssets > 1 ? ` across ${s.dayAssets} assets` : ''}`);
+    }
 
     if(!s.onThisDay && s.outside){
       /* IT TOUCHED THE DAY AND WAS WORTH NOTHING, which is a different thing
@@ -10674,6 +10710,12 @@ async function tlSuggest(){
       note.textContent = `${bits.join(' · ')}. All of it is already on your timesheet for this day.`;
     }else{
       note.textContent = `${bits.join(' · ')}. ${s.hours}h to log.`;
+    }
+    /* AND WHY THE DAY IS OVER, when it is — the server's own sentence, chosen
+       from the configuration in force on THAT day. Appended rather than
+       replacing anything: the hours still have to be read. */
+    if(s.overMessage){
+      note.textContent = `${note.textContent} ${s.overMessage}`.trim();
     }
   }catch(err){
     /* SAID, NOT SWALLOWED. The catch used to be empty, which left the previous
@@ -24597,6 +24639,25 @@ async function renderDailyStop(){
           ${escapeHTML(String(p.requiredHours))}h, so nobody can reach the requirement and every
           stop is the close of the day. Lengthen the recording hours or lower the required hours.`
           : ''}
+      </div>
+      <div class="ref-note">
+        <strong>Who it covers.</strong>
+        ${d.effective
+          ? `In force${d.effectiveFrom ? ` from ${escapeHTML(String(d.effectiveFrom).slice(0, 10))}` : ''}`
+          : (on
+            ? `Switched on but NOT in force${d.effectiveFrom
+              ? ` — the date ${escapeHTML(String(d.effectiveFrom).slice(0, 10))} is in the future`
+              : ' — no effective date is set, so it applies to no day'}`
+            : 'Switched off, so it applies to no day')}.
+        ${d.coverage ? `Applies to ${d.coverage.applies} active ${
+          d.coverage.applies === 1 ? 'person' : 'people'}.` : ''}
+        ${d.coverage && (d.coverage.exempt || []).length
+          ? `Exempt: ${escapeHTML((d.coverage.exempt || [])
+            .map((e) => `${e.label} (${e.people})`).join(', '))}.`
+          : ''}
+        <br><span class="muted">A day above the required hours is almost always a day this rule
+        did not cover — a Super Admin holds every permission and is always exempt, so testing it
+        on your own account will not show it working.</span>
       </div>
       <div class="ref-actions">
         <button class="btn btn-primary" id="ds_save" ${dsState.busy ? 'disabled' : ''}>Save</button>

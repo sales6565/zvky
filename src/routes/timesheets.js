@@ -2300,6 +2300,36 @@ router.get('/suggest', requirePermission('timesheet.own'), async (req, res) => {
   const figure = await dayFigure(userId, { assetId, date },
     { exceptId: req.query.exclude || null });
 
+  /* THE WHOLE DAY BESIDE THE ASSET'S SHARE (Prompt 98).
+   *
+   * The owner reported a figure above the required hours and had no way to see
+   * why. The per-asset figure cannot answer it: the question is about the day.
+   * So the day's own total comes back beside it, as the UNION of this person's
+   * sessions — see dayUnionFor on why a sum of per-asset figures is the wrong
+   * arithmetic — together with the day's requirement and, when it is over, the
+   * reason in the configuration's own terms.
+   *
+   * A HINT, AND NOTHING MORE. It does not touch the locked field, the typed
+   * hours, or the exact-hours submit rules. */
+  const whole = await workLog.dayUnionFor(db, { userId, day: figure ? figure.day : date })
+    .catch(() => null);
+  const mark = await require('../day-status').userDayStatus(db, userId, date).catch(() => null);
+  const dailyStop = require('../daily-stop');
+  const requiredMs = dailyStop.requiredMsFor(mark,
+    { timesheetRequired: dailyStop.markRequires(mark) });
+  const dayMs = whole ? whole.ms : 0;
+  const overBy = requiredMs > 0 ? dayMs - requiredMs : 0;
+  /* ASKED OF THAT DAY, not of today: a day before the effective date was not
+     covered by the rule however the switch stands now. */
+  const dayStartMs = Date.parse(`${date}T00:00:00Z`) - 5.5 * 3600000;
+  let inForce = false;
+  try {
+    inForce = Boolean(require('../daily-stop-settings').current().enabled)
+      && require('../daily-stop-settings').effectiveAt(dayStartMs);
+  } catch { inForce = false; }
+  const exempt = await dailyStop.isExempt(db, userId).catch(() => false);
+  const overReason = dailyStop.overRequiredReason({ overBy, inForce, exempt });
+
   res.json({
     // The day the figure is for, echoed so the page can throw away a response
     // that arrived after it had moved on.
@@ -2324,6 +2354,21 @@ router.get('/suggest', requirePermission('timesheet.own'), async (req, res) => {
        apart from "nothing recorded" because the two need different answers. */
     outside: figure.outside,
     future: figure.future,
+    /* THE DAY, ACROSS EVERY ASSET (Prompt 98) — a hint beside the asset's own
+       figure, never a replacement for it. */
+    dayAllAssets: Math.round((dayMs / 3600000) * 100) / 100,
+    dayAllAssetsLabel: hoursLabel(Math.round((dayMs / 3600000) * 100) / 100),
+    dayAssets: whole ? whole.assets : 0,
+    requiredHours: Math.round((requiredMs / 3600000) * 100) / 100,
+    requiredLabel: hoursLabel(Math.round((requiredMs / 3600000) * 100) / 100),
+    /* And why it is over, when it is. Null when it is not. */
+    overReason,
+    overMessage: overReason
+      ? dailyStop.overRequiredMessage(overReason, {
+        requiredLabel: hoursLabel(Math.round((requiredMs / 3600000) * 100) / 100) })
+      : '',
+    dailyStopInForce: inForce,
+    dailyStopExempt: exempt,
   });
 });
 
