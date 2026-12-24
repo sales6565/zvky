@@ -1128,8 +1128,16 @@ test('the exact-hours rule, end to end', { skip: cfg ? false : SKIP_REASON }, as
        filled at half the hours, and a system Leave line is discounted by the
        rule — which is what keeps a half-day leave from reading as complete
        with no work done. */
-    assert.match(vac, /const hours = whole \? full : halfOf\(full\);/,
+    /* READ OFF THE EXPRESSION AS IT NOW STANDS (Prompt 100). It was
+       `whole ? full : halfOf(full)` for every source; an On Site day takes its
+       figure from onsiteHoursFor() instead, which halves for a CHOSEN half and
+       fills the whole day otherwise. What this line is really asserting --
+       that a half day is filled at half the hours -- is unchanged, and the
+       leave branch is still the expression it was. */
+    assert.match(vac, /source === SOURCES\.onsight \? figure\.hours : \(whole \? full : halfOf\(full\)\)/,
       'a half day is filled at half the hours');
+    assert.match(vac, /onsiteDay\.onsiteHoursFor\(part, required/,
+      'and an On Site day asks the one function what its day is worth');
     assert.match(vac, /if \(whole\) await submitDay/,
       'and only a full day is submitted by the system');
     const rule = fs.readFileSync(path.join(ROOT, 'src/timesheet-hours-rule.js'), 'utf8');

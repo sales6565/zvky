@@ -272,7 +272,17 @@ test('a vacation that covers now, end to end', { skip: cfg ? false : SKIP_REASON
          here must change nothing — which is how "the timer does not auto-resume"
          is true without anybody writing a rule for it. */
       const resumed = await workLog.resumeOverdue(handle);
-      assert.deepStrictEqual(resumed, [], 'nothing came back');
+      /* SPREAD, BECAUSE THE ARRAY CARRIES A RIDER. resumeOverdue() returns its
+         resumed rows with `lapsed` hung off the array (Prompt 95), so the
+         array is not deep-equal to a bare [] -- EXCEPT on the one early return
+         it takes outside the working window, which hands back a plain [].
+         
+         So this assertion passed or failed by the time of day the suite ran:
+         green overnight, red in studio hours. What it means to assert is that
+         nothing came back, and that is what it now says. */
+      assert.deepStrictEqual([...resumed], [], 'nothing came back');
+      assert.deepStrictEqual([...(resumed.lapsed || [])], [],
+        'and nothing lapsed either');
       const still = await openSessions(people.ana);
       assert.strictEqual(still.filter((r) => !r.endedAt).length, 0);
 
