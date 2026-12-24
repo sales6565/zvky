@@ -146,3 +146,56 @@ Worth stating, because each one would have produced a confident wrong answer:
    reason that has nothing to do with the question.
 4. **The browser step read the asset dropdown before choosing a project**, which
    looked exactly like "the asset is not offered".
+
+## ADDENDUM — the daily stop, which the 22 cases did not cover
+
+Asked afterwards, and worth stating plainly: **none of the 22 was a day the
+daily stop clipped.** Case 11 was named *"PRP-011 Hours complete"*, but all it
+held was a session **closed with the reason** `daily_hours_reached`
+(`ended_reason`), on a fixture where the switch was never turned on, no effective
+date was set and no anchor row existed. A close reason is a label on a row; it is
+not the rule running. So the clip itself went unexercised.
+
+### Does `dayTotalFor` clip at the personal end?
+
+**Yes**, when the switch is on and the date has passed, and it does it by the one
+route rather than a clip of its own:
+
+| | |
+|---|---|
+| `src/work-log.js:1670` | `dayTotalFor` fetches `windowsForSpan(db, userId, dayStart, dayEnd)` |
+| `src/work-log.js:1693` | and hands those windows to `countedMsByDay(from, to, { schedule, windows })` |
+| `src/day-status.js:453` | `windowsForSpan` appends `daily-stop.stoppedWindows(db, userId, startMs, endMs, { marks })` beside leave's and the evening rule's |
+| `src/daily-stop.js:196-197` | `stoppedWindows` returns `[]` unless the switch is on **and** the date has passed |
+| `src/daily-stop.js:216-222` | otherwise, per day, `endFor()` gives the personal end and `{ from: end.at, to: closesAt }` becomes a removed window |
+| `src/working-time.js:642` | `endFor` is `personalDayEnd(schedule, anchorAt, requiredMs)` |
+| `src/daily-stop.js:237` | and a holder of `timer.beyond_daily_hours` gets `[]` back |
+
+So the stop is **a window removed from the day, exactly as leave is**. No
+consumer clips for itself, and `recount()` is stop-aware for free.
+
+`msByDay` (`src/work-log.js:1590`) is a **pure** function: it clips whatever
+`windows` its caller hands it, delegating to the same `countedMsByDay` at
+`:1598`. Its one caller, My History, fetches them from the same
+`windowsForSpan` (`src/history.js:176`, used at `:188`). Under the **elapsed**
+measure it removes nothing — that is what elapsed means.
+
+### The two cases, run
+
+A 10:00 start, the person not exempt, the session running to the close of the
+studio's day:
+
+| studio | recordable | session | switch **OFF** | switch **ON** |
+|---|---|---|---|---|
+| 09:30–19:00, 1h lunch (this fixture's) | 9.5h — the 19:00 close is **superseded to 20:00** by Prompt 92 | 10:00 → 19:00 | **8h** | **8h** |
+| 09:30–20:00, 1h30 of breaks (the owner's) | 9h | 10:00 → 20:00 | **8.5h** | **8h** |
+
+**At most 8h with the switch on, in both.** The two agree in the first studio not
+because the rule did nothing but because the session ended **exactly at** the
+personal end: the Settings preview for that studio puts a 10:00 start's stop at
+**7:00 PM**, and the session stopped there. In the second it stops at **7:30 PM**,
+so the last half hour is removed and the figures differ.
+
+With the switch off the second studio also carries the sentence
+*"Above the required 8 h: the daily stop was not active on this day."* — the
+Prompt 98 reason line, on the day the 22 cases would have shown bare.
